@@ -16,6 +16,11 @@
 <link rel="stylesheet" href="/skin.css">
 <link rel="stylesheet" href="/celular.css">
 <link rel="stylesheet" href="/pet.css">
+<link rel="stylesheet" href="/voxel-ajustes.css">
+<link rel="stylesheet" href="/modern.css">
+<link rel="stylesheet" href="/modern-a.css">
+<link rel="stylesheet" href="/modern-b.css">
+<link rel="stylesheet" href="/modern-c.css">
 </head>
 <body>
 <canvas id="bg"></canvas>
@@ -24,17 +29,18 @@
 <div id="app">
   <aside id="side">
     <div class="brand">
+      <span class="brand-modern" data-ui-ic="marca"></span>
       <div class="cube" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div><b>MYLOOT</b><small>seu inventário</small></div>
     </div>
     <nav id="nav"></nav>
     <div class="side-foot">
-      <button class="btn big" id="btnNew">＋ Novo item <kbd>N</kbd></button>
-      <button class="btn ghost" id="btnVoz">🎙️ Criar por voz <kbd>V</kbd></button>
-      <button class="btn ghost" id="btnSearch">🔍 Buscar <kbd>Ctrl K</kbd></button>
+      <button class="btn big" id="btnNew"><span data-ui-ic="novo">＋</span> Novo item <kbd>N</kbd></button>
+      <button class="btn ghost" id="btnVoz"><span data-ui-ic="voz">🎙️</span> Criar por voz <kbd>V</kbd></button>
+      <button class="btn ghost" id="btnSearch"><span data-ui-ic="buscar">🔍</span> Buscar <kbd>Ctrl K</kbd></button>
       <button class="side-upd" id="btnUpd" hidden></button>
-      <button class="side-bug side-hist" data-hist>🕘 Histórico de ações</button>
-      <button class="side-bug" id="btnBug">🐞 Reportar um problema</button>
+      <button class="side-bug side-hist" data-hist><span data-ui-ic="historico">🕘</span> Histórico de ações</button>
+      <button class="side-bug" id="btnBug"><span data-ui-ic="bug">🐞</span> Reportar um problema</button>
       <a class="credit" href="https://prestesdesign.com.br" target="_blank" rel="noopener" title="Conheça a Prestes Design"><img src="/prestes.png" alt=""><span>feito por <b>prestes design</b></span></a>
     </div>
   </aside>
@@ -45,9 +51,9 @@
       <button class="icon-btn nav-h" id="navVolta" title="Voltar para a tela anterior (Alt + ←)" aria-label="Voltar para a tela anterior" disabled>←</button>
       <button class="icon-btn nav-h" id="navAvanca" title="Avançar (Alt + →)" aria-label="Avançar" disabled>→</button>
       <div class="hud-title" id="pageTitle"></div>
-      <button class="tour-btn" id="tourBtn" title="Rever o tutorial desta tela" aria-label="Rever o tutorial desta tela" hidden><i>?</i><span>Tutorial</span></button>
+      <button class="tour-btn" id="tourBtn" title="Rever o tutorial desta tela" aria-label="Rever o tutorial desta tela" hidden><i data-ui-ic="tutorial">?</i><span>Tutorial</span></button>
       <div class="hud-grow"></div>
-      <div class="focus" id="focus" title="Timer de foco: clique para começar. Role a bolinha do mouse para mudar o tempo."><span class="dot"></span>⏱ <b id="focusT">25:00</b> <span class="lb">foco</span></div>
+      <div class="focus" id="focus" title="Timer de foco: clique para começar. Role a bolinha do mouse para mudar o tempo."><span class="dot"></span><span data-ui-ic="foco">⏱</span> <b id="focusT">25:00</b> <span class="lb">foco</span></div>
       <button type="button" class="hud-chip hud-hist" id="histBtn" title="Histórico de ações: desfazer e refazer (Ctrl + Z desfaz a última)" aria-label="Histórico de ações">🕘</button>
       <div class="mus" id="mus">
         <button type="button" class="hud-chip hud-mus" id="musBtn" title="Música de fundo" aria-label="Música de fundo" aria-haspopup="dialog" aria-expanded="false" aria-pressed="false">🔈</button>
@@ -58,13 +64,14 @@
           <label class="mus-vol"><span aria-hidden="true">🔉</span><input type="range" id="musVol" min="0" max="1" step="0.05" value="0.2" aria-label="Volume da música"><b id="musPct">20%</b></label>
         </div>
       </div>
-      <div class="hud-chip" id="hudStreak" title="Dias seguidos">🔥 <b>0</b></div>
+      <div class="hud-chip" id="hudStreak" title="Dias seguidos"><span data-ui-ic="streak">🔥</span> <b>0</b><span class="hud-streak-label" hidden></span></div>
       <div class="hud-goal" id="hudGoal"><span class="hg-lab">Meta do dia<small id="goalTxt"></small></span><div class="slots" id="goalSlots"></div></div>
       <div class="hud-level" id="hudLevel">
         <div class="lvl-badge" id="lvlBadge">1</div>
         <div class="lvl-info"><b id="lvlName">Novato</b><div class="xpbar" id="xpbar"></div><small id="xpText">0 XP</small></div>
       </div>
     </header>
+    <aside id="avisoNuvem" class="panel aviso-nuvem" aria-label="Aviso sobre a sincronização" hidden></aside>
     <section id="view"></section>
   </main>
 </div>
@@ -73,10 +80,13 @@
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="saveState" class="save-state" role="alert" hidden></div>
 <div id="ctx" class="ctx" hidden></div>
-<div id="dropHint" hidden><div>📥 Solte aqui para criar um item com o arquivo</div></div>
+<div id="dropHint" hidden><div><span data-ui-ic="baixar">📥</span> Solte aqui para criar um item com o arquivo</div></div>
 <div id="levelup" hidden></div>
 
+<script src="/icones.js"></script>
+<script src="/sfx-moderno.js"></script>
 <script src="/sfx.js"></script>
+<script src="/fx-moderno.js"></script>
 <script src="/fx.js"></script>
 <script src="/core.js"></script>
 <script src="/opcoes.js"></script>
@@ -108,5 +118,6 @@
 <script src="/tour.js"></script>
 <script src="/pet.js"></script>
 <script src="/main.js"></script>
+<script src="/visual.js"></script>
 </body>
 </html>

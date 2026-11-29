@@ -32,23 +32,23 @@
     // a consulta pode falhar (servidor ocupado, rede): sai do "Carregando…" com o motivo e um jeito de tentar outra vez
     try { s = await M.intStatus(true); } catch (e) {
       if (!box.isConnected) return;
-      box.innerHTML = `<div class="carrega-erro" role="alert"><span>⚠️ Não foi possível carregar o Notion e o Trello: ${esc(e.message || 'sem resposta do MyLoot')}.</span><button type="button" class="btn sm" id="intDeNovo">🔁 Tentar de novo</button></div>`;
+      box.innerHTML = `<div class="carrega-erro" role="alert"><span>${M.uiIc('alerta', '⚠️')} Não foi possível carregar o Notion e o Trello: ${esc(e.message || 'sem resposta do MyLoot')}.</span><button type="button" class="btn sm" id="intDeNovo">${M.uiIc('repetir', '🔁')} Tentar de novo</button></div>`;
       $('#intDeNovo').onclick = () => { box.innerHTML = '<small style="color:var(--dim)">Carregando…</small>'; M.intBind(); };
       return;
     }
     if (!box.isConnected) return;
     const dot = (ok) => `<span style="font:700 12px var(--mono);color:${ok ? 'var(--green)' : 'var(--faint)'}">${ok ? '● conectado' : '○ não conectado'}</span>`;
     box.innerHTML = `
-      <div class="cfg-row"><span class="l">📒 Notion ${M.hint('1) Em notion.so/profile/integrations crie uma integração interna e copie o “Internal Integration Secret”. 2) No Notion, abra a página onde os itens vão cair → ••• → Conexões → adicione a integração. 3) Cole o segredo aqui e escolha a página.')}</span>${dot(s.notion.ok)}</div>
+      <div class="cfg-row"><span class="l">${M.uiIc('notion', '📒')} Notion ${M.hint('1) Em notion.so/profile/integrations crie uma integração interna e copie o “Internal Integration Secret”. 2) No Notion, abra a página onde os itens vão cair → ••• → Conexões → adicione a integração. 3) Cole o segredo aqui e escolha a página.')}</span>${dot(s.notion.ok)}</div>
       <div class="row" style="align-items:center"><input type="password" id="nTok" aria-label="Segredo da integração do Notion" placeholder="${s.notion.temToken ? 'Segredo guardado ✔ (cole outro para trocar)' : 'Cole o segredo da integração (ntn_…)'}" autocomplete="off" style="flex:3"><button class="btn ghost" id="nLoad" style="flex:none">Buscar páginas</button></div>
-      <div class="row" style="margin:6px 0"><button type="button" class="btn ghost sm" id="nTela" style="flex:none">📓 Passo a passo e usar o Notion aqui dentro</button></div>
+      <div class="row" style="margin:6px 0"><button type="button" class="btn ghost sm" id="nTela" style="flex:none">${M.uiIc('notion', '📓')} Passo a passo e usar o Notion aqui dentro</button></div>
       <div class="row" style="align-items:center;margin-top:6px"><select id="nPage" aria-label="Página de destino no Notion" style="flex:3"><option value="">${s.notion.alvoNome ? esc(s.notion.alvoNome) : '— escolha a página de destino —'}</option></select><button class="btn" id="nSave" style="flex:none">Guardar</button><button class="btn ghost" id="nDel" style="flex:none">Remover</button></div>
       <div style="height:14px"></div>
-      <div class="cfg-row"><span class="l">📋 Trello ${M.hint('1) Em trello.com/power-ups/admin crie um Power-Up e gere a chave da API (API key). 2) Na mesma página, clique em “Token” e autorize. 3) Cole a chave e o token aqui e escolha a lista onde os cartões vão cair.')}</span>${dot(s.trello.ok)}</div>
+      <div class="cfg-row"><span class="l">${M.uiIc('copiar', '📋')} Trello ${M.hint('1) Em trello.com/power-ups/admin crie um Power-Up e gere a chave da API (API key). 2) Na mesma página, clique em “Token” e autorize. 3) Cole a chave e o token aqui e escolha a lista onde os cartões vão cair.')}</span>${dot(s.trello.ok)}</div>
       <div class="row" style="align-items:center"><input type="password" id="tKey" aria-label="Chave da API do Trello" placeholder="${s.trello.temChave ? 'Chave guardada ✔' : 'API key'}" autocomplete="off" style="flex:1"><input type="password" id="tTok" aria-label="Token do Trello" placeholder="${s.trello.temChave ? 'Token guardado ✔' : 'Token'}" autocomplete="off" style="flex:2"><button class="btn ghost" id="tLoad" style="flex:none">Buscar listas</button></div>
       <div class="row" style="align-items:center;margin-top:6px"><select id="tList" aria-label="Lista de destino no Trello" style="flex:3"><option value="">${s.trello.alvoNome ? esc(s.trello.alvoNome) : '— escolha a lista de destino —'}</option></select><button class="btn" id="tSave" style="flex:none">Guardar</button><button class="btn ghost" id="tDel" style="flex:none">Remover</button></div>
-      <div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" id="tTela" style="flex:none">📋 Passo a passo e usar o Trello aqui dentro</button></div>
-      <small style="color:var(--dim);display:block;margin-top:8px">Na tela 📋 Trello você vê e mexe nos seus quadros sem sair do MyLoot (a lista de destino acima é só para o “Enviar para o Trello”). Depois de conectar, clique com o botão direito num item (ou use <span style="font-weight:700">📤 Enviar para…</span> dentro dele). As chaves ficam só neste computador, em data/segredos.json, fora do backup, do Drive e do GitHub.</small>`;
+      <div class="row" style="margin-top:8px"><button type="button" class="btn ghost sm" id="tTela" style="flex:none">${M.uiIc('copiar', '📋')} Passo a passo e usar o Trello aqui dentro</button></div>
+      <small style="color:var(--dim);display:block;margin-top:8px">Na tela 📋 Trello você vê e mexe nos seus quadros sem sair do MyLoot (a lista de destino acima é só para o “Enviar para o Trello”). Depois de conectar, clique com o botão direito num item (ou use <span style="font-weight:700">${M.uiIc('conexoes', '📤')} Enviar para…</span> dentro dele). As chaves ficam só neste computador, em data/segredos.json, fora do backup, do Drive e do GitHub.</small>`;
     const err = (e) => M.toast('⚠️ ' + e.message);
     $('#nLoad').onclick = async () => {
       try {

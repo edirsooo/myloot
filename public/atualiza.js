@@ -28,18 +28,18 @@
     let titLista = 'O que tem de novo:';
     if (!r.novidades.length) { const ult = Object.keys(r.historico || {}).sort((x, y) => (acima(x, y) ? -1 : 1))[0]; if (ult) { r.novidades = r.historico[ult]; titLista = 'Destaques do MyLoot:'; } }
     if (M.modalOpen() && !manual) { setTimeout(() => M.checarAtualizacao(false), 15000); return; }
-    const m = M.modal(`<div class="modal-h"><h2>🎁 Saiu o MyLoot ${esc(r.nova)}</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('atualizacao', '🎁')} Saiu o MyLoot ${esc(r.nova)}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b"><p style="margin:0;color:var(--dim)">Você está na versão ${esc(r.atual)}. ${titLista}</p>
       ${M.listaNovidades(r.novidades)}
       <p style="margin:0;color:var(--dim)">Seus itens, anexos, tarefas e chaves ficam como estão: a atualização só troca os arquivos do app${r.git ? ' (nesta pasta, pelo Git)' : ''}.</p>
-      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" id="dep" style="flex:none">Depois</button><button class="btn" id="ok" style="flex:none">⬇️ Atualizar agora</button></div></div>`, { small: true });
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" id="dep" style="flex:none">Depois</button><button class="btn" id="ok" style="flex:none">${M.uiIc('baixar', '⬇️')} Atualizar agora</button></div></div>`, { small: true });
     const depois = () => { M.db.settings.updPulada = r.nova; M.save(); M.closeModal(); };
     $('#dep', m).onclick = depois; $('#x', m).onclick = depois;
     $('#ok', m).onclick = () => aplicar(r.nova);
   };
 
   async function aplicar(nova) {
-    const m = M.modal(`<div class="modal-b" style="text-align:center;padding:30px"><div style="font-size:40px">⬇️</div><h2 style="margin:8px 0">Atualizando o MyLoot…</h2><p style="color:var(--dim);margin:0" id="upMsg">Baixando a versão ${esc(nova)} do GitHub. Não feche esta aba.</p></div>`, { small: true });
+    const m = M.modal(`<div class="modal-b" style="text-align:center;padding:30px"><div style="font-size:40px">${M.uiIc('baixar', '⬇️')}</div><h2 style="margin:8px 0">Atualizando o MyLoot…</h2><p style="color:var(--dim);margin:0" id="upMsg">Baixando a versão ${esc(nova)} do GitHub. Não feche esta aba.</p></div>`, { small: true });
     try { await M.api('/api/atualizacao/aplicar', { method: 'POST' }); }
     catch (e) { $('#upMsg', m).textContent = '⚠️ ' + e.message + ' Nada foi trocado.'; $('#upMsg', m).insertAdjacentHTML('afterend', '<div class="row" style="justify-content:center;margin-top:14px"><button class="btn ghost" id="upX" style="flex:none">Fechar</button></div>'); $('#upX', m).onclick = M.closeModal; return; }
     $('#upMsg', m).textContent = 'Pronto! Reabrindo o app…';
@@ -75,7 +75,7 @@
     if (!jaUsava || !(v.novidades || []).length) return false;
     const abrir = () => {
       if (M.modalOpen()) return setTimeout(abrir, 1500);
-      const m = M.modal(`<div class="modal-h"><h2>🎉 MyLoot atualizado: versão ${esc(v.versao)}</h2><button class="icon-btn" id="x">✕</button></div>
+      const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('atualizacao', '🎉')} MyLoot atualizado: versão ${esc(v.versao)}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
         <div class="modal-b"><p style="margin:0;color:var(--dim)">Olha o que entrou agora:</p>${M.listaNovidades(v.novidades)}
         <div class="row" style="justify-content:flex-end"><button class="btn" id="ok" style="flex:none">Bora usar! 🚀</button></div></div>`, { small: true, onClose: () => { if (!M.db.settings.aiSetupDone) setTimeout(M.iaSetup, 300); } });
       SFX.play('ach'); FX.burst(null, null, 60, 9);

@@ -112,7 +112,7 @@
     if (/^(sim|gratis|gratuit|free)/.test(t) && !/pouc|teste|limitad/.test(t)) return 'sim';
     return 'pouco';
   };
-  const selo = (f) => { const k = nivel(f); if (!k) return ''; const [em, nome] = NIVEL[k], det = f.gr && M.norm(f.gr) !== M.norm(nome) ? f.gr : ''; return `<span class="tool-fr ${k}" title="Dá para usar de graça? ${esc(nome)}${det ? ': ' + esc(det) : ''}">${em} ${nome}${det ? `<small>${esc(det)}</small>` : ''}</span>`; };
+  const selo = (f) => { const k = nivel(f); if (!k) return ''; const [em, nome] = NIVEL[k], det = f.gr && M.norm(f.gr) !== M.norm(nome) ? f.gr : ''; return `<span class="tool-fr ${k}" title="Dá para usar de graça? ${esc(nome)}${det ? ': ' + esc(det) : ''}">${M.uiIc(k === "local" ? "servidor" : k === "sim" ? "check" : "info", em)} ${nome}${det ? `<small>${esc(det)}</small>` : ''}</span>`; };
   const noGrupo = (f, id) => grupo(f.g).id === id || (f.gs || []).includes(id);
   const tem = (f) => (M.db.tools || []).some((t) => t.u === f.u && t.n === f.n);
   const copia = (f) => ({ id: M.uid(), n: f.n, u: f.u, p: f.p || '', s: f.s || '', gr: f.gr || '', fr: f.fr || '', onde: f.onde || '', g: f.g, de: 'rec', created: Date.now() });
@@ -136,9 +136,9 @@
   }
   function cartao(f) {
     const g = grupo(f.g), meu = st.aba === 'minhas', ja = !meu && tem(f);
-    const abrir = `<a class="btn sm" href="${esc(f.u)}" target="_blank" rel="noopener" style="flex:1">↗ Abrir</a>`;
+    const abrir = `<a class="btn sm" href="${esc(f.u)}" target="_blank" rel="noopener" style="flex:1">${M.uiIc("abrir", "↗")} Abrir</a>`;
     return `<div class="card tool${f.arq ? ' arq' : ''}" style="--c:${g.cor}" ${meu ? `data-id="${f.id}"` : `data-i="${F.indexOf(f)}"`}>
-      <div class="top"><span class="badge">${g.em} ${g.nome}</span><button type="button" class="maisbtn" data-mais title="Mais ações" aria-label="Mais ações" aria-haspopup="menu">⋯</button></div>
+      <div class="top"><span class="badge">${g.em} ${g.nome}</span><button type="button" class="maisbtn" data-mais title="Mais ações" aria-label="Mais ações" aria-haspopup="menu">${M.uiIc("mais", "⋯")}</button></div>
       <h3>${esc(f.n)}</h3>
       ${selo(f)}
       ${f.s ? `<p>Substitui <b style="color:var(--text)">${esc(f.s)}</b>${f.p ? ' · ' + esc(f.p) : ''}</p>` : f.p ? `<p style="-webkit-line-clamp:3">${esc(f.p)}</p>` : ''}
@@ -146,18 +146,18 @@
       <div class="row" style="margin-top:10px;gap:8px">${abrir}${!meu
         ? `<button class="btn sm ghost" data-save="${F.indexOf(f)}" style="flex:1" ${ja ? 'disabled' : ''} title="${ja ? 'Já está em Minhas ferramentas' : 'Copia para Minhas ferramentas, onde você pode editar'}">${ja ? '✔ Nas minhas' : '⭐ Salvar'}</button>`
         : f.arq ? `<button class="btn sm ghost" data-arq="${f.id}" style="flex:1" title="Volta para a lista das suas ferramentas">📤 Desarquivar</button>`
-        : `<button class="btn sm ghost" data-ed="${f.id}" style="flex:1" title="Mudar o nome, o link, a descrição ou o grupo">✏️ Editar</button><button class="btn sm ghost tool-x" data-rm="${f.id}" style="flex:none" title="Mandar para a Lixeira (dá para restaurar)" aria-label="Remover ${esc(f.n)} das minhas ferramentas">🗑️</button>`}</div>
+        : `<button class="btn sm ghost" data-ed="${f.id}" style="flex:1" title="Mudar o nome, o link, a descrição ou o grupo">${M.uiIc("editar", "✏️")} Editar</button><button class="btn sm ghost tool-x" data-rm="${f.id}" style="flex:none" title="Mandar para a Lixeira (dá para restaurar)" aria-label="Remover ${esc(f.n)} das minhas ferramentas">${M.uiIc("trash", "🗑️")}</button>`}</div>
     </div>`;
   }
   function cartoes() {
     const L = lista(), base = fonte(), meu = st.aba === 'minhas', q = M.norm(st.q);
     // arquivadas: seção recolhida no fim de "Minhas" (a busca também vale para elas e abre a seção se só achar ali)
     const A = meu ? minhas().filter((t) => t.arq && bate(t, q)) : [];
-    const arq = A.length ? `<details class="arq-sec" id="fArq" ${st.arq || (q && !L.length) ? 'open' : ''}><summary>📦 Arquivadas (${A.length})</summary><div class="grid">${A.map(cartao).join('')}</div></details>` : '';
+    const arq = A.length ? `<details class="arq-sec" id="fArq" ${st.arq || (q && !L.length) ? 'open' : ''}><summary>${M.uiIc("arquivar", "📦")} Arquivadas (${A.length})</summary><div class="grid">${A.map(cartao).join('')}</div></details>` : '';
     $('#fCount').textContent = base.length ? L.length + ' de ' + base.length : '';
     $('#fRes').innerHTML = (meu && !base.length
       ? `<div class="empty"><div class="big">🧰</div><h3>Monte a sua caixa de ferramentas</h3><p>Adicione os sites e programas que você usa, ou salve os que gostar nas Recomendadas. Depois dá para editar, duplicar, arquivar e remover.</p>
-        <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" data-nova style="flex:none">＋ Adicionar ferramenta</button><button class="btn ghost" data-aba="rec" style="flex:none">💡 Ver as recomendadas</button></div></div>`
+        <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" data-nova style="flex:none">${M.uiIc("novo", "＋")} Adicionar ferramenta</button><button class="btn ghost" data-aba="rec" style="flex:none">💡 Ver as recomendadas</button></div></div>`
       : L.length ? `<div class="grid">${L.map(cartao).join('')}</div>` : `<div class="empty"><div class="big">🕳️</div><h3>Nada encontrado</h3><p>${st.fr ? 'O filtro de preço pode estar escondendo o que você procura.' : 'Tente outra palavra ou escolha “Tudo” nos grupos.'}</p>${st.q || st.g || st.fr ? '<button type="button" class="btn" data-limpaf style="margin-top:12px">✖ Limpar filtros</button>' : ''}</div>`) + arq;
     if ($('#fArq')) $('#fArq summary').onclick = () => { st.arq = !$('#fArq').open; }; // lembra se a pessoa abriu ou recolheu
   }
@@ -166,7 +166,7 @@
   function form(t) {
     const novo = !t; t = t || { n: '', u: '', p: '', g: 'outras', gr: '' };
     const desc = [t.s ? 'Substitui ' + t.s + '.' : '', t.p || ''].filter(Boolean).join(' '); // numa recomendada salva, "substitui X" vira texto editável
-    const m = M.modal(`<div class="modal-h"><h2>${novo ? '＋ Nova ferramenta' : '✏️ Editar ferramenta'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${novo ? '＋ Nova ferramenta' : '✏️ Editar ferramenta'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
       <div class="modal-b">
         <div class="fld"><label for="tfN">Nome</label><input type="text" id="tfN" value="${esc(t.n)}" placeholder="Ex.: Canva" maxlength="80"></div>
         <div class="fld"><label for="tfU">Link ${M.hint('O endereço do site ou do programa. Pode colar só “canva.com”.')}</label><input type="text" id="tfU" value="${esc(t.u)}" placeholder="https://…" inputmode="url" autocapitalize="off" spellcheck="false"></div>
@@ -249,11 +249,11 @@
     const gs = todos().filter((g) => (meu ? base.some((f) => noGrupo(f, g.id)) : !g.minha));
     if (st.g && !gs.some((g) => g.id === st.g)) st.g = '';
     v.innerHTML = `${M.parceiroHTML()}
-      <div class="tool-abas"><div class="seg" role="tablist" aria-label="Quais ferramentas mostrar"><button type="button" role="tab" aria-selected="${meu}" class="${meu ? 'on' : ''}" data-aba="minhas">⭐ Minhas ferramentas <span class="n">${T.filter((t) => !t.arq).length}</span></button><button type="button" role="tab" aria-selected="${!meu}" class="${meu ? '' : 'on'}" data-aba="rec">💡 Recomendadas <span class="n">${F.length}</span></button></div>
-        <span class="grow"></span>${meu ? M.opcBtn('toolGroups', 'Meus grupos') : ''}<button class="btn sm" id="fNova" title="Incluir um site ou programa seu">＋ Adicionar ferramenta</button></div>
-      ${base.length ? `<div class="hotbar" id="fG" data-lab="Grupo"><div class="slot ${!st.g ? 'on' : ''}" data-g="">🧰 Tudo <span class="n">${base.length}</span></div>${gs.map((g) => `<div class="slot ${st.g === g.id ? 'on' : ''}" data-g="${g.id}" style="--c:${g.cor}">${g.em} ${g.nome} <span class="n">${base.filter((f) => noGrupo(f, g.id)).length}</span></div>`).join('')}</div>
+      <div class="tool-abas"><div class="seg" role="tablist" aria-label="Quais ferramentas mostrar"><button type="button" role="tab" aria-selected="${meu}" class="${meu ? 'on' : ''}" data-aba="minhas">${M.uiIc("estrela", "⭐")} Minhas ferramentas <span class="n">${T.filter((t) => !t.arq).length}</span></button><button type="button" role="tab" aria-selected="${!meu}" class="${meu ? '' : 'on'}" data-aba="rec">${M.uiIc("info", "💡")} Recomendadas <span class="n">${F.length}</span></button></div>
+        <span class="grow"></span>${meu ? M.opcBtn('toolGroups', 'Meus grupos') : ''}<button class="btn sm" id="fNova" title="Incluir um site ou programa seu">${M.uiIc("novo", "＋")} Adicionar ferramenta</button></div>
+      ${base.length ? `<div class="hotbar" id="fG" data-lab="Grupo"><div class="slot ${!st.g ? 'on' : ''}" data-g="">${M.uiIc('tools', '🧰', { size: 16 })} Tudo <span class="n">${base.length}</span></div>${gs.map((g) => `<div class="slot ${st.g === g.id ? 'on' : ''}" data-g="${g.id}" style="--c:${g.cor}">${g.em} ${g.nome} <span class="n">${base.filter((f) => noGrupo(f, g.id)).length}</span></div>`).join('')}</div>
       <div class="toolbar"><input class="search" id="fQ" type="search" aria-label="Buscar ferramenta" placeholder="Buscar ferramenta… (ex.: vídeo, Photoshop)" value="${esc(st.q)}" style="max-width:340px">
-        <div class="seg" id="fFr" role="group" aria-label="Filtrar por preço"><button type="button" data-fr="" class="${!st.fr ? 'on' : ''}">Todas</button><button type="button" data-fr="todos" class="${st.fr === 'todos' ? 'on' : ''}" title="Tudo o que dá para usar sem pagar, mesmo com limite ou só para testar">🆓 Dá para usar grátis</button><button type="button" data-fr="so" class="${st.fr === 'so' ? 'on' : ''}" title="Só as que são grátis de verdade: uso recorrente ou no seu PC">🟢 Grátis de verdade</button></div>
+        <div class="seg" id="fFr" role="group" aria-label="Filtrar por preço"><button type="button" data-fr="" class="${!st.fr ? 'on' : ''}">Todas</button><button type="button" data-fr="todos" class="${st.fr === 'todos' ? 'on' : ''}" title="Tudo o que dá para usar sem pagar, mesmo com limite ou só para testar">${M.uiIc('etiqueta', '🆓', { size: 16 })} Dá para usar grátis</button><button type="button" data-fr="so" class="${st.fr === 'so' ? 'on' : ''}" title="Só as que são grátis de verdade: uso recorrente ou no seu PC">${M.uiIc('check', '🟢', { size: 16 })} Grátis de verdade</button></div>
         ${M.hint(meu ? 'As suas ferramentas: as que você adicionou e as recomendadas que salvou. Dá para editar e remover (o que sai vai para a Lixeira). O botão ⋯ de cada cartão tem mais ações: duplicar, arquivar e guardar o link na Biblioteca.' : 'Sugestões tiradas dos guias em PDF que vêm no MyLoot. “Salvar” copia a ferramenta para Minhas ferramentas, onde você pode editar. O botão ⋯ do cartão também guarda o link na sua Biblioteca. Preços e planos mudam sempre: confira no site oficial.')}
         <span class="grow"></span><small id="fCount" style="color:var(--faint);font-family:var(--mono)"></small></div>` : '<small id="fCount" hidden></small>'}
       <div id="fRes"></div>`;

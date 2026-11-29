@@ -7,6 +7,13 @@
   // O lançamento continua guardando o NOME (f.cat, f.forma); renomear muda os lançamentos junto.
   const fin = () => M.db.fin || (M.db.fin = []);
   M.reais = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const soModerno = (text) => '<span class="fin-moderno" hidden>' + text + '</span>';
+  const reaisSinal = (v) => {
+    const n = Number(v) || 0;
+    if (n < 0) return M.reais(n);
+    return (n > 0 ? soModerno('+ ') : '') + M.reais(n);
+  };
+  const sinalRotulo = (v) => (v > 0 ? 'positivo' : v < 0 ? 'negativo' : 'zerado');
   M.lerValor = (s) => { s = String(s || '').replace(/[^\d,.-]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); /* "10.000" é dez mil, não dez */ const n = parseFloat(s); return isFinite(n) ? Math.round(n * 100) / 100 : 0; };
   const mesDe = (ymd) => ymd.slice(0, 7);
   const nomeMes = (ym) => new Date(ym + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -62,37 +69,38 @@
     const catsP = porCat(true), catsA = porCat(false);
     // lista vazia: ou ainda não há lançamento, ou os filtros esconderam os que existem (aí o botão limpa os filtros)
     const vazio = !base.length
-      ? (cliF ? `<div class="empty" style="padding:30px"><div class="big">👤</div><h3>Ainda não há lançamentos de ${esc(cliF.nome || 'este cliente')}</h3><p>Abra a ficha do cliente para adicionar um recebimento, ou limpe o filtro para ver os lançamentos de todos.</p><button class="btn ghost" data-limpa="1" style="margin-top:12px">🧹 Limpar filtros</button></div>`
+      ? (cliF ? `<div class="empty" style="padding:30px"><div class="big">👤</div><h3>Ainda não há lançamentos de ${esc(cliF.nome || 'este cliente')}</h3><p>Abra a ficha do cliente para adicionar um recebimento, ou limpe o filtro para ver os lançamentos de todos.</p><button class="btn ghost" data-limpa="1" style="margin-top:12px">${M.uiIc('vassoura', '🧹', { size: 15 })} Limpar filtros</button></div>`
         : `<div class="empty" style="padding:30px"><div class="big">💰</div><h3>Ainda não há lançamentos em ${nomeMes(mes)}</h3><p>Lance o que entrou e o que saiu. Contas fixas podem repetir todo mês.</p></div>`)
-      : `<div class="empty" style="padding:30px"><div class="big">🔎</div><h3>Os filtros esconderam tudo</h3><p>${cliF ? esc(cliF.nome || 'Este cliente') + ' tem' : 'Há'} ${base.length} lançamento${base.length > 1 ? 's' : ''}${cliF ? '' : ' em ' + nomeMes(mes)}, mas nenhum aparece em “${(FILTROS.find((x) => x[0] === filtro) || [])[1] || 'Tudo'}”.</p><button class="btn" data-limpa="1" style="margin-top:12px">🧹 Limpar filtros</button></div>`;
+      : `<div class="empty" style="padding:30px"><div class="big">🔎</div><h3>Os filtros esconderam tudo</h3><p>${cliF ? esc(cliF.nome || 'Este cliente') + ' tem' : 'Há'} ${base.length} lançamento${base.length > 1 ? 's' : ''}${cliF ? '' : ' em ' + nomeMes(mes)}, mas nenhum aparece em “${(FILTROS.find((x) => x[0] === filtro) || [])[1] || 'Tudo'}”.</p><button class="btn" data-limpa="1" style="margin-top:12px">${M.uiIc('vassoura', '🧹', { size: 15 })} Limpar filtros</button></div>`;
     const linha = (f) => {
       const cli = !cliF && f.client && M.client ? M.client(f.client) : null, late = !f.pago && f.data < hoje, pg = f.tipo === 'entrada' ? 'Recebido' : 'Pago', nome = f.desc || (f.tipo === 'entrada' ? 'Entrada' : 'Saída');
-      return `<div class="fin-row ${f.pago ? 'ok' : ''} ${late ? 'late' : ''}" data-f="${f.id}"><input type="checkbox" ${f.pago ? 'checked' : ''} title="${pg}" aria-label="${pg}: ${esc(nome)}">
-              <span class="fd">${f.data.slice(8)}/${f.data.slice(5, 7)}${cliF ? '/' + f.data.slice(2, 4) : ''}</span><span class="fx"><b>${esc(nome)}</b><small>${esc(f.cat || '')}${f.forma ? ' · ' + esc(f.forma) : ''}${cli ? ' · 👤 ' + esc(cli.nome) : ''}${f.parc ? ' · parcela ' + esc(f.parc) : ''}${f.serie && !f.parc ? ' · 🔁 conta fixa' : ''}${late ? ' · <i>atrasado</i>' : ''}</small></span>
+      return `<div class="fin-row ${f.pago ? 'ok' : ''} ${late ? 'late' : ''}" data-f="${esc(f.id)}"><input type="checkbox" ${f.pago ? 'checked' : ''} title="${pg}" aria-label="${pg}: ${esc(nome)}">
+              <span class="fd">${esc(f.data.slice(8) + '/' + f.data.slice(5, 7) + (cliF ? '/' + f.data.slice(2, 4) : ''))}</span><span class="fx"><b>${esc(nome)}</b><small>${esc(f.cat || '')}${f.forma ? ' · ' + esc(f.forma) : ''}${cli ? ` · ${M.uiIc('cliente', '👤', { size: 13 })} ${esc(cli.nome)}` : ''}${f.parc ? ' · parcela ' + esc(f.parc) : ''}${f.serie && !f.parc ? ` · ${M.uiIc('repetir', '🔁', { size: 13 })} conta fixa` : ''}${late ? ' · <i>atrasado</i>' : ''}</small></span>
               <span class="fv ${f.tipo === 'entrada' ? 'pos' : 'neg'}">${f.tipo === 'entrada' ? '+' : '−'} ${M.reais(f.valor)}</span></div>`;
     };
+    const totAtras = atras.reduce((s, f) => s + (f.tipo === 'entrada' ? f.valor : -f.valor), 0);
     v.innerHTML = `
-      <div class="cal-h fin-h"><button class="icon-btn" id="fp">‹</button><h3>${nomeMes(mes)}</h3><button class="icon-btn" id="fn">›</button><button class="btn ghost sm" id="fh">Hoje</button>
-        <button class="btn sm fin-e" id="fAddE">＋ Entrada</button><button class="btn sm fin-s" id="fAddS">− Saída</button>
+      <div class="cal-h fin-h"><button class="icon-btn" id="fp" aria-label="Mês anterior">${M.uiIc('seta-esq', '‹', { size: 16 })}</button><h3>${nomeMes(mes)}</h3><button class="icon-btn" id="fn" aria-label="Próximo mês">${M.uiIc('seta-dir', '›', { size: 16 })}</button><button class="btn ghost sm" id="fh">Hoje</button>
+        <button class="btn sm fin-e" id="fAddE">${M.uiIc('entrada', '＋', { size: 15 })} Entrada</button><button class="btn sm fin-s" id="fAddS">${M.uiIc('saida', '−', { size: 15 })} Saída</button>
         <span class="grow" style="flex:1"></span>
-        ${M.opcBtn('finCats', 'Categorias')}${M.opcBtn('finFormas', 'Formas')}<button class="btn ghost sm" id="fCalc">🧮 Calcular preço</button><a class="btn ghost sm" id="fCsv" href="#">⬇️ Planilha (CSV)</a></div>
-      ${atras.length ? `<div class="fin-alerta">⚠️ ${atras.length} conta${atras.length > 1 ? 's' : ''} de meses anteriores ainda em aberto (${M.reais(atras.reduce((s, f) => s + (f.tipo === 'entrada' ? f.valor : -f.valor), 0))}). <a data-atras="1">ver</a></div>` : ''}
+        ${M.opcBtn('finCats', 'Categorias')}${M.opcBtn('finFormas', 'Formas')}<button class="btn ghost sm" id="fCalc">${M.uiIc('calculadora', '🧮', { size: 15 })} Calcular preço</button><a class="btn ghost sm" id="fCsv" href="#">${M.uiIc('baixar', '⬇️', { size: 15 })} Planilha (CSV)</a></div>
+      ${atras.length ? `<div class="fin-alerta">${M.uiIc('alerta', '⚠️', { size: 16 })} ${atras.length} conta${atras.length > 1 ? 's' : ''} de meses anteriores ainda em aberto (${reaisSinal(totAtras)}). <a data-atras="1">ver</a></div>` : ''}
       <div class="fin-resumo">
-        <div class="stat fr-saldo"><span class="fr-t">💰 Saldo do mês ${M.hint('Recebido menos pago, só o que já aconteceu.')}</span><b class="${R.saldo >= 0 ? 'pos' : 'neg'}">${M.reais(R.saldo)}</b><small>recebido menos pago</small></div>
-        <div class="stat fr-grupo"><span class="fr-t">⬇️ Entradas</span><div class="fr-par"><div><small>Recebido</small><b class="pos">${M.reais(R.rec)}</b></div><div><small>A receber</small><b>${M.reais(R.aRec)}</b></div></div></div>
-        <div class="stat fr-grupo"><span class="fr-t">⬆️ Saídas</span><div class="fr-par"><div><small>Pago</small><b class="neg">${M.reais(R.pag)}</b></div><div><small>A pagar</small><b>${M.reais(R.aPag)}</b></div></div></div>
-        <div class="stat fr-prev"><span class="fr-t">📅 Previsão do mês ${M.hint('Como o mês fecha se tudo o que está previsto for recebido e pago.')}</span><b class="${R.prev >= 0 ? 'pos' : 'neg'}">${M.reais(R.prev)}</b></div>
+        <div class="stat fr-saldo"><span class="fr-t">${M.uiIc('fin', '💰', { size: 15 })} Saldo do mês ${M.hint('Recebido menos pago, só o que já aconteceu.')}</span><b class="${R.saldo >= 0 ? 'pos' : 'neg'}">${reaisSinal(R.saldo)}</b><small>recebido menos pago${soModerno(' · ' + sinalRotulo(R.saldo))}</small></div>
+        <div class="stat fr-grupo"><span class="fr-t">${M.uiIc('entrada', '⬇️', { size: 15 })} Entradas</span><div class="fr-par"><div><small>Recebido</small><b class="pos">${soModerno('+ ')}${M.reais(R.rec)}</b></div><div><small>A receber</small><b>${M.reais(R.aRec)}</b></div></div></div>
+        <div class="stat fr-grupo"><span class="fr-t">${M.uiIc('saida', '⬆️', { size: 15 })} Saídas</span><div class="fr-par"><div><small>Pago</small><b class="neg">${soModerno('− ')}${M.reais(R.pag)}</b></div><div><small>A pagar</small><b>${M.reais(R.aPag)}</b></div></div></div>
+        <div class="stat fr-prev"><span class="fr-t">${M.uiIc('cal', '📅', { size: 15 })} Previsão do mês ${M.hint('Como o mês fecha se tudo o que está previsto for recebido e pago.')}</span><b class="${R.prev >= 0 ? 'pos' : 'neg'}">${reaisSinal(R.prev)}</b>${soModerno('<small>saldo previsto ' + sinalRotulo(R.prev) + '</small>')}</div>
       </div>
       <div class="fin-grid">
-        <div class="panel ${cliF ? 'fin-ano' : ''}"><h4>📒 Lançamentos <span class="seg" id="fF" style="margin-left:auto">${FILTROS.map(([k, n]) => `<button data-f="${k}" class="${filtro === k ? 'on' : ''}">${n}</button>`).join('')}</span>${comFin.length ? `<select id="fCliS" class="fin-cli" title="Mostrar só os lançamentos de um cliente" aria-label="Filtrar por cliente"><option value="">👤 Todos os clientes</option>${comFin.map((c) => `<option value="${c.id}" ${c.id === fCli ? 'selected' : ''}>${esc(c.nome || 'Sem nome')}</option>`).join('')}</select>` : ''}</h4>
-          ${cliF ? `<div class="fin-filtro"><span>👤 Só os lançamentos de <b>${esc(cliF.nome || 'Sem nome')}</b>, de todos os meses.</span><button class="btn ghost sm" data-limpa="1">🧹 Limpar filtros</button></div>` : ''}
+        <div class="panel ${cliF ? 'fin-ano' : ''}"><h4>${M.uiIc('lista', '📒', { size: 16 })} Lançamentos <span class="seg" id="fF" style="margin-left:auto">${FILTROS.map(([k, n]) => `<button data-f="${k}" class="${filtro === k ? 'on' : ''}">${n}</button>`).join('')}</span>${comFin.length ? `<select id="fCliS" class="fin-cli" title="Mostrar só os lançamentos de um cliente" aria-label="Filtrar por cliente"><option value="">👤 Todos os clientes</option>${comFin.map((c) => `<option value="${c.id}" ${c.id === fCli ? 'selected' : ''}>${esc(c.nome || 'Sem nome')}</option>`).join('')}</select>` : ''}</h4>
+          ${cliF ? `<div class="fin-filtro"><span>${M.uiIc('cliente', '👤', { size: 15 })} Só os lançamentos de <b>${esc(cliF.nome || 'Sem nome')}</b>, de todos os meses.</span><button class="btn ghost sm" data-limpa="1">${M.uiIc('vassoura', '🧹', { size: 15 })} Limpar filtros</button></div>` : ''}
           ${L.length ? '<div class="fin-cab"><span class="c1">Pago?</span><span class="fd">Data</span><span class="fx">Descrição</span><span>Valor</span></div>' + L.map(linha).join('') : vazio}
         </div>
         <div style="display:flex;flex-direction:column;gap:16px">
-          <div class="panel"><h4>📊 Últimos 6 meses ${M.hint('Cor cheia: o que já foi recebido ou pago. Riscado: o que ainda é previsão (a receber ou a pagar).')}</h4><div class="fin-gw"><div class="fin-eixo"><span>${curto(max)}</span><span>${curto(max / 2)}</span><span>0</span></div><div class="fin-graf">${graf.map((g) => `<div class="fg" title="${nomeMes(g.m)}: recebido ${M.reais(g.rec)} · a receber ${M.reais(g.aRec)} · pago ${M.reais(g.pag)} · a pagar ${M.reais(g.aPag)}"><div class="fb">${col('e', g.rec, g.aRec)}${col('s', g.pag, g.aPag)}</div><small>${new Date(g.m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</small></div>`).join('')}</div></div>
+          <div class="panel"><h4>${M.uiIc('tabela', '📊', { size: 16 })} Últimos 6 meses ${M.hint('Cor cheia: o que já foi recebido ou pago. Riscado: o que ainda é previsão (a receber ou a pagar).')}</h4><div class="fin-gw"><div class="fin-eixo"><span>${curto(max)}</span><span>${curto(max / 2)}</span><span>0</span></div><div class="fin-graf">${graf.map((g) => `<div class="fg" title="${nomeMes(g.m)}: recebido ${M.reais(g.rec)} · a receber ${M.reais(g.aRec)} · pago ${M.reais(g.pag)} · a pagar ${M.reais(g.aPag)}"><div class="fb">${col('e', g.rec, g.aRec)}${col('s', g.pag, g.aPag)}</div><small>${new Date(g.m + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')}</small></div>`).join('')}</div></div>
             <div class="g-leg" style="margin-top:8px"><span><i style="background:var(--green)"></i>Recebido</span><span><i class="fin-prev-e"></i>A receber (previsto)</span><span><i style="background:var(--red)"></i>Pago</span><span><i class="fin-prev-s"></i>A pagar (previsto)</span></div></div>
-          <div class="panel"><h4>🧾 Para onde foi o dinheiro ${M.hint('Só as saídas já pagas neste mês. O que ainda não foi pago aparece separado, como previsão.')}</h4>${catsP.length ? barras(catsP, 'fq-pago') : '<small style="color:var(--faint)">Nenhuma saída paga neste mês ainda.</small>'}
-            ${catsA.length ? `<h4 class="fin-sub">📅 Ainda a pagar (previsto)</h4>${barras(catsA, 'fq-prev')}` : ''}</div>
+          <div class="panel"><h4>${M.uiIc('fin', '🧾', { size: 16 })} Para onde foi o dinheiro ${M.hint('Só as saídas já pagas neste mês. O que ainda não foi pago aparece separado, como previsão.')}</h4>${catsP.length ? barras(catsP, 'fq-pago') : '<small style="color:var(--faint)">Nenhuma saída paga neste mês ainda.</small>'}
+            ${catsA.length ? `<h4 class="fin-sub">${M.uiIc('cal', '📅', { size: 15 })} Ainda a pagar (previsto)</h4>${barras(catsA, 'fq-prev')}` : ''}</div>
         </div>
       </div>`;
     const go = (n) => { mes = somaMes(mes, n); M.render(); };
@@ -133,11 +141,11 @@
     const serieHTML = () => {
       const S = novo ? [] : serieDe(orig); if (!S.length) return '';
       const ult = S[S.length - 1].data;
-      if (orig.parc) { const [a, b] = String(orig.parc).split('/'); return `<div class="fin-serie" id="fse"><span>💳 <b>Parcela ${esc(a)} de ${esc(b || a)}</b> · a última vence em ${mmAAAA(ult)}</span></div>`; }
-      return `<div class="fin-serie" id="fse"><span>🔁 <b>Conta fixa: prevista até ${mmAAAA(ult)}</b></span><button type="button" class="btn ghost sm" id="fren" style="flex:none">＋ Renovar por mais 12 meses</button><small>Para pular um mês, apague só o lançamento daquele mês (🗑️ Apagar e depois “Apagar só este”).</small></div>`;
+      if (orig.parc) { const [a, b] = String(orig.parc).split('/'); return `<div class="fin-serie" id="fse"><span>${M.uiIc('fin', '💳', { size: 15 })} <b>Parcela ${esc(a)} de ${esc(b || a)}</b> · a última vence em ${mmAAAA(ult)}</span></div>`; }
+      return `<div class="fin-serie" id="fse"><span>${M.uiIc('repetir', '🔁', { size: 15 })} <b>Conta fixa: prevista até ${mmAAAA(ult)}</b></span><button type="button" class="btn ghost sm" id="fren" style="flex:none">${M.uiIc('novo', '＋', { size: 14 })} Renovar por mais 12 meses</button><small>Para pular um mês, apague só o lançamento daquele mês (Apagar e depois “Apagar só este”).</small></div>`;
     };
-    const m = M.modal(`<div class="modal-h"><h2>${novo ? 'Novo lançamento' : 'Editar lançamento'}</h2><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">✕</button></div><div class="modal-b">
-      <div class="seg fin-tipo" id="ft"><button data-t="entrada" class="${f.tipo === 'entrada' ? 'on' : ''}">＋ Entrada</button><button data-t="saida" class="${f.tipo === 'saida' ? 'on' : ''}">− Saída</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${novo ? 'Novo lançamento' : 'Editar lançamento'}</h2><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button></div><div class="modal-b">
+      <div class="seg fin-tipo" id="ft"><button data-t="entrada" class="${f.tipo === 'entrada' ? 'on' : ''}">${M.uiIc('entrada', '＋', { size: 15 })} Entrada</button><button data-t="saida" class="${f.tipo === 'saida' ? 'on' : ''}">${M.uiIc('saida', '−', { size: 15 })} Saída</button></div>
       ${serieHTML()}
       <div class="com-mic"><input type="text" id="fd" placeholder="Descrição (ex.: Mensalidade Padaria, Adobe, DAS do MEI)" value="${esc(f.desc)}">${M.micBtn('#fd')}</div>
       <div class="row"><div class="fld"><label>Valor (R$)</label><input type="text" id="fv" inputmode="decimal" placeholder="0,00" value="${f.valor ? String(Number(f.valor).toFixed(2)).replace('.', ',') : ''}"></div>
@@ -147,7 +155,7 @@
       ${novo ? `<div class="row"><div class="fld"><label>Repetir ${M.hint('Todo mês: cria os próximos 12 meses (bom para mensalidades e contas fixas); depois dá para renovar por mais 12 abrindo qualquer um deles. Para pular um mês, apague só o lançamento daquele mês. Parcelado: você coloca o valor total e ele divide em parcelas mensais.')}</label><select id="fr"><option value="">Não repete</option><option value="mes">Todo mês (12 meses)</option><option value="parc">Parcelado</option></select></div><div class="fld" id="fnp" hidden><label>Nº de parcelas</label><input type="number" id="fpn" min="2" max="48" value="3"></div></div>` : ''}
       <div class="cfg-row" style="border:0;padding:0"><span class="l" id="fpgL">${rot()[1]}</span>${M.sw('fpg', f.pago)}</div>
       <textarea id="fo" placeholder="Observação (opcional)" style="min-height:50px;font-family:var(--f)">${esc(f.obs || '')}</textarea>
-      <div class="row" style="justify-content:space-between">${novo ? '<span></span>' : '<button class="btn danger" id="fdel" style="flex:none">🗑️ Apagar</button>'}<button class="btn" id="fok" style="flex:none">${novo ? '＋ Adicionar' : '✔ Salvar'}</button></div></div>`, { small: true });
+      <div class="row" style="justify-content:space-between">${novo ? '<span></span>' : `<button class="btn danger" id="fdel" style="flex:none">${M.uiIc('apagar', '🗑️', { size: 15 })} Apagar</button>`}<button class="btn" id="fok" style="flex:none">${novo ? M.uiIc('novo', '＋', { size: 15 }) + ' Adicionar' : M.uiIc('check', '✔', { size: 15 }) + ' Salvar'}</button></div></div>`, { small: true });
     const catDe = { [f.tipo]: f.cat }; // categoria escolhida em cada tipo: trocar Entrada/Saída e destrocar não perde a escolha
     const cats = () => { const sel = catDe[f.tipo] || '', L = M.FIN_CAT[f.tipo]; $('#fc', m).innerHTML = (sel && !L.includes(sel) ? [sel].concat(L) : L).map((c) => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join(''); };
     cats();
@@ -222,7 +230,7 @@
   // ----- calculadora de preço (valor da hora e do projeto) -----
   M.calcPreco = () => {
     const s = M.db.settings, c = Object.assign({ pro: 3000, custos: 500, imp: 6, res: 10, h: 6, d: 5, f: 4, horas: 10 }, s.calc || {});
-    const m = M.modal(`<div class="modal-h"><h2>🧮 Quanto cobrar</h2><button class="icon-btn" id="x">✕</button></div><div class="modal-b">
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('calculadora', '🧮')} Quanto cobrar</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button></div><div class="modal-b">
       <div class="row"><div class="fld"><label>Quanto quer ganhar por mês (R$)</label><input type="text" inputmode="decimal" data-k="pro" value="${c.pro}"></div><div class="fld"><label>Custos fixos do trabalho (R$/mês) ${M.hint('Ferramentas, internet, luz, equipamento dividido por mês, contador…')}</label><input type="text" inputmode="decimal" data-k="custos" value="${c.custos}"></div></div>
       <div class="row"><div class="fld"><label>Horas de trabalho por dia</label><input type="number" data-k="h" value="${c.h}" min="1" max="16"></div><div class="fld"><label>Dias por semana</label><input type="number" data-k="d" value="${c.d}" min="1" max="7"></div><div class="fld"><label>Semanas de folga por ano</label><input type="number" data-k="f" value="${c.f}" min="0" max="20"></div></div>
       <div class="row"><div class="fld"><label>Impostos e taxas (%) ${M.hint('Ex.: MEI paga um valor fixo (coloque 0 e some o DAS nos custos); Simples começa perto de 6%; maquininha/plataforma 3 a 5%.')}</label><input type="number" data-k="imp" value="${c.imp}" min="0" max="60"></div><div class="fld"><label>Reserva para imprevistos (%)</label><input type="number" data-k="res" value="${c.res}" min="0" max="100"></div></div>
@@ -264,13 +272,13 @@
     const pagos = L.filter((f) => f.pago).sort((a, b) => (b.pagoEm || b.data).localeCompare(a.pagoEm || a.data));
     const linha = (f) => {
       const ent = f.tipo === 'entrada', late = !f.pago && f.data < hoje, nome = f.desc || (ent ? 'Entrada' : 'Saída'), marca = ent ? 'Marcar como recebido' : 'Marcar como pago';
-      return `<div class="fin-row mini-row cli-fin ${f.pago ? 'ok' : ''} ${late ? 'late' : ''}" data-fin="${f.id}" title="Abrir este lançamento"><input type="checkbox" ${f.pago ? 'checked' : ''} title="${marca}" aria-label="${marca}: ${esc(nome)}">
-        <span class="fd">${f.data.slice(8)}/${f.data.slice(5, 7)}/${f.data.slice(2, 4)}</span><span class="fx"><b>${esc(nome)}</b><small>${f.pago ? (ent ? 'recebido' : 'pago') : late ? '<i>atrasado</i>' : ent ? 'a receber' : 'a pagar'}${f.parc ? ' · parcela ' + esc(f.parc) : ''}${f.serie && !f.parc ? ' · 🔁 conta fixa' : ''}</small></span><span class="fv ${ent ? 'pos' : 'neg'}">${M.reais(f.valor)}</span></div>`;
+      return `<div class="fin-row mini-row cli-fin ${f.pago ? 'ok' : ''} ${late ? 'late' : ''}" data-fin="${esc(f.id)}" title="Abrir este lançamento"><input type="checkbox" ${f.pago ? 'checked' : ''} title="${marca}" aria-label="${marca}: ${esc(nome)}">
+        <span class="fd">${esc(f.data.slice(8) + '/' + f.data.slice(5, 7) + '/' + f.data.slice(2, 4))}</span><span class="fx"><b>${esc(nome)}</b><small>${f.pago ? (ent ? 'recebido' : 'pago') : late ? '<i>atrasado</i>' : ent ? 'a receber' : 'a pagar'}${f.parc ? ' · parcela ' + esc(f.parc) : ''}${f.serie && !f.parc ? ` · ${M.uiIc('repetir', '🔁', { size: 13 })} conta fixa` : ''}</small></span><span class="fv ${ent ? 'pos' : 'neg'}">${soModerno(ent ? '+ ' : '− ')}${M.reais(f.valor)}</span></div>`;
     };
-    return `<div class="fld fin-ano"><label>💰 Financeiro do cliente ${M.hint('Clique num lançamento para abrir e corrigir. Marque a caixinha quando receber ou pagar.')}</label>
-      <div class="mini" style="margin-bottom:8px"><div class="pos">${M.reais(rec)}<small>já recebido</small></div><div>${M.reais(aRec)}<small>a receber</small></div></div>
+    return `<div class="fld fin-ano"><label>${M.uiIc('fin', '💰', { size: 15 })} Financeiro do cliente ${M.hint('Clique num lançamento para abrir e corrigir. Marque a caixinha quando receber ou pagar.')}</label>
+      <div class="mini" style="margin-bottom:8px"><div class="pos">${soModerno('+ ')}${M.reais(rec)}<small>já recebido</small></div><div>${M.reais(aRec)}<small>a receber</small></div></div>
       ${pend.slice(0, 4).concat(pagos.slice(0, 2)).map(linha).join('') || '<small style="color:var(--faint)">Nenhum lançamento ainda.</small>'}
-      <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm ghost" id="cFin" style="flex:none">＋ Adicionar recebimento</button>${L.length ? `<button class="btn sm ghost" id="cFinTodos" style="flex:none">📒 Ver todos os lançamentos deste cliente (${L.length})</button>` : ''}</div></div>`;
+      <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm ghost" id="cFin" style="flex:none">${M.uiIc('novo', '＋', { size: 14 })} Adicionar recebimento</button>${L.length ? `<button class="btn sm ghost" id="cFinTodos" style="flex:none">${M.uiIc('lista', '📒', { size: 14 })} Ver todos os lançamentos deste cliente (${L.length})</button>` : ''}</div></div>`;
   };
   // liga os cliques dessa parte da ficha; o clientes.js chama a cada vez que redesenha a ficha
   M.finClienteLiga = (m, c, redesenha) => {

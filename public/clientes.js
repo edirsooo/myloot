@@ -24,13 +24,13 @@
   M.editarColuna = (col) => {
     const nova = !col, L = M.cliCols();
     const s = col || { em: '📌', name: '', color: CORES[L.length % CORES.length] };
-    const m = M.modal(`<div class="modal-h"><h2>${nova ? '＋ Nova coluna' : '✏️ Editar coluna'}</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${nova ? M.uiIc('novo', '＋') + ' Nova coluna' : M.uiIc('editar', '✏️') + ' Editar coluna'}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button></div>
       <div class="modal-b">
         <div class="row"><div class="fld" style="flex:none;width:84px"><label for="colEm">Emoji</label><input id="colEm" type="text" maxlength="8" value="${esc(s.em)}" style="text-align:center;font-size:18px"></div>
           <div class="fld" style="flex:1"><label for="colNm">Nome da coluna</label><input id="colNm" type="text" maxlength="40" value="${esc(s.name)}" placeholder="Ex.: Lead, Proposta enviada, Fechado…"></div></div>
         <div class="fld"><label>Cor</label><div class="col-cores" id="colCor">${CORES.map((c) => `<button type="button" class="col-cor ${c === s.color ? 'on' : ''}" data-cor="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" id="colCorL" value="${esc(s.color)}" title="Outra cor"></div></div>
-        ${nova ? '' : `<div class="row" style="gap:8px"><button class="btn ghost sm" id="colEsq" style="flex:none">◀ Mover para a esquerda</button><button class="btn ghost sm" id="colDir" style="flex:none">Mover para a direita ▶</button><span class="grow"></span><button class="btn danger sm" id="colDel" style="flex:none">🗑️ Apagar coluna</button></div>`}
-        <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="colCn" style="flex:none">Cancelar</button><button class="btn" id="colOk" style="flex:none">${nova ? '＋ Criar' : '✔ Salvar'}</button></div>
+        ${nova ? '' : `<div class="row" style="gap:8px"><button class="btn ghost sm" id="colEsq" style="flex:none">${M.uiIc('seta-esq', '◀', { size: 14 })} Mover para a esquerda</button><button class="btn ghost sm" id="colDir" style="flex:none">Mover para a direita ${M.uiIc('seta-dir', '▶', { size: 14 })}</button><span class="grow"></span><button class="btn danger sm" id="colDel" style="flex:none">${M.uiIc('apagar', '🗑️', { size: 15 })} Apagar coluna</button></div>`}
+        <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="colCn" style="flex:none">Cancelar</button><button class="btn" id="colOk" style="flex:none">${nova ? M.uiIc('novo', '＋', { size: 15 }) + ' Criar' : M.uiIc('check', '✔', { size: 15 }) + ' Salvar'}</button></div>
       </div>`, { small: true });
     let cor = s.color;
     const pinta = () => m.querySelectorAll('.col-cor').forEach((b) => b.classList.toggle('on', b.dataset.cor === cor));
@@ -76,24 +76,31 @@
   M.cliLinks = (c) => {
     const L = [];
     const w = soNum(c.whats);
-    if (w) L.push(['💬', 'WhatsApp', 'https://wa.me/' + (w.length <= 11 ? '55' + w : w)]);
-    if (c.email) L.push(['✉️', 'E-mail', 'mailto:' + c.email.trim()]);
-    if (c.insta) L.push(['📸', 'Instagram', /^https?:/i.test(c.insta) ? c.insta : 'https://instagram.com/' + c.insta.trim().replace(/^@/, '')]);
-    if (c.site) L.push(['🌐', 'Site', /^https?:/i.test(c.site) ? c.site : 'https://' + c.site.trim()]);
-    if (c.trello) L.push(['📋', 'Trello', /^https?:/i.test(c.trello) ? c.trello : 'https://' + c.trello.trim()]);
-    if (c.pasta) L.push(['📁', 'Pasta', /^https?:/i.test(c.pasta) ? c.pasta : '#pasta']);
+    if (w) L.push(['💬', 'WhatsApp', 'https://wa.me/' + (w.length <= 11 ? '55' + w : w), 'chat']);
+    if (c.email) L.push(['✉️', 'E-mail', 'mailto:' + c.email.trim(), 'email']);
+    if (c.insta) L.push(['📸', 'Instagram', /^https?:/i.test(c.insta) ? c.insta : 'https://instagram.com/' + c.insta.trim().replace(/^@/, ''), 'camera']);
+    if (c.site) L.push(['🌐', 'Site', /^https?:/i.test(c.site) ? c.site : 'https://' + c.site.trim(), 'abrir']);
+    if (c.trello) L.push(['📋', 'Trello', /^https?:/i.test(c.trello) ? c.trello : 'https://' + c.trello.trim(), 'trello']);
+    if (c.pasta) L.push(['📁', 'Pasta', /^https?:/i.test(c.pasta) ? c.pasta : '#pasta', 'pasta']);
     return L;
   };
-  const botoes = (c) => M.cliLinks(c).map(([em, n, u]) => u === '#pasta'
-    ? `<button class="cli-a" data-pasta="${c.id}" title="Abrir a pasta no computador">${em}<small>${n}</small></button>`
-    : `<a class="cli-a" href="${esc(u)}" target="_blank" rel="noopener" title="${n}">${em}<small>${n}</small></a>`).join('');
+  const statusIcon = (s) => {
+    const padrao = { ativo: '🟢', prospect: '🎯', pausado: '⏸️', encerrado: '📁' };
+    return padrao[s.id] === s.em ? M.uiIc('cliente', s.em, { size: 15, cls: 'cli-st-icone' }) : esc(s.em);
+  };
+  const botoes = (c) => M.cliLinks(c).map(([em, n, u, ic]) => {
+    const ico = ic ? M.uiIc(ic, em, { size: 16 }) : em;
+    return u === '#pasta'
+      ? `<button class="cli-a" data-pasta="${esc(c.id)}" title="Abrir a pasta no computador">${ico}<small>${n}</small></button>`
+      : `<a class="cli-a" href="${esc(u)}" target="_blank" rel="noopener" title="${n}">${ico}<small>${n}</small></a>`;
+  }).join('');
   M.abrirPastaCliente = async (c) => {
     if (M.remoto) return M.toast('📁 A pasta abre só no computador.');
     try { await M.api('/api/abrir-pasta', { method: 'POST', body: JSON.stringify({ pasta: c.pasta }) }); SFX.play('open'); }
     catch (e) { M.toast('⚠️ ' + e.message); }
   };
   const iniciais = (n) => String(n || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase();
-  const corDe = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 70% 55%)`; };
+  const corDe = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 360; return `hsl(${h} 70% 74%)`; };
 
   function cardHTML(c) {
     const s = cst(c.status), tA = M.db.tasks.filter((t) => t.client === c.id && M.tarefaPendente(t)).length, nI = M.db.items.filter((i) => i.client === c.id).length;
@@ -101,9 +108,9 @@
     const hoje = M.today(), aReceber = (M.db.fin || []).filter((f) => f.client === c.id && f.tipo === 'entrada' && !f.pago);
     const somaR = aReceber.reduce((x, f) => x + (Number(f.valor) || 0), 0), atrasado = aReceber.some((f) => f.data < hoje);
     return `<div class="card cli" data-cli="${c.id}" draggable="true" style="--c:${s.color}">
-      <div class="top"><span class="av" style="background:${corDe(c.nome)}">${esc(iniciais(c.nome))}</span><div style="min-width:0;flex:1"><h3>${esc(c.nome || 'Sem nome')}</h3>${c.empresa ? `<p style="-webkit-line-clamp:1">${esc(c.empresa)}</p>` : ''}</div><span class="badge">${esc(s.em)} ${esc(s.name)}</span></div>
-      <div class="meta">${c.rascunho ? '<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">📝 rascunho</span>' : ''}${tA ? `<span class="mi">✅ ${tA} tarefa${tA > 1 ? 's' : ''}</span>` : ''}${nI ? `<span class="mi">📦 ${nI} ite${nI > 1 ? 'ns' : 'm'}</span>` : ''}${somaR ? `<span class="mi ${atrasado ? 'atras' : ''}" title="${atrasado ? 'Tem recebimento atrasado' : 'Recebimentos em aberto'}">💰 ${M.reais ? M.reais(somaR) : somaR} a receber${atrasado ? ' · atrasado' : ''}</span>` : ''}${c.tags.slice(0, 3).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}</div>
-      ${M.cliLinks(c).length ? `<div class="cli-bar">${botoes(c)}</div>` : ''}<div class="cli-abrir"><span>Abrir ficha →</span><button type="button" class="cli-del" data-del="${c.id}" title="Mandar para a lixeira" aria-label="Mandar ${esc(c.nome || 'cliente')} para a lixeira">🗑️</button></div></div>`;
+      <div class="top"><span class="av" style="background:${corDe(c.nome)}">${esc(iniciais(c.nome))}</span><div style="min-width:0;flex:1"><h3>${esc(c.nome || 'Sem nome')}</h3>${c.empresa ? `<p class="cli-empresa">${esc(c.empresa)}</p>` : ''}</div><span class="badge">${statusIcon(s)} ${esc(s.name)}</span></div>
+      <div class="meta">${c.rascunho ? `<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">${M.uiIc('editar', '📝', { size: 13 })} rascunho</span>` : ''}${tA ? `<span class="mi">${M.uiIc('tasks', '✅', { size: 13 })} ${tA} tarefa${tA > 1 ? 's' : ''}</span>` : ''}${nI ? `<span class="mi">${M.uiIc('lib', '📦', { size: 13 })} ${nI} ite${nI > 1 ? 'ns' : 'm'}</span>` : ''}${somaR ? `<span class="mi ${atrasado ? 'atras' : ''}" title="${atrasado ? 'Tem recebimento atrasado' : 'Recebimentos em aberto'}">${M.uiIc('fin', '💰', { size: 13 })} ${M.reais ? M.reais(somaR) : somaR} a receber${atrasado ? ' · atrasado' : ''}</span>` : ''}${c.tags.slice(0, 3).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}</div>
+      ${M.cliLinks(c).length ? `<div class="cli-bar">${botoes(c)}</div>` : ''}<div class="cli-abrir"><span>Abrir ficha →</span><button type="button" class="cli-del" data-del="${c.id}" title="Mandar para a lixeira" aria-label="Mandar ${esc(c.nome || 'cliente')} para a lixeira">${M.uiIc('apagar', '🗑️', { size: 16 })}</button></div></div>`;
   }
 
   M.pages.clients = () => {
@@ -115,13 +122,13 @@
       .sort((a, b) => b.updated - a.updated);
     const cnt = (id) => C.filter((c) => colDe(c) === id).length;
     v.innerHTML = `
-      <div class="hotbar" id="cliF" data-lab="Status"><div class="slot ${!filtro ? 'on' : ''}" data-f="">👥 Todos <span class="n">${C.length}</span></div>${COLS.map((s) => `<div class="slot ${filtro === s.id ? 'on' : ''}" data-f="${esc(s.id)}" style="--c:${s.color}">${esc(s.em)} ${esc(s.name)} <span class="n">${cnt(s.id)}</span></div>`).join('')}<div class="slot col-mais" data-colnova="1" title="Criar uma coluna nova no funil">＋ Coluna</div></div>
-      <div class="toolbar"><button class="btn" id="cliNovo">＋ Novo cliente</button>${M.opcBtn('cliCampos', 'Campos da ficha')}
+      <div class="hotbar" id="cliF" data-lab="Status"><div class="slot ${!filtro ? 'on' : ''}" data-f="">${M.uiIc('clients', '👥', { size: 16 })} Todos <span class="n">${C.length}</span></div>${COLS.map((s) => `<div class="slot ${filtro === s.id ? 'on' : ''}" data-f="${esc(s.id)}" style="--c:${s.color}">${statusIcon(s)} ${esc(s.name)} <span class="n">${cnt(s.id)}</span></div>`).join('')}<div class="slot col-mais" data-colnova="1" title="Criar uma coluna nova no funil">${M.uiIc('novo', '＋', { size: 15 })} Coluna</div></div>
+      <div class="toolbar"><button class="btn" id="cliNovo">${M.uiIc('novo', '＋', { size: 16 })} Novo cliente</button>${M.opcBtn('cliCampos', 'Campos da ficha')}
         <input class="search" id="cliQ" type="search" placeholder="Buscar cliente…" value="${esc(busca)}">
-        <span class="grow"></span><div class="seg" id="cliV"><button data-v="cards" class="${modo === 'cards' ? 'on' : ''}">▦ Cartões</button><button data-v="funil" class="${modo === 'funil' ? 'on' : ''}">▥ Funil</button></div>${M.hint('Cartões: todos os clientes lado a lado. Funil: uma coluna por status, como no Trello. Arraste o cliente de uma coluna para outra; crie colunas em “＋ Nova coluna”, edite ou apague no ⋯ da coluna e arraste o título para mudar a ordem.')}</div>
-      <div id="cliRes">${!C.length ? `<div class="empty"><div class="big">👥</div><h3>Nenhum cliente ainda</h3><p>Guarde contato, status, link do Trello e a pasta de cada cliente,<br>e junte as tarefas e os itens dele num lugar só.</p><button class="btn" data-novo="1" style="margin-top:12px">＋ Cadastrar o primeiro</button></div>`
-        : modo === 'funil' ? `<div class="board">${COLS.map((s) => { const cs = L.filter((c) => colDe(c) === s.id); return `<div class="col" data-col="${esc(s.id)}" style="--c:${s.color}"><h4 class="col-h" data-colh="${esc(s.id)}" draggable="true" title="Arraste para mudar a ordem"><span class="col-nm">${esc(s.em)} ${esc(s.name)}</span><span class="n">${cs.length}</span><button type="button" class="col-mn" data-coled="${esc(s.id)}" title="Editar, mover ou apagar a coluna" aria-label="Opções da coluna ${esc(s.name)}">⋯</button></h4><div class="cards">${cs.map(cardHTML).join('')}</div><button type="button" class="col-add" data-novo-em="${esc(s.id)}">＋ Cliente aqui</button></div>`; }).join('')}<div class="col col-nova"><button type="button" class="btn ghost" data-colnova="1">＋ Nova coluna</button></div></div>`
-        : L.length ? `<div class="grid">${L.map(cardHTML).join('')}${L.length < 4 ? '<div class="cli-dica">💡 <span><b>Dica:</b> abra a ficha para ver as tarefas, os materiais e os pagamentos do cliente.</span></div>' : ''}</div>` : '<div class="empty"><div class="big">🔎</div><h3>Ninguém encontrado</h3></div>'}</div>`;
+        <span class="grow"></span><div class="cli-visao"><div class="seg" id="cliV"><button data-v="cards" class="${modo === 'cards' ? 'on' : ''}">${M.uiIc('grade', '▦', { size: 15 })} Cartões</button><button data-v="funil" class="${modo === 'funil' ? 'on' : ''}">${M.uiIc('quadro', '▥', { size: 15 })} Funil</button></div>${M.hint('Cartões: todos os clientes lado a lado. Funil: uma coluna por status, como no Trello. Arraste o cliente de uma coluna para outra; crie colunas em “＋ Nova coluna”, edite ou apague no ⋯ da coluna e arraste o título para mudar a ordem.')}</div></div>
+      <div id="cliRes">${!C.length ? `<div class="empty"><div class="big">👥</div><h3>Nenhum cliente ainda</h3><p>Guarde contato, status, link do Trello e a pasta de cada cliente,<br>e junte as tarefas e os itens dele num lugar só.</p><button class="btn" data-novo="1" style="margin-top:12px">${M.uiIc('novo', '＋', { size: 16 })} Cadastrar o primeiro</button></div>`
+        : modo === 'funil' ? `<div class="board">${COLS.map((s) => { const cs = L.filter((c) => colDe(c) === s.id); return `<div class="col" data-col="${esc(s.id)}" style="--c:${s.color}"><h4 class="col-h" data-colh="${esc(s.id)}" draggable="true" title="Arraste para mudar a ordem"><span class="col-nm">${statusIcon(s)} ${esc(s.name)}</span><span class="n">${cs.length}</span><button type="button" class="col-mn" data-coled="${esc(s.id)}" title="Editar, mover ou apagar a coluna" aria-label="Opções da coluna ${esc(s.name)}">${M.uiIc('mais', '⋯', { size: 16 })}</button></h4><div class="cards">${cs.map(cardHTML).join('')}</div><button type="button" class="col-add" data-novo-em="${esc(s.id)}">${M.uiIc('novo', '＋', { size: 14 })} Cliente aqui</button></div>`; }).join('')}<div class="col col-nova"><button type="button" class="btn ghost" data-colnova="1">${M.uiIc('novo', '＋', { size: 15 })} Nova coluna</button></div></div>`
+        : L.length ? `<div class="grid">${L.map(cardHTML).join('')}${L.length < 4 ? `<div class="cli-dica">${M.uiIc('info', '💡', { size: 16 })} <span><b>Dica:</b> abra a ficha para ver as tarefas, os materiais e os pagamentos do cliente.</span></div>` : ''}</div>` : '<div class="empty"><div class="big">🔎</div><h3>Ninguém encontrado</h3></div>'}</div>`;
     $('#cliF').onclick = (e) => { const x = e.target.closest('[data-f]'); if (!x) return; filtro = x.dataset.f; SFX.play('click'); M.render(); };
     $('#cliQ').oninput = (e) => { busca = e.target.value; const p = e.target.selectionStart; M.render(); const i = $('#cliQ'); i.focus(); i.setSelectionRange(p, p); };
     $('#cliV').onclick = (e) => { const b = e.target.closest('[data-v]'); if (!b) return; modo = b.dataset.v; SFX.play('click'); M.render(); };
@@ -242,10 +249,10 @@
       const soltos = M.db.items.filter((i) => !i.client && !i.modelo);
       m.innerHTML = `
         <div class="modal-h" style="border-bottom-color:${s.color}"><span class="av" style="background:${corDe(c.nome)}">${esc(iniciais(c.nome))}</span><h2>${esc(c.nome || 'Novo cliente')}</h2>
-          ${novoAberto === c.id ? '' : '<button class="icon-btn" id="cVer" title="Versões anteriores desta ficha" aria-label="Versões anteriores">🕘</button>'}<button class="icon-btn" id="cDel" title="Lixeira">🗑️</button><button class="icon-btn" id="cX" title="Fechar (Esc)">✕</button></div>
+          ${novoAberto === c.id ? '' : `<button class="icon-btn" id="cVer" title="Versões anteriores desta ficha" aria-label="Versões anteriores">${M.uiIc('historico', '🕘', { size: 16 })}</button>`}<button class="icon-btn" id="cDel" title="Lixeira" aria-label="Mandar para a lixeira">${M.uiIc('apagar', '🗑️', { size: 16 })}</button><button class="icon-btn" id="cX" title="Fechar (Esc)" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button></div>
         <div class="modal-b">
           <input class="title-in" id="cNome" type="text" placeholder="Nome do cliente" value="${esc(c.nome)}">
-          <div class="types" id="cSt">${M.CST.map((x) => `<div class="slot ${x.id === colDe(c) ? 'on' : ''}" data-s="${esc(x.id)}" style="--c:${x.color}">${esc(x.em)} ${esc(x.name)}</div>`).join('')}</div>
+          <div class="types" id="cSt">${M.CST.map((x) => `<div class="slot ${x.id === colDe(c) ? 'on' : ''}" data-s="${esc(x.id)}" style="--c:${x.color}">${statusIcon(x)} ${esc(x.name)}</div>`).join('')}</div>
           ${M.cliLinks(c).length ? `<div class="cli-bar big">${botoes(c)}</div>` : ''}
           <div class="row">${campo('empresa', 'Empresa / marca', 'Ex: Padaria do João')}${campo('whats', 'WhatsApp', '(11) 99999-9999', 'tel')}</div>
           <div class="row">${campo('email', 'E-mail', 'nome@email.com', 'email')}${campo('insta', 'Instagram', '@perfil')}</div>
@@ -254,15 +261,15 @@
           ${oc.includes('pasta') && !c.pasta ? '' : `<div class="fld"><label>Pasta do cliente ${M.hint('Caminho da pasta no computador (ex.: D:\\Clientes\\João) ou link do Google Drive. O botão 📁 abre direto.')}</label><input type="text" data-k="pasta" value="${esc(c.pasta)}" placeholder="${M.sistema === 'win32' ? 'D:\\Clientes\\Nome' : '/Users/voce/Clientes/Nome'} ou link do Drive"></div>`}
           <div class="fld"><label>Etiquetas</label><input type="text" id="cTags" value="${esc(c.tags.join(', '))}" placeholder="social media, mensal…"></div>
           <div class="fld"><label>Anotações${M.micBtn('[data-k=notas]')}</label><textarea data-k="notas" style="font-family:var(--f);min-height:80px" placeholder="Briefing, combinados, valores, preferências…">${esc(c.notas)}</textarea></div>
-          <div class="fld"><label>✅ Tarefas do cliente</label>
+          <div class="fld"><label>${M.uiIc('tasks', '✅', { size: 15 })} Tarefas do cliente</label>
             ${ts.map(M.taskHTML).join('') || '<small style="color:var(--faint)">Nenhuma tarefa ainda.</small>'}
-            <div class="row" style="margin-top:8px;align-items:center"><input type="text" id="cTk" placeholder="Nova tarefa… (ex.: Postar carrossel amanhã)" style="flex:3">${M.micBtn('#cTk')}<button class="btn" id="cTkGo" style="flex:none">＋ Adicionar</button></div></div>
-          <div class="fld"><label>📦 Itens do cliente ${M.hint('Briefings, roteiros, prompts, arquivos e links deste cliente. Crie aqui ou ligue um item que já existe.')}</label>
-            ${its.map((it) => `<div class="rowi" data-it="${it.id}" style="--c:${M.type(it.type).color}"><span class="ic">${M.type(it.type).em}</span><b>${esc(it.title || 'Sem título')}</b><button type="button" class="xbtn desv" data-solta="${it.id}" title="Desvincular do cliente (o item continua na Biblioteca)" aria-label="Desvincular ${esc(it.title || 'item sem título')} do cliente"><span class="dv-i" aria-hidden="true">🔗</span><span class="dv-t">Desvincular</span></button></div>`).join('') || '<small style="color:var(--faint)">Nenhum item ligado.</small>'}
-            <div class="row" style="margin-top:8px;gap:8px"><button class="btn ghost sm" id="cItNovo" style="flex:none">＋ Novo item</button>${M.modelos().length ? '<button class="btn sm ghost" id="cItMod" style="flex:none">📐 Usar modelo</button>' : ''}
+            <div class="row" style="margin-top:8px;align-items:center"><input type="text" id="cTk" placeholder="Nova tarefa… (ex.: Postar carrossel amanhã)" style="flex:3">${M.micBtn('#cTk')}<button class="btn" id="cTkGo" style="flex:none">${M.uiIc('novo', '＋', { size: 15 })} Adicionar</button></div></div>
+          <div class="fld"><label>${M.uiIc('lib', '📦', { size: 15 })} Itens do cliente ${M.hint('Briefings, roteiros, prompts, arquivos e links deste cliente. Crie aqui ou ligue um item que já existe.')}</label>
+            ${its.map((it) => `<div class="rowi" data-it="${it.id}" style="--c:${M.type(it.type).color}"><span class="ic">${M.type(it.type).em}</span><b>${esc(it.title || 'Sem título')}</b><button type="button" class="xbtn desv" data-solta="${it.id}" title="Desvincular do cliente (o item continua na Biblioteca)" aria-label="Desvincular ${esc(it.title || 'item sem título')} do cliente"><span class="dv-i" aria-hidden="true">${M.uiIc('link', '🔗', { size: 14 })}</span><span class="dv-t">Desvincular</span></button></div>`).join('') || '<small style="color:var(--faint)">Nenhum item ligado.</small>'}
+            <div class="row" style="margin-top:8px;gap:8px"><button class="btn ghost sm" id="cItNovo" style="flex:none">${M.uiIc('novo', '＋', { size: 15 })} Novo item</button>${M.modelos().length ? `<button class="btn sm ghost" id="cItMod" style="flex:none">${M.uiIc('personalizar', '📐', { size: 15 })} Usar modelo</button>` : ''}
               ${soltos.length ? `<select id="cItLiga" style="flex:1;min-width:160px"><option value="">🔗 Ligar item que já existe…</option>${soltos.slice(0, 300).map((i) => `<option value="${i.id}">${M.type(i.type).em} ${esc(i.title || 'Sem título')}</option>`).join('')}</select>` : ''}</div></div>
           ${M.finDoCliente(c)}
-          <div class="row" style="gap:8px"><button class="btn ghost sm" id="cTrello" style="flex:none">📤 Enviar para o Trello</button>${M.hint('Cria um cartão com os contatos, as anotações e as tarefas abertas na lista que você conectou em Configurações → Integrações.')}</div>
+          <div class="row" style="gap:8px"><button class="btn ghost sm" id="cTrello" style="flex:none">${M.uiIc('enviar', '📤', { size: 15 })} Enviar para o Trello</button>${M.hint('Cria um cartão com os contatos, as anotações e as tarefas abertas na lista que você conectou em Configurações → Integrações.')}</div>
         </div>${M.rodapeSalvar(novoAberto === c.id)}`;
       bind();
       M.rodapePinta(m, c, novoAberto === c.id);
@@ -295,8 +302,8 @@
         row.onclick = (e) => {
           const t = M.db.tasks.find((x) => x.id === row.dataset.id); if (!t) return;
           if (e.target.type === 'checkbox') { M.toggleTask(t, e); M.openClient(c.id); }
-          else if (e.target.dataset.a === 'rm') { M.trashTask(t); M.openClient(c.id); }
-          else if (e.target.dataset.a === 'prio') { t.prio = M.proxPrio(t.prio); M.save(); draw(); }
+          else if (e.target.closest('[data-a]')?.dataset.a === 'rm') { M.trashTask(t); M.openClient(c.id); }
+          else if (e.target.closest('[data-a]')?.dataset.a === 'prio') { t.prio = M.proxPrio(t.prio); M.save(); draw(); }
           else M.editTask(t, () => M.openClient(c.id));
         };
       });

@@ -27,13 +27,16 @@
   const fonte = () => '/musica/' + encodeURIComponent(lista[i]);
   function pinta() {
     const on = !!(el && !el.paused), b = $('#musBtn'); if (!b) return;
-    b.textContent = on ? '🔊' : '🔈'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.innerHTML = M.uiIc(on ? 'volume' : 'volume-baixo', on ? '🔊' : '🔈');
+    $('#musPop [data-m="ant"]').innerHTML = M.uiIc('anterior', '⏮');
+    $('#musPop [data-m="prox"]').innerHTML = M.uiIc('proxima', '⏭');
+    $('#musPop .mus-vol > span').innerHTML = M.uiIc('volume', '🔉'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.title = on ? 'Música de fundo: ' + nomeDe(lista && lista[i]) : 'Música de fundo';
-    const p = $('#musPlay'); if (p) { p.textContent = on ? '⏸' : '▶'; p.title = on ? 'Pausar' : 'Tocar'; }
+    const p = $('#musPlay'); if (p) { p.innerHTML = M.uiIc(on ? 'pause' : 'play', on ? '⏸' : '▶'); p.setAttribute('aria-label', on ? 'Pausar' : 'Tocar'); p.title = on ? 'Pausar' : 'Tocar'; }
     const n = $('#musNome'); if (n) n.textContent = lista && lista.length ? nomeDe(lista[i]) : 'Sem músicas na pasta';
     const v = $('#musVol'), pc = $('#musPct'); if (v && document.activeElement !== v) v.value = vol(); if (pc) pc.textContent = Math.round(vol() * 100) + '%';
     const c = $('#musCont'); if (c) c.textContent = lista && lista.length ? `${i + 1} de ${lista.length}` : '';
-    const r = $('#musLoop'); if (r) { const lp = !!S().musicaLoop; r.textContent = lp ? '🔂' : '🔁'; r.classList.toggle('on', lp); r.setAttribute('aria-pressed', lp ? 'true' : 'false'); r.title = lp ? 'Repetindo só esta música (clique para voltar a tocar todas)' : 'Repetir só esta música'; }
+    const r = $('#musLoop'); if (r) { const lp = !!S().musicaLoop; r.innerHTML = M.uiIc(lp ? 'repetir-uma' : 'repetir', lp ? '🔂' : '🔁'); r.classList.toggle('on', lp); r.setAttribute('aria-pressed', lp ? 'true' : 'false'); r.title = lp ? 'Repetindo só esta música (clique para voltar a tocar todas)' : 'Repetir só esta música'; }
   }
   async function tocar(salvar = true) {
     const L = await carrega();
@@ -93,6 +96,7 @@
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligaHover); else ligaHover();
 
+  document.addEventListener('myloot:appearance', pinta);
   const volta = (e) => {
     document.removeEventListener('pointerdown', volta, true);
     if (e.target.closest && e.target.closest('#mus')) return;

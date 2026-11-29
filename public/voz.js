@@ -112,7 +112,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
 
   // ----- ditar dentro de um campo: botão 🎙️ ao lado de um campo de texto -----
   // M.micBtn('#idDoCampo') devolve o botão; o clique grava, o segundo clique para e o texto entra no campo.
-  M.micBtn = (alvo, cls) => (podeGravar() && !M.remoto ? `<button type="button" class="mic-in ${cls || ''}" data-ditar="${alvo}" title="Falar em vez de digitar" aria-label="Ditar neste campo">🎙️</button>` : '');
+  M.micBtn = (alvo, cls) => (podeGravar() && !M.remoto ? `<button type="button" class="mic-in ${cls || ''}" data-ditar="${alvo}" title="Falar em vez de digitar" aria-label="Ditar neste campo">${M.uiIc("voz", "🎙️")}</button>` : '');
   let dit = null; // { sel, raiz, rec, estado, t }
   const ditBtn = () => (dit && dit.raiz.isConnected ? dit.raiz.querySelector(`[data-ditar="${dit.sel}"]`) : null);
   const ditPinta = () => {
@@ -175,22 +175,22 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
     if (M.remoto) return vozCelular();
     document.body.classList.remove('menu');
     let rec = null, t0 = 0, relogio = 0, ultimo = null, ocupado = false;
-    const m = M.modal(`<div class="modal-h"><h2>🎙️ Criar por voz</h2><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc("voz", "🎙️")} Criar por voz</h2><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
       <div class="modal-b voz">
         <div class="voz-topo">
-          <button class="voz-mic" id="vMic" aria-label="Gravar"><span>🎙️</span><i id="vNiv"></i></button>
-          <div class="voz-inf"><b id="vSt">${podeGravar() ? 'Toque no microfone e fale' : 'Este navegador não deixa gravar aqui'}</b>
+          <button class="voz-mic" id="vMic" aria-label="Gravar"><span>${M.uiIc('voz', '🎙️', { size: 16 })}</span><i id="vNiv"></i></button>
+<div class="voz-inf"><b id="vSt">${podeGravar() ? 'Toque no microfone e fale' : 'Este navegador não deixa gravar aqui'}</b>
             <small id="vSub">Fale do jeito que você mandaria um áudio: “lembrar de ligar pro Rafael amanhã às 10 e anotar a ideia do post de sexta”.</small></div>
         </div>
-        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><label class="btn ghost sm" style="flex:none;cursor:pointer">📎 Mandar um arquivo de áudio<input type="file" id="vArq" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm" hidden></label>
+        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><label class="btn ghost sm" style="flex:none;cursor:pointer">${M.uiIc("anexo", "📎")} Mandar um arquivo de áudio<input type="file" id="vArq" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm" hidden></label>
           <small style="color:var(--faint)">Serve áudio do WhatsApp, gravação do celular, mp3…</small></div>
         <div id="vRes" hidden>
           <textarea id="vTx" aria-label="Texto transcrito" placeholder="O que você falou aparece aqui. Dá para corrigir antes de salvar."></textarea>
           <label class="voz-chk"><input type="checkbox" id="vGuarda"> Guardar o áudio junto (no item)</label>
-          <div class="row voz-acoes"><button class="btn" id="vIA">✨ Organizar com IA</button><button class="btn ghost" id="vNota">📝 Salvar como nota</button><button class="btn ghost" id="vTar">✅ Virar tarefa</button></div>
+          <div class="row voz-acoes"><button class="btn" id="vIA">${M.uiIc("ia", "✨")} Organizar com IA</button><button class="btn ghost" id="vNota">${M.uiIc("arquivo", "📝")} Salvar como nota</button><button class="btn ghost" id="vTar">${M.uiIc("tasks", "✅")} Virar tarefa</button></div>
           <div id="vLista"></div>
         </div>
-        <small style="color:var(--faint)">🔒 A transcrição roda no seu computador. Na primeira vez ele baixa o motor de voz (uns 80 MB) e depois funciona rápido.</small>
+        <small style="color:var(--faint)">${M.uiIc('cadeado', '🔒', { size: 16 })} A transcrição roda no seu computador. Na primeira vez ele baixa o motor de voz (uns 80 MB) e depois funciona rápido.</small>
       </div>`, { small: true, onClose: () => { clearInterval(relogio); if (rec) rec.parar(); } });
     $('#x', m).onclick = M.closeModal;
     const st = (t, sub) => { $('#vSt', m).textContent = t; if (sub !== undefined) $('#vSub', m).textContent = sub; };
@@ -247,7 +247,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
     $('#vTar', m).onclick = async () => { const t = texto(); if (!t) return; await criar({ tipo: 'tarefa', titulo: t }); fim('✅ Tarefa criada'); };
     $('#vIA', m).onclick = async () => {
       const t = texto(); if (!t) return;
-      const b = $('#vIA', m); b.disabled = true; b.textContent = '✨ Organizando…';
+      const b = $('#vIA', m); b.disabled = true; b.innerHTML = M.uiIc('ia', '✨') + ' Organizando…';
       const box = $('#vLista', m);
       try {
         const r = await M.api('/api/ai', { method: 'POST', body: JSON.stringify({ acao: 'livre', pedido: pedidoIA(), texto: t, via: M.db.settings.aiUltima || undefined }) });
@@ -265,7 +265,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
           fim(`🎙️ ${sel.length} ${sel.length > 1 ? 'itens criados' : 'item criado'}` + (f.length ? '. ⚠️ O áudio não foi guardado: ' + f[0] : ''));
         };
       } catch (e) { box.innerHTML = `<p style="margin:0;color:var(--red)">⚠️ ${esc(e.message)}</p>`; }
-      finally { b.disabled = false; b.textContent = '✨ Organizar com IA'; }
+      finally { b.disabled = false; b.innerHTML = M.uiIc('ia', '✨') + ' Organizar com IA'; }
     };
   };
 
@@ -273,10 +273,10 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
   function vozCelular() {
     document.body.classList.remove('menu');
     let rec = null, pend = null, url = ''; // pend: gravação que ainda não chegou ao PC; fica aqui para tentar de novo ou baixar
-    const m = M.modal(`<div class="modal-h"><h2>🎙️ Criar por voz</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc("voz", "🎙️")} Criar por voz</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
       <div class="modal-b voz">
         <div class="voz-topo">
-          ${podeGravar() ? '<button class="voz-mic" id="vMic" aria-label="Gravar"><span>🎙️</span><i id="vNiv"></i></button>' : '<label class="voz-mic" aria-label="Gravar"><span>🎙️</span><input type="file" id="vCap" accept="audio/*" capture hidden></label>'}
+          ${podeGravar() ? `<button class="voz-mic" id="vMic" aria-label="Gravar"><span>${M.uiIc('voz', '🎙️', { size: 16 })}</span><i id="vNiv"></i></button>` : `<label class="voz-mic" aria-label="Gravar"><span>${M.uiIc('voz', '🎙️', { size: 16 })}</span><input type="file" id="vCap" accept="audio/*" capture hidden></label>`}
           <div class="voz-inf"><b id="vSt">${podeGravar() ? 'Toque no microfone e fale' : 'Toque no microfone para gravar'}</b>
             <small>O áudio vai para o seu PC, que transcreve e cria a nota. O texto aparece quando o MyLoot estiver aberto lá.</small></div>
         </div>

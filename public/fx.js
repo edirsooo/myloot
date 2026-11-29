@@ -2,6 +2,7 @@
 (function () {
   const bg = document.getElementById('bg'), fx = document.getElementById('fx');
   const bctx = bg.getContext('2d'), fctx = fx.getContext('2d');
+  const modern = window.FXModerno;
   const FX = { confetti: true };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, cubes = [], parts = [], raf = 0;
@@ -33,6 +34,7 @@
   let ultimo = 0, sujo = false;
   function frame(t) {
     raf = 0;
+    if (modern.modern()) return;
     // cubos a ~30 quadros por segundo (o movimento é lento; 60 gastava o dobro de CPU), andando pelo tempo que passou
     const dt = ultimo ? Math.min(4, (t - ultimo) / 16.7) : 1;
     const desenhaFundo = !still && t - ultimo >= 30;
@@ -59,9 +61,10 @@
     // parado (movimento reduzido) e sem confete: não pede o próximo quadro; burst/rain religam
     if (!still || parts.length || sujo) raf = requestAnimationFrame(frame);
   }
-  const anda = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  const anda = () => { if (!raf && !modern.modern()) raf = requestAnimationFrame(frame); };
   FX.burst = function (x, y, n, power) {
     if (!FX.confetti) return;
+    if (modern.modern()) return modern.burst(x, y);
     x = x == null ? W / 2 : x; y = y == null ? H * 0.35 : y; n = n || 60; power = power || 9;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = Math.random() * power;
@@ -70,12 +73,14 @@
     anda();
   };
   FX.rain = function () {
-    if (!FX.confetti) return;
+    if (!FX.confetti || modern.modern()) return;
     for (let i = 0; i < 90; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 3, s: 6 + ((Math.random() * 3) | 0) * 2, c: COLORS[(Math.random() * COLORS.length) | 0], life: 160 });
   };
   // "+10 XP" flutuando
   FX.float = function (text, x, y, color) {
+    if (modern.modern()) return modern.float(text, x, y);
     const e = document.createElement('div');
+    e.className = 'fx-voxel-label';
     e.textContent = text;
     e.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:9998;font:700 16px JBMono,monospace;color:${color || '#3cffaa'};text-shadow:0 2px 0 #000a;pointer-events:none;transition:transform .9s ease-out,opacity .9s;transform:translate(-50%,0)`;
     document.body.appendChild(e);
@@ -83,6 +88,24 @@
     setTimeout(() => e.remove(), 1000);
   };
   addEventListener('resize', () => { size(); ultimo = 0; anda(); });
+  let wasModern = false;
+  document.addEventListener('myloot:appearance', () => {
+    const active = modern.modern();
+    if (active === wasModern) return;
+    wasModern = active;
+    modern.reset();
+    if (active) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      parts = [];
+      sujo = false;
+      bctx.clearRect(0, 0, W, H);
+      document.querySelectorAll('.fx-voxel-label').forEach((el) => el.remove());
+    } else {
+      ultimo = 0;
+      anda();
+    }
+  });
   size(); anda();
   window.FX = FX;
 })();

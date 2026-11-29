@@ -1,12 +1,19 @@
 {
-  "versao": "2.29.0",
-  "data": "2026-11-25",
+  "versao": "2.30.0",
+  "data": "2026-11-29",
   "novidades": [
-    "📘 Guia 06 novo nos Guias de IA: todas as ferramentas da aba Ferramentas com os créditos do plano grátis de cada uma e a conta de quanto rende com várias contas (ex.: 5 Gmails + 10 e-mails)",
-    "🧰 Ferramentas com os limites grátis de hoje: Veo 3.1 agora aponta para o Flow (50 créditos por dia), Grok Imagine, Pika, Luma e Udio passaram para Pago, e os cartões mostram quanto rende e o que mudou (ex.: o Suno grátis não baixa mais as músicas)",
-    "⚖️ Os cartões também avisam quando o grátis não permite uso comercial (ElevenLabs, Suno, Krea, PixVerse, Recraft)"
+    "🎨 Novo estilo Moderno: escolha em Configurações → Aparência → Estilo. O Voxel continua disponível.",
+    "🌗 Os dois estilos têm tema claro, escuro ou automático.",
+    "📱 Botões, ícones e disposição das telas ajustados para janelas de vários tamanhos.",
+    "🛠️ Correção: um PDF dos Guias que você editou e salvou não é mais trocado pelo original quando o app abre.",
+    "☁️ Aviso: a sincronização entre computadores vai sair numa próxima versão. Nada muda agora. Em cada computador, faça um Backup completo (com anexos) em Configurações → Dados e backup e guarde o arquivo."
   ],
   "historico": {
+    "2.29.0": [
+      "📘 Guia 06 novo nos Guias de IA: todas as ferramentas da aba Ferramentas com os créditos do plano grátis de cada uma e a conta de quanto rende com várias contas (ex.: 5 Gmails + 10 e-mails)",
+      "🧰 Ferramentas com os limites grátis de hoje: Veo 3.1 agora aponta para o Flow (50 créditos por dia), Grok Imagine, Pika, Luma e Udio passaram para Pago, e os cartões mostram quanto rende e o que mudou (ex.: o Suno grátis não baixa mais as músicas)",
+      "⚖️ Os cartões também avisam quando o grátis não permite uso comercial (ElevenLabs, Suno, Krea, PixVerse, Recraft)"
+    ],
     "2.28.0": [
       "🛡️ Revisão geral de segurança e confiabilidade: backup de fora não consegue mais pôr código no menu nem nos anexos, e o título de links nunca consulta a sua rede de casa",
       "🔒 Mais privacidade: a opção \"Usar no celular\" saiu. O MyLoot agora abre só no computador onde está instalado, e nenhum outro aparelho da rede consegue entrar",

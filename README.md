@@ -16,6 +16,14 @@ Sem conta, sem nuvem, sem mensalidade. Seus dados ficam numa pasta sua. Funciona
 
 ![Tela inicial](docs/site/telas/inicio.webp)
 
+## Novidades da versão 2.30
+
+- 🎨 Novo estilo Moderno: escolha em Configurações → Aparência → Estilo. O Voxel continua disponível.
+- 🌗 Os dois estilos têm tema claro, escuro ou automático.
+- 📱 Botões, ícones e disposição das telas ajustados para janelas de vários tamanhos.
+- 🛠️ Correção: um PDF dos Guias que você editou e salvou não é mais trocado pelo original quando o app abre.
+- ☁️ Aviso: a sincronização entre computadores vai sair numa próxima versão. Nada muda agora. Em cada computador, faça um Backup completo (com anexos) em Configurações → Dados e backup e guarde o arquivo.
+
 ## Novidades da versão 2.29
 
 - 📘 Guia 06 novo nos Guias de IA: todas as ferramentas da aba Ferramentas com os créditos do plano grátis de cada uma e a conta de quanto rende com várias contas (ex.: 5 Gmails + 10 e-mails)

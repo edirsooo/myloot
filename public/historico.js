@@ -210,16 +210,16 @@
   const quando = (at) => { const s = (Date.now() - at) / 1000, d = new Date(at), hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return s < 50 ? 'agora há pouco' : s < 3300 ? `há ${Math.max(1, Math.round(s / 60))} min` : M.ymd(d) === M.today() ? 'hoje às ' + hm : M.ymd(d) === M.addDays(M.today(), -1) ? 'ontem às ' + hm : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + hm; };
   function desenha() {
     const b = $('#overlay .hist'); if (!b) return;
-    b.querySelector('.hist-lista').innerHTML = H.length ? H.map((e) => `<div class="hist-row ${e.desfeito ? 'off' : ''}"><span class="em">${esc(e.em)}</span><div class="tx"><b>${esc(e.txt)}</b><small>${quando(e.at)}${e.desfeito ? ' · desfeito' : ''}</small></div>
-      <button type="button" class="btn sm ${e.desfeito ? 'ghost' : ''}" data-h="${e.id}">${e.desfeito ? '↪ Refazer' : '↩ Desfazer'}</button></div>`).join('')
-      : '<div class="empty" style="padding:26px 10px"><div class="big">🕘</div><h3>Nada por aqui ainda</h3><p>Crie, altere ou apague alguma coisa e a ação aparece nesta lista, com o botão de desfazer.</p></div>';
+    b.querySelector('.hist-lista').innerHTML = H.length ? H.map((e) => `<div class="hist-row ${e.desfeito ? 'off' : ''}"><span class="em">${e.em === "🧩" ? M.uiIc("personalizar", e.em, { size: 16 }) : e.em === "✏️" && !e.txt.startsWith("Item marcado como") ? M.uiIc("editar", e.em, { size: 16 }) : esc(e.em)}</span><div class="tx"><b>${esc(e.txt)}</b><small>${quando(e.at)}${e.desfeito ? ' · desfeito' : ''}</small></div>
+      <button type="button" class="btn sm ${e.desfeito ? 'ghost' : ''}" data-h="${e.id}">${e.desfeito ? M.uiIc('avancar', '↪') + ' Refazer' : M.uiIc('desfazer', '↩') + ' Desfazer'}</button></div>`).join('')
+      : '<div class="empty" style="padding:26px 10px"><div class="big">' + M.uiIc('historico', '🕘') + '</div><h3>Nada por aqui ainda</h3><p>Crie, altere ou apague alguma coisa e a ação aparece nesta lista, com o botão de desfazer.</p></div>';
   }
   function abrir() {
     if (lazy) registra(false);
-    const m = M.modal(`<div class="modal-h"><h2>🕘 Histórico de ações</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('historico', '🕘')} Histórico de ações</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b hist"><p class="hist-dica">O que você fez nos últimos 30 dias neste navegador. <b>Desfazer</b> volta aquela ação; ela continua na lista e dá para <b>refazer</b>. <kbd>Ctrl</kbd> + <kbd>Z</kbd> desfaz a última.</p>
       <div class="hist-lista"></div>
-      <div class="row hist-pe"><button type="button" class="btn ghost sm" id="hLix" style="flex:none">🗑️ Abrir a Lixeira</button><span style="flex:1"></span><small>Ações com mais de 30 dias saem desta lista. A Lixeira continua guardando o que foi apagado, e cada ficha tem as suas versões (🕘).</small></div></div>`);
+      <div class="row hist-pe"><button type="button" class="btn ghost sm" id="hLix" style="flex:none">${M.uiIc('trash', '🗑️')} Abrir a Lixeira</button><span style="flex:1"></span><small>Ações com mais de 30 dias saem desta lista. A Lixeira continua guardando o que foi apagado, e cada ficha tem as suas versões (${M.uiIc("historico", "🕘", { size: 13 })}).</small></div></div>`);
     desenha();
     $('#x', m).onclick = M.closeModal;
     $('#hLix', m).onclick = () => { M.closeModal(); M.go('trash'); };

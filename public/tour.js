@@ -131,7 +131,7 @@
       Object.assign(foco.style, { left: r.l + 'px', top: r.t + 'px', width: r.r - r.l + 'px', height: r.b - r.t + 'px', opacity: 1 });
     } else Object.assign(foco.style, { left: LW() / 2 + 'px', top: LH() / 2 + 'px', width: '0px', height: '0px', opacity: 0 });
     card.innerHTML = `<div class="tour-n">Passo ${k} de ${n}</div><h3>${esc(p.t)}</h3><p>${esc(p.d)}</p>
-      <div class="tour-b"><button class="tour-pular" data-a="pular">Pular tutorial</button><span style="flex:1"></span>${k > 1 ? '<button class="btn ghost sm" data-a="volta">Voltar</button>' : ''}<button class="btn sm" data-a="vai">${k === n ? 'Concluir ✓' : 'Próximo →'}</button></div>`;
+      <div class="tour-b"><button class="tour-pular" data-a="pular">Pular tutorial</button><span style="flex:1"></span>${k > 1 ? '<button class="btn ghost sm" data-a="volta">Voltar</button>' : ''}<button class="btn sm" data-a="vai">${k === n ? 'Concluir ' + M.uiIc('check', '✓') : 'Próximo ' + M.uiIc('seta-dir', '→')}</button></div>`;
     // posição do cartão: embaixo do destaque; sem espaço, em cima; sem espaço nenhum (ou sem alvo), no centro
     const cw = card.offsetWidth, ch = card.offsetHeight, G = 12;
     let x, y;
@@ -156,7 +156,7 @@
     document.body.append(fundo, foco, card);
     ativo = { pg, passos, i: -1, els: [fundo, foco, card], manual: !!manual };
     card.onclick = (e) => {
-      const a = e.target.dataset.a; if (!a) return;
+      const a = e.target.closest('button[data-a]')?.dataset.a; if (!a) return;
       if (a === 'vai') ir(1); else if (a === 'volta') ir(-1);
       else if (ativo.manual) fechar(true); // revendo por conta própria: sair não desliga os tutoriais das outras telas
       else { M.db.settings.tourOff = true; fechar(true); M.toast('Tutorial pulado. Para ver de novo, clique em “? Tutorial” ao lado do nome da tela.'); }
@@ -198,12 +198,12 @@
   ];
   M.tourSection = () => `<section class="stat" id="tourSec"><div class="cfg-h">💡 Tutorial</div>
     <div class="cfg-row"><span class="l">Explicações de cada tela ${M.hint('Na primeira vez em cada tela, o MyLoot mostra os pontos principais passo a passo. Para rever só uma tela, clique em “? Tutorial” ao lado do nome dela.')}</span><button class="btn ghost sm" id="tourDeNovo" style="flex:none">▶️ Ver o tutorial de novo</button></div>
-    <div class="tut-t">🎬 Tutoriais em vídeo <small>curtinhos, de 30 a 40 segundos</small></div>
-    <div class="tut-lista">${VIDEOS.map(([k, em, t, d, s]) => `<button type="button" class="tut-item" data-tut="${k}"><span class="tut-em">${em}</span><span class="tut-tx"><b>${t}</b><small>${d}</small></span><span class="tut-d">▶ ${s}</span></button>`).join('')}</div></section>`;
+    <div class="tut-t">${M.uiIc('video', '🎬')} Tutoriais em vídeo <small>curtinhos, de 30 a 40 segundos</small></div>
+    <div class="tut-lista">${VIDEOS.map(([k, em, t, d, s]) => `<button type="button" class="tut-item" data-tut="${k}"><span class="tut-em">${M.uiIc('video', em)}</span><span class="tut-tx"><b>${t}</b><small>${d}</small></span><span class="tut-d">${M.uiIc('play', '▶')} ${s}</span></button>`).join('')}</div></section>`;
   M.verTutorial = (k) => {
     const v = VIDEOS.find((x) => x[0] === k); if (!v) return;
     const vert = matchMedia('(max-width:700px)').matches;
-    const m = M.modal(`<div class="modal-h"><h2>${v[1]} ${v[2]}</h2><button class="icon-btn" id="x">✕</button></div><div class="modal-b tut-video"><video src="/tutoriais/${k}${vert ? '-v' : ''}.mp4" controls autoplay playsinline></video></div>`);
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('video', v[1])} ${v[2]}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div><div class="modal-b tut-video"><video src="/tutoriais/${k}${vert ? '-v' : ''}.mp4" controls autoplay playsinline></video></div>`);
     m.querySelector('#x').onclick = M.closeModal;
     if (M.musica && M.musica.ligada()) { M.musica.desligar(); M.toast('🔈 Pausei a música de fundo para o vídeo.'); }
   };

@@ -76,9 +76,9 @@
     const d = DEF[k], todas = M.opc(k);
     const grupos = d.tipo ? [['entrada', '⬇️ Entradas'], ['saida', '⬆️ Saídas']] : [['', '']];
     const linha = (o, L) => { const i = L.indexOf(o), n = d.usa(o).length; return `<div class="opc-row" data-o="${esc(o.id)}" style="--c:${esc(o.color)}"><span class="opc-cor"></span><span class="opc-nm">${esc(o.em)} ${esc(o.name)}</span>${d.tipoCampo ? `<small>${esc((d.tipoCampo.find((x) => x[0] === o.tipo) || d.tipoCampo[0])[1])}</small>` : ''}${n ? `<small>${n} ${d.onde}</small>` : ''}
-      <button type="button" class="icon-btn sm" data-a="up" ${i ? '' : 'disabled'} title="Subir" aria-label="Subir ${esc(o.name)}">↑</button><button type="button" class="icon-btn sm" data-a="down" ${i < L.length - 1 ? '' : 'disabled'} title="Descer" aria-label="Descer ${esc(o.name)}">↓</button>
-      <button type="button" class="icon-btn sm" data-a="ed" title="Editar" aria-label="Editar ${esc(o.name)}">✏️</button>${d.fixos ? `<button type="button" class="icon-btn sm" data-a="ver" title="${o.oculto ? 'Mostrar' : 'Esconder'}" aria-label="${o.oculto ? 'Mostrar' : 'Esconder'} ${esc(o.name)}">${o.oculto ? '👁' : '🙈'}</button>` : `<button type="button" class="icon-btn sm" data-a="del" title="Apagar" aria-label="Apagar ${esc(o.name)}">🗑️</button>`}</div>`; };
-    const m = M.modal(`<div class="modal-h"><h2>${d.em} ${esc(d.t)}</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div>
+      <button type="button" class="icon-btn sm" data-a="up" ${i ? '' : 'disabled'} title="Subir" aria-label="Subir ${esc(o.name)}">${M.uiIc('subir', '↑')}</button><button type="button" class="icon-btn sm" data-a="down" ${i < L.length - 1 ? '' : 'disabled'} title="Descer" aria-label="Descer ${esc(o.name)}">↓</button>
+      <button type="button" class="icon-btn sm" data-a="ed" title="Editar" aria-label="Editar ${esc(o.name)}">${M.uiIc('editar', '✏️')}</button>${d.fixos ? `<button type="button" class="icon-btn sm" data-a="ver" title="${o.oculto ? 'Mostrar' : 'Esconder'}" aria-label="${o.oculto ? 'Mostrar' : 'Esconder'} ${esc(o.name)}">${o.oculto ? '👁' : '🙈'}</button>` : `<button type="button" class="icon-btn sm" data-a="del" title="Apagar" aria-label="Apagar ${esc(o.name)}">${M.uiIc('trash', '🗑️')}</button>`}</div>`; };
+    const m = M.modal(`<div class="modal-h"><h2>${d.em} ${esc(d.t)}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b"><p class="opc-dica">${esc(d.dica)}</p>
         ${grupos.map(([tp, nm]) => { const L = todas.filter((o) => !d.tipo || (o.tipo === 'saida') === (tp === 'saida')); return `${nm ? `<h4 class="opc-h">${nm}</h4>` : ''}<div class="opc-lista">${L.map((o) => linha(o, L)).join('') || '<small style="color:var(--faint)">Nenhum ainda.</small>'}</div>
           ${d.fixos ? '' : `<button type="button" class="btn ghost sm opc-novo" data-novo="${tp}">＋ ${d.tipo ? 'Nova categoria de ' + (tp === 'saida' ? 'saída' : 'entrada') : 'Adicionar ' + d.um}</button>`}`; }).join('')}
@@ -114,11 +114,11 @@
     op = op || {};
     const d = DEF[k], nova = !o, L = M.opc(k);
     const s = o || { em: '📌', name: '', color: CORES[L.length % CORES.length], tipo: d.tipoCampo ? 'texto' : op.tipo || 'entrada' };
-    const m = M.modal(`<div class="modal-h"><h2>${nova ? '＋ ' + (d.tipo ? 'Nova categoria' : 'Adicionar ' + d.um) : '✏️ Editar ' + d.um}</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${nova ? '＋ ' + (d.tipo ? 'Nova categoria' : 'Adicionar ' + d.um) : '✏️ Editar ' + d.um}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b">
         <div class="row"><div class="fld" style="flex:none;width:84px"><label for="opEm">Emoji</label><input id="opEm" type="text" maxlength="8" value="${esc(s.em || '')}" style="text-align:center;font-size:18px"></div>
           <div class="fld" style="flex:1"><label for="opNm">Nome</label><input id="opNm" type="text" maxlength="40" value="${esc(s.name)}" placeholder="Escreva o nome"></div></div>
-        ${d.tipo && nova ? `<div class="fld"><label>Vale para</label><div class="seg" id="opTp"><button type="button" data-t="entrada" class="${s.tipo !== 'saida' ? 'on' : ''}">⬇️ Entradas</button><button type="button" data-t="saida" class="${s.tipo === 'saida' ? 'on' : ''}">⬆️ Saídas</button></div></div>` : ''}
+        ${d.tipo && nova ? `<div class="fld"><label>Vale para</label><div class="seg" id="opTp"><button type="button" data-t="entrada" class="${s.tipo !== 'saida' ? 'on' : ''}">⬇️ Entradas</button><button type="button" data-t="saida" class="${s.tipo === 'saida' ? 'on' : ''}">${M.uiIc('enviar', '⬆️')} Saídas</button></div></div>` : ''}
         ${d.tipoCampo ? `<div class="fld"><label for="opTc">Tipo de campo</label><select id="opTc">${d.tipoCampo.map(([v, n]) => `<option value="${v}" ${v === (s.tipo || 'texto') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}
         <div class="fld"><label>Cor</label><div class="col-cores" id="opCor">${CORES.map((c) => `<button type="button" class="col-cor ${c === s.color ? 'on' : ''}" data-cor="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}<input type="color" id="opCorL" value="${esc(s.color)}" title="Outra cor"></div></div>
         <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="opCn" style="flex:none">Cancelar</button><button class="btn" id="opOk" style="flex:none">${nova ? '＋ Adicionar' : '✔ Salvar'}</button></div>
@@ -172,7 +172,7 @@
   };
 
   // botão pequeno ⚙️ que abre a janela de uma lista (usado ao lado dos seletores)
-  M.opcBtn = (k, txt) => `<button type="button" class="btn ghost sm opc-btn" data-opc="${k}" title="Criar, renomear, reordenar ou apagar" aria-label="Personalizar ${esc(DEF[k].t)}">⚙️${txt ? ' ' + esc(txt) : ''}</button>`;
+  M.opcBtn = (k, txt) => `<button type="button" class="btn ghost sm opc-btn" data-opc="${k}" title="Criar, renomear, reordenar ou apagar" aria-label="Personalizar ${esc(DEF[k].t)}">${M.uiIc('cfg', '⚙️', { size: 16 })}${txt ? ' ' + esc(txt) : ''}</button>`;
   // ouvinte único: qualquer [data-opc] fora de janela abre a lista certa
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-opc]'); if (!b || b.closest('#overlay')) return;

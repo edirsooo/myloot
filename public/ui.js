@@ -10,14 +10,28 @@
     livro: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 21V5"/><path d="M8.5 8h7M8.5 12h5"/>',
     data: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
   };
-  M.ic = (n, t) => `<svg class="ic" viewBox="0 0 24 24" width="${t || 16}" height="${t || 16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+  const icVoxel = (n, t) => `<svg class="ic" viewBox="0 0 24 24" width="${t || 16}" height="${t || 16}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
+  // Os dois tratamentos acompanham a mudança de estilo sem recriar o conteúdo.
+  M.uiIc = (nome, fallback = '', opts) => {
+    const svg = window.Icone?.(nome, opts);
+    return svg ? '<span class="mc-voxel" style="display:contents" aria-hidden="true">' + esc(fallback) +
+      '</span><span class="mc-icon" hidden>' + svg + '</span>' : esc(fallback);
+  };
+  M.ic = (n, t) => {
+    const svg = window.Icone?.(n, { size: t || 16 });
+    return svg ? '<span class="mc-voxel" style="display:contents">' + icVoxel(n, t) +
+      '</span><span class="mc-icon" hidden>' + svg + '</span>' : icVoxel(n, t);
+  };
   M.hint = (t) => `<span class="hint" data-tip="${esc(t)}">?</span>`;
   M.sw = (id, on, label, tip) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span class="t"></span>${label ? `<span>${label}</span>` : ''}${tip ? M.hint(tip) : ''}</label>`;
 
   M.toast = (msg, undo) => {
     const el = document.createElement('div');
     el.className = 'toast';
-    el.innerHTML = `<span>${esc(msg)}</span>`;
+    const texto = String(msg ?? '');
+    const prefixo = /^(✅|⚠️|📅|📋|📦|📤|🎯|🏆|🔁|⏭|🗑️) /.exec(texto);
+    const icones = { '✅': 'check', '⚠️': 'alerta', '📅': 'cal', '📋': 'copiar', '📦': 'arquivar', '📤': 'enviar', '🎯': 'rot', '🏆': 'ach', '🔁': 'repetir', '⏭': 'proxima', '🗑️': 'trash' };
+    el.innerHTML = `<span>${prefixo ? M.uiIc(icones[prefixo[1]], prefixo[1], { size: 16 }) + ' ' + esc(texto.slice(prefixo[0].length)) : esc(texto)}</span>`;
     $('#toasts').appendChild(el);
     if (!undo) { setTimeout(() => el.remove(), 2800); return; }
     // aviso com Desfazer: fica 5 segundos, com uma barrinha mostrando o tempo; o mouse em cima segura o aviso
@@ -40,7 +54,7 @@
   document.addEventListener('click', (e) => { const el = e.target; if (el && el.tagName === 'INPUT' && (el.type === 'date' || el.type === 'time') && el.showPicker) { try { el.showPicker(); } catch (_) {} } });
 
   // rodapé das fichas que salvam sozinhas (item e cliente): mostra que está salvo e dá um botão claro para concluir
-  M.rodapeSalvar = (novo) => `<div class="salvar-bar"><span class="sv-st" id="svSt"></span><span style="flex:1"></span>${novo ? '<button class="btn ghost" id="svNo" style="flex:none">Descartar</button>' : '<button class="btn ghost" id="svRev" style="flex:none" hidden>↩ Descartar alterações</button>'}<button class="btn" id="svOk" style="flex:none">✔ Salvar e fechar</button></div>`;
+  M.rodapeSalvar = (novo) => `<div class="salvar-bar"><span class="sv-st" id="svSt"></span><span style="flex:1"></span>${novo ? '<button class="btn ghost" id="svNo" style="flex:none">Descartar</button>' : '<button class="btn ghost" id="svRev" style="flex:none" hidden>↩ Descartar alterações</button>'}<button class="btn" id="svOk" style="flex:none">${M.uiIc('check', '✔')} Salvar e fechar</button></div>`;
   M.rodapePinta = (m, o, novo) => {
     const st = m && $('#svSt', m); if (!st) return;
     const p = !novo && M.rasc.pendente(o);
@@ -95,6 +109,7 @@
     atualId = opt.ficha ? opt.ficha.id : null; if (opt.ficha) fichas.set(opt.ficha.id, { it: opt.ficha, el: null, onClose: null });
     const m = ov.firstElementChild, h = m.querySelector('.modal-h h2');
     if (h) { h.id = h.id || 'modalTit'; m.setAttribute('aria-labelledby', h.id); }
+    else if (opt.label) m.setAttribute('aria-label', opt.label);
     // teclado e leitor de tela: o foco entra na janela (se a tela não pôs o cursor num campo, fica na própria janela)
     setTimeout(() => { if (ov.firstElementChild === m && !m.contains(document.activeElement)) m.focus({ preventScroll: true }); }, 80);
     if (opt.ficha) M.fichasPinta();
@@ -114,7 +129,7 @@
     const L = [...fichas.values()];
     dock.hidden = !L.some((f) => f.el); // sem ficha guardada, não tem barra
     if (dock.hidden) { dock.innerHTML = ''; return; }
-    dock.innerHTML = L.map((f) => { const t = M.type(f.it.type), nome = f.it.title || 'Sem título', on = !f.el && atualId === f.it.id; return `<div class="dock-i ${on ? 'on' : ''}" data-d="${esc(f.it.id)}" style="--c:${esc(t.color)}" tabindex="0" role="button" aria-label="${on ? 'Ficha aberta' : 'Voltar para a ficha'}: ${esc(nome)}" title="${esc(nome)}"><span aria-hidden="true">${t.em}</span><b>${esc(nome.slice(0, 28))}</b><button type="button" class="xbtn" data-dx="${esc(f.it.id)}" title="Fechar esta ficha" aria-label="Fechar a ficha ${esc(nome)}">✕</button></div>`; }).join('');
+    dock.innerHTML = L.map((f) => { const t = M.type(f.it.type), nome = f.it.title || 'Sem título', on = !f.el && atualId === f.it.id; return `<div class="dock-i ${on ? 'on' : ''}" data-d="${esc(f.it.id)}" style="--c:${esc(t.color)}" tabindex="0" role="button" aria-label="${on ? 'Ficha aberta' : 'Voltar para a ficha'}: ${esc(nome)}" title="${esc(nome)}"><span aria-hidden="true">${t.em}</span><b>${esc(nome.slice(0, 28))}</b><button type="button" class="xbtn" data-dx="${esc(f.it.id)}" title="Fechar esta ficha" aria-label="Fechar a ficha ${esc(nome)}">${M.uiIc('fechar', '✕')}</button></div>`; }).join('');
   };
   M.fichaMinimizar = () => {
     const ov = $('#overlay'), e = atualId && fichas.get(atualId), m = ov.querySelector('.modal');
@@ -193,7 +208,7 @@
     const NOMES = { title: 'Título', desc: 'Descrição', content: 'Conteúdo', nome: 'Nome', notas: 'Anotações', empresa: 'Empresa', status: 'Status', tags: 'Etiquetas', checklist: 'Checklist', links: 'Links', cat: 'Categoria', type: 'Tipo', date: 'Data', email: 'E-mail', whats: 'WhatsApp', extra: 'Campos próprios' };
     const dif = (d) => Object.keys(Object.assign({}, d, limpa(o))).filter((k) => k !== 'id' && J0(d[k]) !== J0(o[k])).map((k) => NOMES[k] || k);
     const quando = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' às ' + new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const m = M.modal(`<div class="modal-h"><h2>🕘 Versões de “${esc((o.title || o.nome || 'Sem título').slice(0, 40))}”</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('historico', '🕘')} Versões de “${esc((o.title || o.nome || 'Sem título').slice(0, 40))}”</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b"><p class="opc-dica">As últimas versões salvas desta ficha, neste computador. “Voltar a esta” troca a ficha pela versão escolhida (e dá para desfazer).</p>
         ${L.length ? L.map((v, i) => `<div class="ver-row"><div class="ver-tx"><b>${quando(v.em)}</b><small>Diferente de agora: ${esc(dif(v.dados).join(', ') || 'nada')}</small><div class="ver-pre" id="vp${i}" hidden>${esc(String(v.dados.content || v.dados.notas || v.dados.desc || '').slice(0, 600)) || '<i>(sem texto)</i>'}</div></div>
           <button type="button" class="btn ghost sm" data-ver="${i}">👁 Ver</button><button type="button" class="btn sm" data-volta="${i}">↩ Voltar a esta</button></div>`).join('') : '<div class="empty" style="padding:22px"><div class="big">🕘</div><h3>Ainda não há versões antigas</h3><p>Cada vez que você salvar a ficha, a versão anterior fica guardada aqui.</p></div>'}
@@ -285,7 +300,7 @@
   M.confirm = (msg, okLabel) => new Promise((res) => {
     // Esc ou clique fora também respondem (antes quem chamou ficava esperando para sempre)
     let feito = false; const fim = (v) => { if (feito) return; feito = true; res(v); };
-    const m = M.modal(`<div class="modal-b"><div style="font-size:15px">${esc(msg)}</div><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cn" style="flex:none">Cancelar</button><button class="btn danger" id="cy" style="flex:none">${esc(okLabel || 'Confirmar')}</button></div></div>`, { small: true, onClose: () => fim(false) });
+    const m = M.modal(`<div class="modal-b"><div style="font-size:15px">${esc(msg)}</div><div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cn" style="flex:none">Cancelar</button><button class="btn danger" id="cy" style="flex:none">${esc(okLabel || 'Confirmar')}</button></div></div>`, { small: true, label: okLabel || 'Confirmar ação', onClose: () => fim(false) });
     $('#cn', m).onclick = () => { fim(false); M.closeModal(); };
     $('#cy', m).onclick = () => { fim(true); M.closeModal(); };
   });
@@ -293,7 +308,7 @@
   // pergunta com várias respostas. opcoes = [{ k, t, perigo, fraco }]; devolve o k escolhido, ou null em Cancelar, ✕, Esc ou clique fora
   M.escolha = (msg, opcoes, titulo) => new Promise((res) => {
     let feito = false; const fim = (v) => { if (feito) return; feito = true; res(v); };
-    const m = M.modal(`<div class="modal-h"><h2>${esc(titulo || 'O que você quer fazer?')}</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div><div class="modal-b"><div style="font-size:15px">${esc(msg)}</div><div class="escolha">${opcoes.map((o) => `<button type="button" class="btn ${o.perigo ? 'danger' : o.fraco ? 'ghost' : ''}" data-k="${esc(o.k)}">${esc(o.t)}</button>`).join('')}<button type="button" class="btn ghost" data-k="">Cancelar</button></div></div>`, { small: true, onClose: () => fim(null) });
+    const m = M.modal(`<div class="modal-h"><h2>${esc(titulo || 'O que você quer fazer?')}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div><div class="modal-b"><div style="font-size:15px">${esc(msg)}</div><div class="escolha">${opcoes.map((o) => `<button type="button" class="btn ${o.perigo ? 'danger' : o.fraco ? 'ghost' : ''}" data-k="${esc(o.k)}">${esc(o.t)}</button>`).join('')}<button type="button" class="btn ghost" data-k="">Cancelar</button></div></div>`, { small: true, onClose: () => fim(null) });
     $('#x', m).onclick = M.closeModal;
     m.querySelector('.escolha').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; fim(b.dataset.k || null); M.closeModal(); };
   });
@@ -303,26 +318,35 @@
     e.preventDefault();
     const c = $('#ctx');
     c.innerHTML = '';
+    const temRodape = entries.some((en) => en.fixo);
+    c.classList.toggle('ctx-com-rodape', temRodape);
+    const lista = temRodape ? c.appendChild(document.createElement('div')) : c;
+    if (temRodape) lista.className = 'ctx-lista';
     entries.forEach((en) => {
-      if (en === '-') { c.appendChild(document.createElement('hr')); return; }
-      if (en.sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = en.sub; c.appendChild(s); return; }
+      if (en === '-') { lista.appendChild(document.createElement('hr')); return; }
+      if (en.sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = en.sub; lista.appendChild(s); return; }
       const b = document.createElement('button');
-      b.innerHTML = `<span>${en.em || ''}</span><span>${esc(en.t)}</span>`;
+      if (en.fixo) b.className = 'ctx-end';
+      b.innerHTML = `<span>${en.icone ? M.uiIc(en.icone, en.em) : esc(en.em || '')}</span><span>${esc(en.t)}</span>`;
       b.onclick = () => { c.hidden = true; en.fn(); };
-      c.appendChild(b);
+      (en.fixo ? c : lista).appendChild(b);
     });
     c.hidden = false; M._ctxAt = Date.now();
+    lista.scrollTop = 0;
     const r = c.getBoundingClientRect();
-    c.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + 'px';
-    c.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + 'px';
+    c.style.left = Math.max(8, Math.min(e.clientX, innerWidth - r.width - 8)) + 'px';
+    c.style.top = Math.max(8, Math.min(e.clientY, innerHeight - r.height - 8)) + 'px';
   };
   document.addEventListener('mousedown', (e) => { if (!e.target.closest('#ctx')) $('#ctx').hidden = true; });
   // rolagem logo depois de abrir (o navegador trazendo o botão clicado para a vista, num quadro que rola de lado) não fecha o menu
-  document.addEventListener('scroll', () => { if (Date.now() - (M._ctxAt || 0) > 400) $('#ctx').hidden = true; }, true);
+  document.addEventListener('scroll', (e) => {
+    const menu = $('#ctx');
+    if (e.target !== menu && e.target !== menu.querySelector('.ctx-lista') && Date.now() - (M._ctxAt || 0) > 400) menu.hidden = true;
+  }, true);
 
   // ----- busca global (Ctrl+K ou /) -----
   M.openSearch = () => {
-    const m = M.modal(`<div class="pal"><input id="gq" type="search" placeholder="Buscar ou dar um comando…" autocomplete="off"><div class="res" id="gres"></div></div>`);
+    const m = M.modal(`<div class="pal"><input id="gq" type="search" aria-label="Buscar ou dar um comando" placeholder="Buscar ou dar um comando…" autocomplete="off"><div class="res" id="gres"></div></div>`, { label: 'Busca e comandos' });
     m.style.cssText = 'background:none;border:0;box-shadow:none;width:min(620px,100%)';
     const input = $('#gq', m), res = $('#gres', m);
     let list = [], sel = 0;
@@ -337,6 +361,10 @@
       return t;
     };
     const vaiCfg = (sec) => { M.ui.cfgSec = sec; M.go('cfg'); };
+    const cmdIcons = { '＋': 'novo', '🏠': 'home', '📦': 'lib', '✅': 'tasks', '🎯': 'rot',
+      '🗓️': 'cal', '👥': 'clients', '💰': 'fin', '➕': 'entrada', '☑': 'tasks', '🔗': 'link',
+      '💾': 'backup', '🤖': 'ia', '🧮': 'calculadora', '👤': 'cliente', '🧰': 'tools',
+      '🏆': 'ach', '⚙️': 'cfg', '⏱': 'historico', '🌗': 'tema' };
     const CMDS = [
       ['＋', 'Novo item', 'N', () => { M.ui.page = 'lib'; M.render(); M.newItemDialog(); }],
       ['🏠', 'Ir para Início', 'H', () => M.go('home')],
@@ -391,18 +419,18 @@
     function draw(q) {
       if (!list.length) { res.innerHTML = '<div class="empty" style="padding:26px">Nada encontrado 🕳️</div>'; return; }
       res.innerHTML = (q ? '' : '<div class="sub">Comandos · digite para buscar em tudo</div>') + list.map((r, i) => r.kind === 'cmd'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${r.c[0]}</span><span>${hi(r.c[1], q)}</span>${r.c[2] ? `<kbd>${r.c[2]}</kbd>` : '<small>comando</small>'}</div>`
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc(cmdIcons[r.c[0]], r.c[0])}</span><span>${hi(r.c[1], q)}</span>${r.c[2] ? `<kbd>${r.c[2]}</kbd>` : '<small>comando</small>'}</div>`
         : r.kind === 'item'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.type(r.it.type).em}</span><span>${hi(r.it.title || 'Sem título', q)}</span><small>${r.where}</small></div>`
         : r.kind === 'cli'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>👤</span><span>${hi(r.c.nome || 'Sem nome', q)}${r.c.empresa ? ' · ' + esc(r.c.empresa) : ''}</span><small>cliente</small></div>`
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('cliente', '👤')}</span><span>${hi(r.c.nome || 'Sem nome', q)}${r.c.empresa ? ' · ' + esc(r.c.empresa) : ''}</span><small>cliente</small></div>`
         : r.kind === 'fin'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${r.f.tipo === 'saida' ? '🔻' : '💰'}</span><span>${hi(r.f.desc || 'Lançamento', q)} · ${esc(M.reais(r.f.valor))}</span><small>${r.f.pago ? (r.f.tipo === 'saida' ? 'pago' : 'recebido') : 'em aberto'} · ${esc(M.fmtDate ? M.fmtDate(r.f.data) : r.f.data)}</small></div>`
         : r.kind === 'hab' || r.kind === 'meta'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${esc((r.h || r.g).em || '🎯')}</span><span>${hi((r.h || r.g).nome || '', q)}</span><small>${r.kind === 'hab' ? 'hábito' : 'meta'}</small></div>`
         : r.kind === 'tool'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>🧰</span><span>${hi(r.t.n || '', q)}</span><small>ferramenta</small></div>`
-        : `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${r.t.ev ? '📅' : r.t.done ? '✅' : '☐'}</span><span>${hi(r.t.text, q)}</span><small>${r.t.ev ? 'compromisso' : r.t.done ? 'tarefa concluída' : 'tarefa'}</small></div>`).join('');
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('tools', '🧰')}</span><span>${hi(r.t.n || '', q)}</span><small>ferramenta</small></div>`
+        : `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc(r.t.ev ? 'cal' : 'tasks', r.t.ev ? '📅' : r.t.done ? '✅' : '☐')}</span><span>${hi(r.t.text, q)}</span><small>${r.t.ev ? 'compromisso' : r.t.done ? 'tarefa concluída' : 'tarefa'}</small></div>`).join('');
     }
     function go(i) {
       const r = list[i]; if (!r) return;

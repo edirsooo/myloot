@@ -68,8 +68,8 @@
   // menu "Mover para pasta" (item e seleção)
   M.pastaMenuItens = (aplicar, atual) => {
     const out = [];
-    if (atual) out.push({ em: '📦', t: 'Tirar da pasta', fn: () => aplicar('') });
-    const v = (pai, n) => M.pastasDe(pai).forEach((p) => { if (p.id !== atual) out.push({ em: '📁', t: ' '.repeat(n) + p.name, fn: () => aplicar(p.id) }); v(p.id, n + 1); });
+    if (atual) out.push({ icone: 'lib', em: '📦', t: 'Tirar da pasta', fn: () => aplicar('') });
+    const v = (pai, n) => M.pastasDe(pai).forEach((p) => { if (p.id !== atual) out.push({ icone: 'pasta', em: '📁', t: ' '.repeat(n) + p.name, fn: () => aplicar(p.id) }); v(p.id, n + 1); });
     v('', 0);
     return out;
   };

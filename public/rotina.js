@@ -90,14 +90,16 @@
   function habHTML(h, d, folga) {
     const ok = feito(h, d), a = alvo(h), v = valor(h, d), s = sequencia(h);
     return `<div class="hab ${ok ? 'ok' : ''} ${folga ? 'folga' : ''}" data-h="${h.id}">
-      <button class="hab-chk" data-a="chk" title="${ok ? 'Desmarcar' : 'Marcar como feito'}" aria-label="${ok ? 'Desmarcar' : 'Marcar como feito'}: ${esc(h.nome)}">${ok ? '✔' : ''}</button>
+      <button class="hab-chk" data-a="chk" title="${ok ? 'Desmarcar' : 'Marcar como feito'}" aria-label="${ok ? 'Desmarcar' : 'Marcar como feito'}: ${esc(h.nome)}">${ok ? M.uiIc("check", "✔") : ""}</button>
       <span class="hab-em">${esc(h.em || '🎯')}</span>
-      <div class="hab-tx"><b>${esc(h.nome)}</b><small>${folga ? (emPausa(h, d) ? 'estava pausado neste dia · ' : h.freq === 'vezes' ? 'semana já completa · ' : 'hoje não é dia · ') : ''}${freqNome(h)}${a > 1 ? ` · ${v} de ${a} ${esc(h.un || '')}` : ''}${h.hora ? ` · ⏰ ${esc(h.hora)}` : ''}</small>
+      <div class="hab-tx"><b>${esc(h.nome)}</b><small>${folga ? (emPausa(h, d) ? 'estava pausado neste dia · ' : h.freq === 'vezes' ? 'semana já completa · ' : 'hoje não é dia · ') : ''}${freqNome(h)}${a > 1 ? ` · ${v} de ${a} ${esc(h.un || '')}` : ''}${h.hora ? ` · ${M.uiIc('historico', '⏰', { size: 14 })} ${esc(h.hora)}` : ''}</small>
         ${a > 1 ? `<div class="hab-bar"><i style="width:${Math.min(100, (v / a) * 100)}%"></i></div>` : ''}</div>
-      ${a > 1 ? `<button class="icon-btn" data-a="menos" title="Tirar um pouco" aria-label="Diminuir">−</button><button class="icon-btn" data-a="mais" title="Somar um pouco" aria-label="Aumentar">＋</button>` : ''}
       ${pontos(h, d)}
-      <span class="hab-seq ${s ? 'on' : ''}" title="${h.freq === 'vezes' ? 'Semanas seguidas batendo a meta' : 'Dias seguidos cumprindo'}">🔥 ${s}</span>
-      <button class="icon-btn" data-a="ed" title="Editar hábito" aria-label="Editar hábito: ${esc(h.nome)}">✏️</button>
+      <span class="hab-seq ${s ? 'on' : ''}" title="${h.freq === 'vezes' ? 'Semanas seguidas batendo a meta' : 'Dias seguidos cumprindo'}">${M.uiIc("streak", "🔥")} ${s}</span>
+      <div class="hab-actions">
+      ${a > 1 ? `<button class="icon-btn" data-a="menos" title="Tirar um pouco" aria-label="Diminuir">−</button><button class="icon-btn" data-a="mais" title="Somar um pouco" aria-label="Aumentar">＋</button>` : ''}
+      <button class="icon-btn" data-a="ed" title="Editar hábito" aria-label="Editar hábito: ${esc(h.nome)}">${M.uiIc("editar", "✏️")}</button>
+      </div>
     </div>`;
   }
   // hábito pausado: sai da lista do dia e fica na seção "Pausados", mais apagado, até a pessoa retomar
@@ -105,10 +107,10 @@
     const s = sequencia(h);
     return `<div class="hab pausado" data-h="${h.id}">
       <span class="hab-em">${esc(h.em || '🎯')}</span>
-      <div class="hab-tx"><b>${esc(h.nome)}</b><small>⏸ pausado${h.pausaEm ? ' desde ' + M.fmtDate(h.pausaEm) : ''} · ${freqNome(h)}</small></div>
-      <span class="hab-seq ${s ? 'on' : ''}" title="A sequência fica guardada enquanto o hábito está pausado">🔥 ${s}</span>
-      <button class="btn sm" data-a="retoma" title="O hábito volta a valer a partir de hoje">▶ Retomar</button>
-      <button class="icon-btn" data-a="ed" title="Editar hábito" aria-label="Editar hábito: ${esc(h.nome)}">✏️</button>
+      <div class="hab-tx"><b>${esc(h.nome)}</b><small>${M.uiIc('pause', '⏸', { size: 16 })} pausado${h.pausaEm ? ' desde ' + M.fmtDate(h.pausaEm) : ''} · ${freqNome(h)}</small></div>
+      <span class="hab-seq ${s ? 'on' : ''}" title="A sequência fica guardada enquanto o hábito está pausado">${M.uiIc("streak", "🔥")} ${s}</span>
+      <button class="btn sm" data-a="retoma" title="O hábito volta a valer a partir de hoje">${M.uiIc('play', '▶', { size: 16 })} Retomar</button>
+      <button class="icon-btn" data-a="ed" title="Editar hábito" aria-label="Editar hábito: ${esc(h.nome)}">${M.uiIc("editar", "✏️")}</button>
     </div>`;
   }
   const fmtMeta = (g, v) => (g.un === 'R$' ? M.reais(v) : (Number(v) || 0).toLocaleString('pt-BR') + (g.un ? ' ' + g.un : ''));
@@ -118,10 +120,10 @@
     const prazo = g.prazo ? ` · até ${M.fmtDate(g.prazo)}${pct >= 100 ? '' : falta < 0 ? ' (prazo passou)' : falta === 0 ? ' (é hoje)' : ` (faltam ${falta} dia${falta === 1 ? '' : 's'})`}` : '';
     return `<div class="meta-c ${pct >= 100 ? 'ok' : ''} ${g.prazo && falta < 0 && pct < 100 ? 'late' : ''}" data-g="${g.id}">
       <div class="mc-top"><span class="hab-em">${esc(g.em || '🎯')}</span><div class="hab-tx"><b>${esc(g.nome)}</b><small>${g.un === 'R$' ? esc(fmtMeta(g, g.atual)) : (Number(g.atual) || 0).toLocaleString('pt-BR')} de ${esc(fmtMeta(g, g.alvo))}${prazo}</small></div>
-        <b class="mc-pct">${pct >= 100 ? '🏆 ' : ''}${pct}%</b><button class="icon-btn" data-a="ged" title="Editar meta" aria-label="Editar meta: ${esc(g.nome)}">✏️</button></div>
+        <b class="mc-pct">${pct >= 100 ? `${M.uiIc('ach', '🏆', { size: 16 })} ` : ''}${pct}%</b><button class="icon-btn" data-a="ged" title="Editar meta" aria-label="Editar meta: ${esc(g.nome)}">${M.uiIc("editar", "✏️")}</button></div>
       <div class="mc-bar"><i style="width:${pct}%"></i></div>
       ${g.arq ? '<div class="mc-add"><span class="grow"></span><button class="btn sm ghost" data-a="garq" title="Volta para a lista das suas metas">📤 Desarquivar</button></div>'
-        : `<div class="mc-add"><input type="text" inputmode="decimal" id="gIn-${g.id}" placeholder="Quanto você avançou?" aria-label="Valor para somar na meta ${esc(g.nome)}"><button class="btn sm" data-a="soma">＋ Somar</button>${(g.hist || []).length ? `<button class="btn sm ghost" data-a="av" title="Ver, corrigir ou apagar o que você já somou">📋 Avanços (${g.hist.length})</button>` : ''}${pct >= 100 ? '<button class="btn sm ghost" data-a="garq" title="Tira da lista e guarda em Arquivadas. Dá para desarquivar depois.">📦 Arquivar</button>' : ''}</div>`}
+        : `<div class="mc-add"><input type="text" inputmode="decimal" id="gIn-${g.id}" placeholder="Quanto você avançou?" aria-label="Valor para somar na meta ${esc(g.nome)}"><button class="btn sm" data-a="soma">＋ Somar</button>${(g.hist || []).length ? `<button class="btn sm ghost" data-a="av" title="Ver, corrigir ou apagar o que você já somou">${M.uiIc('lista', '📋', { size: 16 })} Avanços (${g.hist.length})</button>` : ''}${pct >= 100 ? `<button class="btn sm ghost" data-a="garq" title="Tira da lista e guarda em Arquivadas. Dá para desarquivar depois.">${M.uiIc('arquivar', '📦', { size: 16 })} Arquivar</button>` : ''}</div>`}
     </div>`;
   }
   function mesHTML(d) {
@@ -149,17 +151,17 @@
     const dataLonga = new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     v.innerHTML = `
       <div class="rot-top">
-        <button class="btn" id="hNovo">＋ Adicionar hábito</button><button class="btn ghost" id="gNovo">＋ Adicionar meta</button>
+        <button class="btn" id="hNovo">${M.uiIc("novo", "＋")} Adicionar hábito</button><button class="btn ghost" id="gNovo">${M.uiIc("novo", "＋")} Adicionar meta</button>
         <div class="cal-h rot-nav"><button class="icon-btn" id="rP" title="Dia anterior" aria-label="Dia anterior">‹</button><h3><b>${nomeDia}</b> <small>${dataLonga}</small></h3><button class="icon-btn" id="rN" title="Dia seguinte" aria-label="Dia seguinte" ${d >= hoje ? 'disabled' : ''}>›</button>${d !== hoje ? '<button class="btn ghost sm" id="rH">Voltar para hoje</button>' : ''}${M.hint('Esqueceu de marcar ontem? Use as setas para voltar o dia e marcar. Dias que ainda não chegaram ficam travados.')}</div>
       </div>
       <div class="rot-grid">
-        <section class="panel rot-hab"><h4>🔁 Hábitos ${L.length ? `<span class="rot-n">${ok} de ${L.length}</span>` : ''} ${M.hint('Hábito é o que você quer repetir: beber água, ler, treinar. Clique no círculo para marcar como feito. 🔥 mostra há quantos dias seguidos você cumpre; as bolinhas são os últimos 7 dias. Vai ficar um tempo sem fazer? Abra o ✏️ e clique em ⏸ Pausar: o hábito sai dos seus dias sem perder a sequência.')}</h4>
+        <section class="panel rot-hab"><h4>${M.uiIc("repetir", "🔁")} Hábitos ${L.length ? `<span class="rot-n">${ok} de ${L.length}</span>` : ''} ${M.hint('Hábito é o que você quer repetir: beber água, ler, treinar. Clique no círculo para marcar como feito. 🔥 mostra há quantos dias seguidos você cumpre; as bolinhas são os últimos 7 dias. Vai ficar um tempo sem fazer? Abra o ✏️ e clique em ⏸ Pausar: o hábito sai dos seus dias sem perder a sequência.')}</h4>
           ${L.map((h) => habHTML(h, d)).join('')}${folga.map((h) => habHTML(h, d, true)).join('')}
           ${todos.length && !L.length && !folga.length ? '<small style="color:var(--faint)">Nenhum hábito tinha sido criado até este dia.</small>' : ''}
           ${!todos.length && pausados.length ? '<small style="color:var(--faint)">Todos os seus hábitos estão pausados.</small>' : ''}${!H().length ? `<div class="empty" style="padding:26px 10px"><div class="big">🌱</div><h3>Nenhum hábito ainda</h3><p>Comece com um só. Alguns exemplos para criar com um clique:</p>
-            <div class="rot-ex">${[['💧', 'Beber água', 8, 'copos'], ['📚', 'Ler', 10, 'páginas'], ['🏃', 'Treinar', 1, 'vez'], ['🧘', 'Meditar', 10, 'min']].map(([e, n, a, u]) => `<button class="chip-b" data-ex="${e}|${n}|${a}|${u}">${e} ${n}</button>`).join('')}</div></div>` : ''}${pausados.length ? `<h5 class="rot-sub">⏸ Pausados <span class="rot-n">${pausados.length}</span> ${M.hint('Hábito pausado não aparece nos seus dias, não conta no progresso e não quebra a sequência 🔥. Clique em ▶ Retomar para ele voltar a valer.')}</h5>${pausados.map(pausadoHTML).join('')}` : ''}</section>
-        <section class="panel rot-metas"><h4>🎯 Metas ${M.hint('Meta é um número para alcançar até uma data: faturar 10 mil no mês, fechar 5 clientes, ler 12 livros. Vá somando o que avançou; ao chegar em 100% tem comemoração. Meta que você não quer mais ver na lista pode ser arquivada: ela vai para “Arquivadas”, no fim.')}</h4>
-          ${ativas.map(metaHTML).join('') || (arqs.length ? '<small style="color:var(--faint)">Nenhuma meta ativa. As arquivadas estão logo abaixo.</small>' : '<div class="empty" style="padding:26px 10px"><div class="big">🎯</div><h3>Nenhuma meta ainda</h3><p>Crie uma meta com número e prazo e vá somando o progresso.</p></div>')}${arqs.length ? `<details class="arq-sec" id="gArq" ${arqAberto ? 'open' : ''}><summary>📦 Arquivadas (${arqs.length})</summary>${arqs.map(metaHTML).join('')}</details>` : ''}</section>
+            <div class="rot-ex">${[['💧', 'Beber água', 8, 'copos'], ['📚', 'Ler', 10, 'páginas'], ['🏃', 'Treinar', 1, 'vez'], ['🧘', 'Meditar', 10, 'min']].map(([e, n, a, u]) => `<button class="chip-b" data-ex="${e}|${n}|${a}|${u}">${e} ${n}</button>`).join('')}</div></div>` : ''}${pausados.length ? `<h5 class="rot-sub">${M.uiIc('pause', '⏸', { size: 16 })} Pausados <span class="rot-n">${pausados.length}</span> ${M.hint('Hábito pausado não aparece nos seus dias, não conta no progresso e não quebra a sequência 🔥. Clique em ▶ Retomar para ele voltar a valer.')}</h5>${pausados.map(pausadoHTML).join('')}` : ''}</section>
+        <section class="panel rot-metas"><h4>${M.uiIc("rot", "🎯")} Metas ${M.hint('Meta é um número para alcançar até uma data: faturar 10 mil no mês, fechar 5 clientes, ler 12 livros. Vá somando o que avançou; ao chegar em 100% tem comemoração. Meta que você não quer mais ver na lista pode ser arquivada: ela vai para “Arquivadas”, no fim.')}</h4>
+          ${ativas.map(metaHTML).join('') || (arqs.length ? '<small style="color:var(--faint)">Nenhuma meta ativa. As arquivadas estão logo abaixo.</small>' : '<div class="empty" style="padding:26px 10px"><div class="big">🎯</div><h3>Nenhuma meta ainda</h3><p>Crie uma meta com número e prazo e vá somando o progresso.</p></div>')}${arqs.length ? `<details class="arq-sec" id="gArq" ${arqAberto ? 'open' : ''}><summary>${M.uiIc('arquivar', '📦', { size: 16 })} Arquivadas (${arqs.length})</summary>${arqs.map(metaHTML).join('')}</details>` : ''}</section>
         <section class="panel rot-mes"><h4>🗓️ ${new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })} ${M.hint('Cada quadradinho é um dia. Quanto mais forte a cor, mais hábitos você cumpriu. Clique num dia para ver e marcar aquele dia.')}</h4>${mesHTML(d)}</section>
       </div>`;
     if ($('#gArq')) $('#gArq').ontoggle = (e) => { arqAberto = e.target.open; }; // lembra se a seção estava aberta ao redesenhar
@@ -225,7 +227,7 @@
   function editarHabito(h, pre) {
     const novo = !h;
     const o = Object.assign({ em: '💧', nome: '', freq: 'dia', dias: [1, 2, 3, 4, 5], vezes: 3, alvo: 1, un: 'vez', hora: '' }, pre || {}, h ? JSON.parse(JSON.stringify(h)) : {});
-    const m = M.modal(`<div class="modal-h"><h2>${novo ? '🌱 Novo hábito' : '✏️ Editar hábito'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div><div class="modal-b">
+    const m = M.modal(`<div class="modal-h"><h2>${novo ? '🌱 Novo hábito' : '✏️ Editar hábito'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
       <div class="fld"><label id="emL">Ícone</label>${escolheEmoji(EM_HAB.includes(o.em) ? EM_HAB : [o.em, ...EM_HAB], o.em)}</div>
       <div class="fld"><label for="hNome">Nome do hábito</label><div class="com-mic"><input type="text" id="hNome" placeholder="Ex.: Beber água, Ler, Treinar" value="${esc(o.nome)}">${M.micBtn('#hNome')}</div></div>
       <div class="fld"><label id="hFreqL">Com que frequência? ${M.hint('Todo dia: vale sempre. Dias da semana: só nos dias que você escolher (os outros são folga e não quebram a sequência). X vezes por semana: em qualquer dia, até completar o número.')}</label>
@@ -266,7 +268,7 @@
     const novo = !g;
     const o = Object.assign({ em: '🎯', nome: '', alvo: 0, atual: 0, un: 'R$', prazo: '' }, g ? JSON.parse(JSON.stringify(g)) : {});
     const num = (v) => (v ? String(v).replace('.', ',') : '');
-    const m = M.modal(`<div class="modal-h"><h2>${novo ? '🎯 Nova meta' : '✏️ Editar meta'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div><div class="modal-b">
+    const m = M.modal(`<div class="modal-h"><h2>${novo ? '🎯 Nova meta' : '✏️ Editar meta'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
       <div class="fld"><label id="emL">Ícone</label>${escolheEmoji(EM_META.includes(o.em) ? EM_META : [o.em, ...EM_META], o.em)}</div>
       <div class="fld"><label for="gNome">O que você quer alcançar?</label><div class="com-mic"><input type="text" id="gNome" placeholder="Ex.: Faturar 10 mil em dezembro" value="${esc(o.nome)}">${M.micBtn('#gNome')}</div></div>
       <div class="row">
@@ -307,7 +309,7 @@
     const soma = (A) => A.reduce((s, x) => s + (Number(x.v) || 0), 0);
     const vazio = '<small style="color:var(--faint)">Nenhum avanço na lista. Clique em Salvar para confirmar.</small>';
     const linha = (x) => `<div class="av-row" data-i="${x.i}"><label for="av-${x.i}">${M.fmtDate(x.d)}</label>${g.un === 'R$' ? '<small>R$</small>' : ''}<input type="text" inputmode="decimal" id="av-${x.i}" value="${esc(String(x.v).replace('.', ','))}">${g.un && g.un !== 'R$' ? `<small>${esc(g.un)}</small>` : ''}<button type="button" class="icon-btn" data-del title="Apagar este avanço" aria-label="Apagar o avanço de ${M.fmtDate(x.d)}">🗑️</button></div>`;
-    const m = M.modal(`<div class="modal-h"><h2>📋 Avanços da meta</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div><div class="modal-b">
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('lista', '📋', { size: 16 })} Avanços da meta</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
       <p class="av-dica">${esc(g.em || '🎯')} <b>${esc(g.nome)}</b>: tudo o que você já somou, do mais novo para o mais antigo. Corrija um valor ou apague uma linha e clique em Salvar.</p>
       <input type="checkbox" id="avMud" hidden>
       <div class="av-lista" id="avL">${L.slice().reverse().map(linha).join('') || vazio}</div>
@@ -334,7 +336,7 @@
     const d = M.today(), L = doDia(d);
     if (!L.length) return '';
     const ok = L.filter((h) => feito(h, d)).length;
-    return `<h4 style="margin-top:14px">🎯 Rotina de hoje <span class="rot-n">${ok} de ${L.length}</span> <a data-go="rot">abrir →</a></h4>
+    return `<h4 style="margin-top:14px">${M.uiIc('rot', '🎯', { size: 16 })} Rotina de hoje <span class="rot-n">${ok} de ${L.length}</span> <a data-go="rot">abrir →</a></h4>
       <div class="rot-mini">${L.map((h) => `<button class="hab-mini ${feito(h, d) ? 'ok' : ''}" data-hab="${h.id}" title="${feito(h, d) ? 'Feito. Clique para desmarcar.' : 'Clique para marcar como feito'}">${esc(h.em || '🎯')} ${esc(h.nome)}${feito(h, d) ? ' ✔' : ''}</button>`).join('')}</div>`;
   };
 })();

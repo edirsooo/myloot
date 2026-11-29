@@ -35,15 +35,15 @@
   M.iaComoInstalar = (id) => {
     const g = GUIA[id]; if (!g) return;
     const cmd = (c) => `<div class="row" style="align-items:center;gap:8px;margin-top:6px"><code style="flex:1;padding:8px 10px;border-radius:8px;background:var(--bg2);border:2px solid var(--edge);font:700 13px var(--mono);user-select:all">${esc(c)}</code><button class="btn ghost sm" data-copia="${esc(c)}" style="flex:none">Copiar</button></div>`;
-    const m = M.modal(`<div class="modal-h"><h2>🧩 Como instalar o ${g.nome}</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('personalizar', '🧩')} Como instalar o ${g.nome}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b"><p style="margin:0">${g.aviso}</p>
       <ol style="margin:0;padding-left:20px;display:grid;gap:10px">
         <li>Abra o terminal (no Windows: tecla <span style="font-weight:700">Windows</span>, digite <span style="font-weight:700">PowerShell</span> e aperte Enter) e rode:${cmd(g.pacote)}</li>
         <li>Ainda no terminal, rode o comando abaixo e entre com a sua conta do ${g.conta}:${cmd(g.login)}</li>
-        <li>Volte aqui e clique em <span style="font-weight:700">🔎 Procurar de novo</span>. Não precisa reiniciar o MyLoot.</li>
+        <li>Volte aqui e clique em <span style="font-weight:700">${M.uiIc('buscar', '🔎')} Procurar de novo</span>. Não precisa reiniciar o MyLoot.</li>
       </ol>
       <small style="color:var(--dim)">O comando usa o Node.js, o mesmo que o MyLoot já usa. Se o terminal disser que não conhece o <span style="font-weight:700">npm</span>, feche e abra o terminal de novo.</small>
-      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" id="redo" style="flex:none">🔎 Procurar de novo</button><button class="btn" id="ok" style="flex:none">Entendi</button></div></div>`, { small: true });
+      <div class="row" style="justify-content:flex-end;gap:8px"><button class="btn ghost" id="redo" style="flex:none">${M.uiIc('buscar', '🔎')} Procurar de novo</button><button class="btn" id="ok" style="flex:none">Entendi</button></div></div>`, { small: true });
     m.querySelectorAll('[data-copia]').forEach((b) => { b.onclick = () => { navigator.clipboard.writeText(b.dataset.copia).then(() => M.toast('📋 Copiado'), () => M.toast('Selecione o texto e copie com Ctrl + C')); }; });
     $('#x', m).onclick = () => M.closeModal(); $('#ok', m).onclick = () => M.closeModal();
     $('#redo', m).onclick = async () => {
@@ -73,7 +73,7 @@
       : achadas.length === 1 ? `Encontrei o ${B(achadas[0].nome)} neste computador.`
       : 'Não encontrei Claude Code, Codex nem Gemini CLI neste computador. Tudo bem: o MyLoot funciona sem IA, e você pode instalar depois ou usar uma chave de API (Claude, Gemini ou ChatGPT) nas Configurações.';
     const agv = s.antigravity && !(s.gemini && s.gemini.ok) ? `<small style="color:var(--dim)">🪐 Vi o ${B('Antigravity')} aqui. Ele não aceita pedidos de outros programas, mas o Gemini CLI entra com a mesma conta Google e funciona no MyLoot${comoLink('gemini')}.</small>` : '';
-    const m = M.modal(`<div class="modal-h"><h2>🤖 Sua IA no MyLoot</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('ia', '🤖')} Sua IA no MyLoot</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b"><p style="margin:0">${topo}</p>
       ${achadas.length ? '<p style="margin:0;color:var(--dim)">Ligue as que quiser usar para melhorar, corrigir e resumir textos dentro dos itens. Elas usam a sua própria assinatura, sem chave e sem custo extra.</p>' : ''}
       <div style="border:2px solid var(--edge);border-radius:12px;padding:4px 14px;background:var(--bg2)">${linhas}</div>
@@ -97,11 +97,11 @@
     <small id="iaAgv" hidden style="color:var(--dim);display:block;margin:2px 0 6px"></small>
     <div class="cfg-row"><span class="l">Qual usar ${M.hint('Automático: usa o Claude Code; se não tiver, o Codex; depois o Gemini CLI; se não tiver nenhum, a primeira chave de API guardada. Dentro do item também dá para escolher na hora.')}</span><select id="aiVia" style="width:auto"><option value="auto">Automático</option>${M.IAS.map((i) => `<option value="${i.id}">${i.nome}</option>`).join('')}${M.IA_CHAVES.map((c) => `<option value="${c.id}">${c.nome}</option>`).join('')}</select></div>
     <div class="cfg-row"><span class="l">Chaves de API (opcional) ${M.hint('Para quem não tem nenhuma das IAs acima instalada. As versões de conversa (Claude.ai, ChatGPT, Gemini) não deixam outros programas usar a assinatura; a chave de API deixa. Fica só neste computador, em data/segredos.json, fora do backup e do Drive.')}</span><select id="aiQual" style="width:auto">${M.IA_CHAVES.map((c) => `<option value="${c.qual}">${c.curto}</option>`).join('')}</select></div>
-    <div class="row" style="align-items:center"><input type="password" id="aiKey" autocomplete="off" style="flex:3"><button class="btn" id="aiSave" style="flex:none">Guardar</button><button class="btn ghost" id="aiDel" style="flex:none">Remover</button></div>
+    <div class="row" style="align-items:center"><input type="password" id="aiKey" aria-label="Chave de API" autocomplete="off" style="flex:3"><button class="btn" id="aiSave" style="flex:none">Guardar</button><button class="btn ghost" id="aiDel" style="flex:none">Remover</button></div>
     <small id="aiSt" style="display:block;margin-top:4px;font:700 12px var(--mono)"></small>
     <div class="cfg-row" style="margin-top:8px"><span class="l">Modelo do Claude ${M.hint('Vale para o Claude Code e para a chave da API do Claude. Opus: o mais caprichado. Sonnet: rápido e bom. Haiku: o mais barato. Codex e Gemini usam o modelo configurado neles.')}</span><select id="aiModel" style="width:auto"><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option></select></div>
-    <div class="row" style="margin-top:8px;gap:8px"><button class="btn ghost sm" id="iaRedo" style="flex:none">🔎 Procurar IAs de novo</button></div>
-    <small style="color:var(--dim);display:block;margin-top:6px">Use o botão <span style="font-weight:700">🤖 Pedir à IA</span> dentro de qualquer item para melhorar, corrigir, resumir ou reescrever o texto.</small>
+    <div class="row" style="margin-top:8px;gap:8px"><button class="btn ghost sm" id="iaRedo" style="flex:none">${M.uiIc('buscar', '🔎')} Procurar IAs de novo</button></div>
+    <small style="color:var(--dim);display:block;margin-top:6px">Use o botão <span style="font-weight:700">${M.uiIc('ia', '🤖')} Pedir à IA</span> dentro de qualquer item para melhorar, corrigir, resumir ou reescrever o texto.</small>
   </section>`;
 
   M.iaBind = async (set) => {

@@ -232,10 +232,14 @@
   function diz(txt, ms) {
     if (!el || !ligado) return;
     balao.textContent = flex(txt, tipo); balao.hidden = false;
-    const lado = P.y - (TOPO[tipo] * U + 46) * K < 4;      // sem espaço em cima: o balão vai para o lado
+    const lado = !!P.surf || P.y - (TOPO[tipo] * U + 46) * K < 4;      // sem espaço em cima: o balão vai para o lado
     balao.classList.toggle('lado', lado);
     if (lado) { balao.style.bottom = (TOPO[tipo] * U * 0.45) + 'px'; balao.style.marginLeft = ((P.x > innerWidth / 2 ? -1 : 1) * (LARG[tipo] * U / 2 + balao.offsetWidth / 2 + 10)) + 'px'; }
-    else { balao.style.bottom = (TOPO[tipo] * U + 12) + 'px'; balao.style.marginLeft = ((lim(P.x, 90, innerWidth - 90) - P.x) / K) + 'px'; }
+    else {
+      const margem = Math.min(innerWidth / 2, Math.max(90, balao.getBoundingClientRect().width / 2 + 10));
+      balao.style.bottom = (TOPO[tipo] * U + 12) + 'px';
+      balao.style.marginLeft = ((lim(P.x, margem, innerWidth - margem) - P.x) / K) + 'px';
+    }
     balao.classList.remove('on'); void balao.offsetWidth; balao.classList.add('on');
     clearTimeout(diz.t); diz.t = setTimeout(() => { balao.hidden = true; }, ms || 2400);
   }
@@ -389,9 +393,9 @@
     if (!M.ctxMenu) return;
     M.ctxMenu(e, [
       { sub: cfg().nome || 'Mascote' },
-      { em: '🐾', t: 'Trocar de mascote', fn: () => { M.ui.cfgSec = '🎮 Diversão'; M.go('cfg'); } },
-      { em: '💤', t: P.modo === 'dorme' ? 'Acordar' : 'Colocar para dormir', fn: () => { if (P.modo === 'dorme') ultAcao = performance.now(); else if (P.surf) { P.modo = 'dorme'; ultAcao = performance.now() - 5000; } } },
-      { em: '🙈', t: 'Guardar o mascote', fn: () => { muda({ on: false }); M.toast('🐾 Mascote guardado. Para trazer de volta: Configurações → Diversão.'); } },
+      { em: '🐾', icone: 'diversao', t: 'Trocar de mascote', fn: () => { M.ui.cfgSec = '🎮 Diversão'; M.go('cfg'); } },
+      { em: '💤', icone: 'tema', t: P.modo === 'dorme' ? 'Acordar' : 'Colocar para dormir', fn: () => { if (P.modo === 'dorme') ultAcao = performance.now(); else if (P.surf) { P.modo = 'dorme'; ultAcao = performance.now() - 5000; } } },
+      { em: '🙈', icone: 'esconder', t: 'Guardar o mascote', fn: () => { muda({ on: false }); M.toast('🐾 Mascote guardado. Para trazer de volta: Configurações → Diversão.'); } },
     ]);
   }
   function eventos() {
@@ -606,7 +610,7 @@
   function escolha(fim) {
     const feito = () => { M.db.settings.petVisto = true; M.save(); if (fim) fim(); };
     if (!M.modal || q('#cPet')) return feito();
-    const m = M.modal(`<div class="modal-h"><h2>🐾 Você ganhou um mascote</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('diversao', '🐾')} Você ganhou um mascote</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b pet-boas"><p>Ele mora na sua tela: digita junto com você, comemora cada tarefa e dá para pegar e soltar em cima dos quadros. Escolha o seu, ou desligue na chavinha.</p>
       ${cfgHTML(true)}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" id="petOk" style="flex:none">Concluir</button></div></div>`, { small: true, onClose: feito });
     cfgBind(); m.querySelector('#x').onclick = M.closeModal; m.querySelector('#petOk').onclick = M.closeModal;

@@ -33,15 +33,15 @@
       'Tela: ' + innerWidth + 'x' + innerHeight + ' · página: ' + (M.ui.page || '?'),
       erros.length ? 'Últimos erros:\n' + erros.map((x) => '- ' + x).join('\n') : 'Últimos erros: nenhum',
     ].join('\n');
-    const m = M.modal(`<div class="modal-h"><h2>🐞 Reportar um problema</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('alerta', '🐞')} Reportar um problema</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
       <div class="modal-b">
-        <div class="seg" id="rTipo"><button data-t="Problema" class="on">🐞 Problema</button><button data-t="Sugestão">💡 Sugestão</button><button data-t="Dúvida">❓ Dúvida</button></div>
+        <div class="seg" id="rTipo"><button data-t="Problema" class="on">${M.uiIc('alerta', '🐞')} Problema</button><button data-t="Sugestão">${M.uiIc('info', '💡')} Sugestão</button><button data-t="Dúvida">❓ Dúvida</button></div>
         <div class="com-mic topo"><textarea id="rTx" placeholder="O que aconteceu? O que você estava fazendo na hora? Se der, conte o passo a passo para o erro aparecer de novo." style="min-height:120px;font-family:var(--f)"></textarea>${M.micBtn('#rTx')}</div>
         ${form ? '' : '<input type="text" id="rCt" placeholder="Seu nome ou contato (opcional, para eu te responder)">'}
         <small style="color:var(--faint)">${form ? 'Abre um formulário já preenchido: é só colocar o seu e-mail e enviar. ' : ''}Vai junto a versão do MyLoot e os últimos erros da tela. Nenhum item, anexo ou chave sua.</small>
         <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap">
           ${form ? '<button class="btn" id="rForm" style="flex:none">📝 Continuar no formulário</button>' : `<button class="btn ghost" id="rCp" style="flex:none">📋 Copiar</button>
-          <button class="btn ghost" id="rGh" style="flex:none" title="Abre uma página pública no GitHub do projeto">🐙 GitHub</button>
+          <button class="btn ghost" id="rGh" style="flex:none" title="Abre uma página pública no GitHub do projeto">${M.uiIc('link', '🐙')} GitHub</button>
           ${zap ? '<button class="btn ghost" id="rZap" style="flex:none">💬 WhatsApp</button>' : ''}
           ${email ? '<button class="btn" id="rMail" style="flex:none">📧 E-mail</button>' : ''}`}
         </div>

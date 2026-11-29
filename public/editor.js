@@ -80,22 +80,22 @@
           <span style="font-size:22px">${t.em}</span>
           <h2>${t.name}</h2>
           <span class="savedot" id="savedot">✔ salvo</span>
-          <button class="icon-btn" id="eClip" title="Anexar arquivo (PDF, imagem, documento)" aria-label="Anexar arquivo">📎</button>
-          ${it._new ? '' : '<button class="icon-btn" id="eVer" title="Versões anteriores desta ficha" aria-label="Versões anteriores">🕘</button>'}
-          <button class="icon-btn" id="eFav" title="Favorito" aria-label="Favorito" aria-pressed="${it.fav ? 'true' : 'false'}">${it.fav ? '⭐' : '☆'}</button>
-          ${it._new ? '' : `<button class="icon-btn" id="eArq" title="${it.arq ? 'Desarquivar: volta para a lista do dia a dia' : 'Arquivar: sai da lista do dia a dia, mas continua guardado'}" aria-label="${it.arq ? 'Desarquivar' : 'Arquivar'}">${it.arq ? '📤' : '🗃️'}</button>`}
-          <button class="icon-btn" id="eDel" title="Mandar para a Lixeira" aria-label="Mandar para a Lixeira">🗑️</button>
-          <button class="icon-btn" id="eMin" title="Minimizar: a ficha fica na barra de baixo e você abre outra. Dá para trabalhar em várias ao mesmo tempo." aria-label="Minimizar a ficha">➖</button>
-          <button class="icon-btn" id="eX" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+          <button class="icon-btn" id="eClip" title="Anexar arquivo (PDF, imagem, documento)" aria-label="Anexar arquivo">${M.uiIc('anexo', '📎', { size: 16 })}</button>
+          ${it._new ? '' : `<button class="icon-btn" id="eVer" title="Versões anteriores desta ficha" aria-label="Versões anteriores">${M.uiIc('historico', '🕘', { size: 16 })}</button>`}
+          <button class="icon-btn" id="eFav" title="Favorito" aria-label="Favorito" aria-pressed="${it.fav ? 'true' : 'false'}">${M.uiIc(it.fav ? 'estrela-cheia' : 'estrela', it.fav ? '⭐' : '☆', { size: 16 })}</button>
+          ${it._new ? '' : `<button class="icon-btn" id="eArq" title="${it.arq ? 'Desarquivar: volta para a lista do dia a dia' : 'Arquivar: sai da lista do dia a dia, mas continua guardado'}" aria-label="${it.arq ? 'Desarquivar' : 'Arquivar'}">${M.uiIc(it.arq ? 'enviar' : 'arquivar', it.arq ? '📤' : '🗃️', { size: 16 })}</button>`}
+          <button class="icon-btn" id="eDel" title="Mandar para a Lixeira" aria-label="Mandar para a Lixeira">${M.uiIc('trash', '🗑️', { size: 16 })}</button>
+          <button class="icon-btn" id="eMin" title="Minimizar: a ficha fica na barra de baixo e você abre outra. Dá para trabalhar em várias ao mesmo tempo." aria-label="Minimizar a ficha">${M.uiIc('minimizar', '➖', { size: 16 })}</button>
+          <button class="icon-btn" id="eX" title="Fechar (Esc)" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button>
         </div>
         <div class="modal-b">
           <div class="types" id="eTypes">${M.TYPES_TODOS.filter((x) => !x.oculto || x.id === it.type).map((x) => `<div class="slot ${x.id === it.type ? 'on' : ''}" data-t="${x.id}" style="--c:${x.color}">${x.em} ${x.name}</div>`).join('')}</div>
           <div class="com-mic"><input class="title-in" id="eTitle" type="text" placeholder="Título" aria-label="Título" value="${esc(it.title)}">${M.micBtn('#eTitle')}</div>
           ${M.vozErroHTML ? M.vozErroHTML(it) : ''}
           <div class="fld"><label for="eDesc">Descrição ${M.hint('Um resumo curto. Aparece no cartão.')}${M.micBtn('#eDesc')}</label><textarea id="eDesc" style="min-height:56px;font-family:var(--f)" placeholder="Sobre o que é?">${esc(it.desc)}</textarea></div>
-          <div class="fld"><label for="eContent">${it.type === 'link' ? 'Endereço (URL)' : 'Conteúdo'} ${M.hint(it.type === 'prompt' ? 'Copiar este prompt dá XP.' : 'O texto principal. Use o botão Copiar para levar para outro lugar.')}${it.type === 'link' ? '' : M.micBtn('#eContent')}</label>
-            <div class="copybox"><textarea id="eContent" placeholder="${it.type === 'link' ? 'https://…' : it.type === 'comando' ? 'Cole o comando aqui' : 'Escreva ou cole aqui'}">${esc(it.content)}</textarea>
-            <button class="btn sm" id="eCopy">📋 Copiar</button><button type="button" class="btn sm ghost" id="eExp" title="Aumentar a caixa de escrita (a janela fica larga e a caixa alta)" aria-pressed="false">⤢ Expandir</button></div>
+          <div class="fld"><div class="content-head"><label for="eContent">${it.type === 'link' ? 'Endereço (URL)' : 'Conteúdo'} ${M.hint(it.type === 'prompt' ? 'Copiar este prompt dá XP.' : 'O texto principal. Use o botão Copiar para levar para outro lugar.')}${it.type === 'link' ? '' : M.micBtn('#eContent')}</label>
+            <div class="content-actions"><button class="btn sm" id="eCopy">${M.uiIc('copiar', '📋', { size: 16 })} Copiar</button><button type="button" class="btn sm ghost" id="eExp" title="Aumentar a caixa de escrita (a janela fica larga e a caixa alta)" aria-pressed="false">${M.uiIc('expandir', '⤢', { size: 16 })} Expandir</button></div></div>
+            <div class="copybox"><textarea id="eContent" placeholder="${it.type === 'link' ? 'https://…' : it.type === 'comando' ? 'Cole o comando aqui' : 'Escreva ou cole aqui'}">${esc(it.content)}</textarea></div>
             <div id="eAi" style="margin-top:8px"></div>
             ${it.type === 'link' && /^https?:\/\//i.test(it.content.trim()) ? `<a class="btn sm ghost" style="margin-top:8px" href="${esc(it.content.trim())}" target="_blank" rel="noopener">↗ Abrir link</a>` : ''}
           </div>
@@ -106,13 +106,13 @@
             <div class="fld"><label for="eDate">Data</label><input type="date" id="eDate" value="${it.date}"></div>
             ${(M.db.clients || []).length ? `<div class="fld"><label for="eCli">Cliente</label><select id="eCli"><option value="">— nenhum —</option>${M.db.clients.map((c) => `<option value="${c.id}" ${c.id === it.client ? 'selected' : ''}>👤 ${esc(c.nome || 'Sem nome')}</option>`).join('')}</select></div>` : ''}
           </div>
-          <div class="cfg-row" style="border:0;padding:0"><span class="l" style="font-size:13px">📐 Usar como modelo ${M.hint('Modelos aparecem em ＋ Novo item: o item novo já nasce com o texto e o checklist deste. Bom para briefing, roteiro, checklist de post.')}</span>${M.sw('eMod', it.modelo)}</div>
+          <div class="cfg-row" style="border:0;padding:0"><span class="l" style="font-size:13px">${M.uiIc('personalizar', '📐', { size: 16 })} Usar como modelo ${M.hint('Modelos aparecem em ＋ Novo item: o item novo já nasce com o texto e o checklist deste. Bom para briefing, roteiro, checklist de post.')}</span>${M.sw('eMod', it.modelo)}</div>
           <div class="fld"><label for="eTags">Etiquetas ${M.hint('Separe com vírgula. Ex: ia, estudo, urgente')}</label><input type="text" id="eTags" value="${esc(it.tags.join(', '))}" placeholder="ia, estudo…" list="tagList"><datalist id="tagList">${M.allTags().map((x) => `<option value="${esc(x)}">`).join('')}</datalist></div>
           <div class="fld"><label for="eCheckNew">Checklist</label><div id="eCheck"></div></div>
           <div class="fld"><label for="eLinkNew">Links</label><div id="eLinks"></div></div>
           ${M.origemHTML(it)}
           <div class="fld" role="group" aria-labelledby="eAttLab"><div class="lbl" id="eAttLab">Anexos ${M.hint('Arraste arquivos para cá. Eles são copiados para a pasta data/anexos.')}</div><div id="eAtt"></div><div id="ePrev"></div></div>
-          ${M.ehMaterial(it) ? `<div class="dica-ia"><b>💡 Dica: personalize este documento com IA</b><p>Este material é um exemplo de referência (o PDF vem com a identidade da Prestes Design). Use como ponto de partida: mande o texto ou o PDF para o Claude, o Codex ou outra IA e peça para adaptar à sua marca, à sua identidade visual, à sua linguagem e às suas necessidades.</p><div class="cmd" id="ePromptIA">${esc(M.PROMPT_MARCA)}</div><button class="btn sm ghost" id="eCopiaIA">📋 Copiar comando</button></div>` : ''}
+          ${M.ehMaterial(it) ? `<div class="dica-ia"><b>💡 Dica: personalize este documento com IA</b><p>Este material é um exemplo de referência (o PDF vem com a identidade da Prestes Design). Use como ponto de partida: mande o texto ou o PDF para o Claude, o Codex ou outra IA e peça para adaptar à sua marca, à sua identidade visual, à sua linguagem e às suas necessidades.</p><div class="cmd" id="ePromptIA">${esc(M.PROMPT_MARCA)}</div><button class="btn sm ghost" id="eCopiaIA">${M.uiIc('copiar', '📋', { size: 16 })} Copiar comando</button></div>` : ''}
         </div>${M.rodapeSalvar(it._new)}`;
       bind();
       drawCheck(); drawLinks(); drawAtt(); drawAi();
@@ -123,11 +123,11 @@
     function drawAi(state) {
       const box = $('#eAi', m); if (!box) return;
       const acts = [['melhorar', '✨ Melhorar'], ['corrigir', '🩹 Corrigir'], ['encurtar', '✂️ Encurtar'], ['resumir', '📌 Resumir'], ...(it.type === 'prompt' ? [['prompt', '🪄 Turbinar prompt']] : []), ['checklist', '☑️ Virar checklist'], ['titulo', '🏷️ Sugerir título']];
-      if (!state) { box.innerHTML = `<div class="row" style="gap:8px"><button class="btn sm violet" id="aiOpen" style="flex:none">🤖 Pedir à IA</button><button class="btn sm ghost" id="sendTo" style="flex:none">📤 Enviar para…</button></div>`; $('#aiOpen', box).onclick = () => drawAi({ open: true }); $('#sendTo', box).onclick = (e) => M.sendMenu(e, it); return; }
-      box.innerHTML = `<div class="ai"><div class="ai-h">🤖 IA ${M.hint('Usa o Claude Code, o Codex ou o Gemini CLI (a sua assinatura) ou uma chave de API, conforme as Configurações. O texto do campo acima só é enviado quando você clica.')}<span style="flex:1"></span><select id="aiUse" hidden style="width:auto;padding:2px 8px;font-size:12px;margin-right:6px"></select><button class="xbtn" id="aiX" title="Fechar a IA" aria-label="Fechar a IA">✕</button></div>
+      if (!state) { box.innerHTML = `<div class="row" style="gap:8px"><button class="btn sm violet" id="aiOpen" style="flex:none">${M.uiIc('ia', '🤖', { size: 16 })} Pedir à IA</button><button class="btn sm ghost" id="sendTo" style="flex:none">${M.uiIc('enviar', '📤', { size: 16 })} Enviar para…</button></div>`; $('#aiOpen', box).onclick = () => drawAi({ open: true }); $('#sendTo', box).onclick = (e) => M.sendMenu(e, it); return; }
+      box.innerHTML = `<div class="ai"><div class="ai-h">🤖 IA ${M.hint('Usa o Claude Code, o Codex ou o Gemini CLI (a sua assinatura) ou uma chave de API, conforme as Configurações. O texto do campo acima só é enviado quando você clica.')}<span style="flex:1"></span><select id="aiUse" hidden style="width:auto;padding:2px 8px;font-size:12px;margin-right:6px"></select><button class="xbtn" id="aiX" title="Fechar a IA" aria-label="Fechar a IA">${M.uiIc('fechar', '✕', { size: 16 })}</button></div>
         <div class="ai-acts">${acts.map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('')}</div>
         <div class="ai-ask"><input type="text" id="aiQ" placeholder="Ou peça do seu jeito: “traduza para inglês”, “deixe mais formal”…"><button class="btn sm violet" id="aiGo" style="flex:none">Enviar</button></div>
-        <div id="aiRes">${state.load ? '<div class="ai-load"><i></i><i></i><i></i> A IA está pensando…</div>' : state.err ? `<div style="color:var(--red);font-weight:600">⚠️ ${esc(state.err)}</div>` : state.out != null ? `<div class="ai-out">${esc(state.out)}</div><div class="row" style="margin-top:8px;gap:8px">${state.k === 'titulo' ? '<button class="btn sm" data-u="title" style="flex:none">Usar como título</button>' : state.k === 'checklist' ? '<button class="btn sm" data-u="check" style="flex:none">Adicionar ao checklist</button>' : '<button class="btn sm" data-u="rep" style="flex:none">Substituir</button><button class="btn sm ghost" data-u="add" style="flex:none">Inserir abaixo</button>'}<button class="btn sm ghost" data-u="copy" style="flex:none">📋 Copiar</button><button class="btn sm ghost" data-u="no" style="flex:none">Descartar</button></div>` : ''}</div></div>`;
+        <div id="aiRes">${state.load ? '<div class="ai-load"><i></i><i></i><i></i> A IA está pensando…</div>' : state.err ? `<div style="color:var(--red);font-weight:600">⚠️ ${esc(state.err)}</div>` : state.out != null ? `<div class="ai-out">${esc(state.out)}</div><div class="row" style="margin-top:8px;gap:8px">${state.k === 'titulo' ? '<button class="btn sm" data-u="title" style="flex:none">Usar como título</button>' : state.k === 'checklist' ? '<button class="btn sm" data-u="check" style="flex:none">Adicionar ao checklist</button>' : '<button class="btn sm" data-u="rep" style="flex:none">Substituir</button><button class="btn sm ghost" data-u="add" style="flex:none">Inserir abaixo</button>'}<button class="btn sm ghost" data-u="copy" style="flex:none">${M.uiIc('copiar', '📋', { size: 16 })} Copiar</button><button class="btn sm ghost" data-u="no" style="flex:none">Descartar</button></div>` : ''}</div></div>`;
       $('#aiX', box).onclick = () => drawAi();
       M.iaDisponiveis().then((L) => {
         const sel = $('#aiUse', box); if (!sel || L.length < 2) { if (M.db.settings.aiUltima && !L.some((x) => x.id === M.db.settings.aiUltima)) M.db.settings.aiUltima = ''; return; }
@@ -149,7 +149,7 @@
       const go = () => { const q = $('#aiQ', box).value.trim(); if (q) ask('livre', q); else M.falta($('#aiQ', box), '✍️ Escreva o que você quer pedir à IA'); };
       $('#aiGo', box).onclick = go; $('#aiQ', box).onkeydown = (e) => { if (e.key === 'Enter') go(); };
       $('#aiRes', box).onclick = (e) => {
-        const u = e.target.dataset.u; if (!u) return;
+        const u = e.target.closest('[data-u]')?.dataset.u; if (!u) return;
         const out = state.out;
         if (u === 'copy') { navigator.clipboard.writeText(out).catch(() => {}); SFX.play('copy'); return M.toast('📋 Copiado!'); }
         if (u === 'no') return drawAi({ open: true });
@@ -181,7 +181,7 @@
       if ($('#eVer', m)) $('#eVer', m).onclick = () => { pend(); M.closeModal(); M.versoesAbrir('item', it.id); };
       if ($('#eArq', m)) $('#eArq', m).onclick = () => { $('#eX', m).click(); M.arquivarItem(it); }; // fecha a ficha (guardando rascunho, se houver) e arquiva
       $('#eClip', m).onclick = () => { const fi = $('#eFile', m); if (fi) fi.click(); };
-      $('#eFav', m).onclick = () => { it.fav = !it.fav; touch(); SFX.play(it.fav ? 'star' : 'click'); $('#eFav', m).textContent = it.fav ? '⭐' : '☆'; $('#eFav', m).setAttribute('aria-pressed', it.fav ? 'true' : 'false'); };
+      $('#eFav', m).onclick = () => { it.fav = !it.fav; touch(); SFX.play(it.fav ? 'star' : 'click'); $('#eFav', m).innerHTML = M.uiIc(it.fav ? 'estrela-cheia' : 'estrela', it.fav ? '⭐' : '☆', { size: 16 }); $('#eFav', m).setAttribute('aria-pressed', it.fav ? 'true' : 'false'); };
       // áudio que não foi transcrito (voz: 'erro'): tenta de novo sem sair da ficha
       const vz = $('#vzDeNovo', m);
       if (vz) vz.onclick = async () => {
@@ -195,10 +195,10 @@
       // expandir: janela larga e caixa de escrita alta, para quem escreve muito (o texto não muda, só o tamanho da caixa)
       $('#eExp', m).onclick = () => {
         const on = !m.classList.contains('wide'); m.classList.toggle('wide', on); m.classList.toggle('exp', on);
-        const b = $('#eExp', m); b.textContent = on ? '⤡ Recolher' : '⤢ Expandir'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const b = $('#eExp', m); b.innerHTML = on ? `${M.uiIc('recolher', '⤡', { size: 16 })} Recolher` : `${M.uiIc('expandir', '⤢', { size: 16 })} Expandir`; b.setAttribute('aria-pressed', on ? 'true' : 'false');
         M.db.settings.escritaGrande = on; M.save(); SFX.play('click'); $('#eContent', m).focus();
       };
-      const expAplica = () => { const on = !!M.db.settings.escritaGrande, b = $('#eExp', m); m.classList.toggle('wide', on); m.classList.toggle('exp', on); if (b) { b.textContent = on ? '⤡ Recolher' : '⤢ Expandir'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
+      const expAplica = () => { const on = !!M.db.settings.escritaGrande, b = $('#eExp', m); m.classList.toggle('wide', on); m.classList.toggle('exp', on); if (b) { b.innerHTML = on ? `${M.uiIc('recolher', '⤡', { size: 16 })} Recolher` : `${M.uiIc('expandir', '⤢', { size: 16 })} Expandir`; b.setAttribute('aria-pressed', on ? 'true' : 'false'); } };
       expAplica();
       m.onfichavolta = expAplica; // ficha minimizada que volta: segue a escolha atual de Expandir
       if ($('#eCopiaIA', m)) $('#eCopiaIA', m).onclick = () => { navigator.clipboard.writeText(M.PROMPT_MARCA).catch(() => {}); SFX.play('copy'); M.toast('📋 Comando copiado. Cole na sua IA junto com o documento.'); };
@@ -222,7 +222,7 @@
     const move = (L, id, d) => { const i = L.findIndex((x) => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= L.length) return false; [L[i], L[j]] = [L[j], L[i]]; return true; };
     // ↑ ↓ de uma linha (passo ou link): botões, para funcionar igual no clique, no toque e no teclado
     const ordHTML = (i, n, oque) => `<button type="button" class="xbtn ord" data-a="up" ${i ? '' : 'disabled'} title="Subir ${oque}" aria-label="Subir ${oque}">↑</button><button type="button" class="xbtn ord" data-a="dn" ${i < n - 1 ? '' : 'disabled'} title="Descer ${oque}" aria-label="Descer ${oque}">↓</button>`;
-    const lixo = (oque) => `<button type="button" class="xbtn lx" data-a="rm" title="Remover ${oque}" aria-label="Remover ${oque}">🗑️</button>`;
+    const lixo = (oque) => `<button type="button" class="xbtn lx" data-a="rm" title="Remover ${oque}" aria-label="Remover ${oque}">${M.uiIc('trash', '🗑️', { size: 16 })}</button>`;
     // depois de subir ou descer, o foco continua na mesma linha (quem usa teclado segue apertando)
     const focaOrd = (box, id, a) => { const r = box.querySelector(`[data-id="${id}"]`), x = r && (r.querySelector(`[data-a="${a}"]:not(:disabled)`) || r.querySelector('.ord:not(:disabled)')); if (x) x.focus(); };
     // só http(s), mailto e tel viram link; qualquer outro esquema (javascript:, data:…) recebe https:// na frente

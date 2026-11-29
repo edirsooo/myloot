@@ -23,10 +23,10 @@
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '';
     if (tipo === 'select' || tipo === 'status') return chip(v);
     if (tipo === 'multi_select') return v.map(chip).join('');
-    if (tipo === 'date') return `<span class="nt-dt">🗓️ ${esc(fmtData(v.ini))}${v.fim ? ' → ' + esc(fmtData(v.fim)) : ''}</span>`;
-    if (tipo === 'checkbox') return v ? '<span class="nt-dt">☑</span>' : '';
-    if (tipo === 'url') return `<span class="nt-dt">🔗 ${esc(String(v).replace(/^https?:\/\/(www\.)?/, '').slice(0, 30))}</span>`;
-    if (tipo === 'relation' || tipo === 'files') return `<span class="nt-dt">${tipo === 'files' ? '📎' : '↗'} ${v}</span>`;
+    if (tipo === 'date') return `<span class="nt-dt">${M.uiIc('cal', '🗓️', { size: 13 })} ${esc(fmtData(v.ini))}${v.fim ? ' → ' + esc(fmtData(v.fim)) : ''}</span>`;
+    if (tipo === 'checkbox') return v ? `<span class="nt-dt">${M.uiIc('check', '☑', { size: 13 })}</span>` : '';
+    if (tipo === 'url') return `<span class="nt-dt">${M.uiIc('link', '🔗', { size: 13 })} ${esc(String(v).replace(/^https?:\/\/(www\.)?/, '').slice(0, 30))}</span>`;
+    if (tipo === 'relation' || tipo === 'files') return `<span class="nt-dt">${tipo === 'files' ? M.uiIc('anexo', '📎', { size: 13 }) : M.uiIc('abrir', '↗', { size: 13 })} ${v}</span>`;
     if (tipo === 'created_time' || tipo === 'last_edited_time') return `<span class="nt-dt">${esc(fmtData(v))}</span>`;
     return `<span class="nt-dt">${esc(String(v).slice(0, 60))}</span>`;
   }
@@ -34,16 +34,16 @@
   // ----- passo a passo para cada pessoa ligar o PRÓPRIO Notion -----
   function conectarHTML(st) {
     return `<div class="tr-con">
-      <h2>📓 Conecte o seu Notion</h2>
+      <h2>${M.uiIc('notion', '📓')} Conecte o seu Notion</h2>
       <p class="pg-sub">Cada pessoa liga a própria conta. O segredo fica só neste computador (em data/segredos.json), fora do backup, do Drive e do GitHub.</p>
       <ol class="tr-passos">
         <li><b>Crie a integração</b> (de graça): abra <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">notion.so/profile/integrations</a>, clique em <b>Nova integração</b>, dê o nome <i>MyLoot</i>, escolha o seu espaço de trabalho, deixe o tipo <b>Interna</b> e clique em <b>Salvar</b>.</li>
         <li><b>Pegue o segredo:</b> na página da integração, em <b>Recursos</b> deixe marcados <i>Ler, Atualizar e Inserir conteúdo</i>. Depois copie o <b>Segredo da integração interna</b> (começa com <code>ntn_</code>). Cole aqui:
           <div class="row" style="margin-top:6px"><input type="password" id="ntTok" autocomplete="off" placeholder="${st && st.temToken ? 'Segredo guardado ✔ (cole outro para trocar)' : 'Cole o segredo (ntn_…)'}" aria-label="Segredo da integração do Notion"></div></li>
         <li><b>Escolha o que o MyLoot pode ver:</b> no Notion, abra a página ou a base que você quer usar aqui, clique em <b>•••</b> (no canto de cima) → <b>Conexões</b> → procure <i>MyLoot</i> → <b>Confirmar</b>. Tudo o que estiver dentro dela também aparece. Dá para repetir em outras páginas quando quiser.</li>
-        <li><b>Pronto:</b> <button type="button" class="btn" id="ntSalva">✔ Conectar</button></li>
+        <li><b>Pronto:</b> <button type="button" class="btn" id="ntSalva">${M.uiIc('check', '✔', { size: 15 })} Conectar</button></li>
       </ol>
-      <small style="color:var(--dim)">Para cortar o acesso a qualquer hora: aqui em ⚙️ → “Desconectar”, ou no Notion, na página da integração.</small>
+      <small style="color:var(--dim)">Para cortar o acesso a qualquer hora: aqui em ${M.uiIc('cfg', '⚙️', { size: 15 })} → “Desconectar”, ou no Notion, na página da integração.</small>
     </div>`;
   }
   function conectarBind() {
@@ -94,7 +94,7 @@
 
   function desenha(v) {
     if (erro && !lista) {
-      v.innerHTML = `<div class="empty"><div class="big">⚠️</div><h3>O Notion não respondeu</h3><p>${esc(erro)}</p><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="ntDeNovo" style="flex:none">🔁 Tentar de novo</button><button class="btn ghost" id="ntRecon" style="flex:none">🔑 Conectar de novo</button></div></div>`;
+      v.innerHTML = `<div class="empty"><div class="big">⚠️</div><h3>O Notion não respondeu</h3><p>${esc(erro)}</p><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="ntDeNovo" style="flex:none">${M.uiIc('atualizar', '🔁', { size: 15 })} Tentar de novo</button><button class="btn ghost" id="ntRecon" style="flex:none">${M.uiIc('conexoes', '🔑', { size: 15 })} Conectar de novo</button></div></div>`;
       $('#ntDeNovo').onclick = () => { erro = ''; carregar(true); M.render(); };
       $('#ntRecon').onclick = desconectar;
       return;
@@ -108,12 +108,12 @@
       <div class="toolbar tr-topo">
         <select id="ntQ" aria-label="Base ou página do Notion">${lista.bases.length ? `<optgroup label="🗃️ Bases">${lista.bases.map((o) => opt('b', o)).join('')}</optgroup>` : ''}${lista.paginas.length || extra ? `<optgroup label="📄 Páginas">${extra}${lista.paginas.map((o) => opt('p', o)).join('')}</optgroup>` : ''}</select>
         ${base ? `<input class="search" id="ntBusca" type="search" placeholder="Filtrar…" value="${esc(busca)}">` : ''}
-        <button class="btn ghost sm" id="ntAtu" title="Buscar de novo no Notion">${carregando ? '⏳' : '🔄'} Atualizar</button>
-        ${M.urlOk(url) ? `<a class="btn ghost sm" href="${esc(M.urlOk(url))}" target="_blank" rel="noopener">↗ Abrir no Notion</a>` : ''}
+        <button class="btn ghost sm" id="ntAtu" title="Buscar de novo no Notion">${carregando ? M.uiIc('historico', '⏳', { size: 15 }) : M.uiIc('atualizar', '🔄', { size: 15 })} Atualizar</button>
+        ${M.urlOk(url) ? `<a class="btn ghost sm" href="${esc(M.urlOk(url))}" target="_blank" rel="noopener">${M.uiIc('abrir', '↗', { size: 15 })} Abrir no Notion</a>` : ''}
         <span class="grow"></span>
-        <button class="btn ghost sm" id="ntCfg" title="Trocar o segredo ou desconectar">⚙️</button>
+        <button class="btn ghost sm" id="ntCfg" title="Trocar o segredo ou desconectar" aria-label="Opções do Notion">${M.uiIc('cfg', '⚙️', { size: 16 })}</button>
       </div>
-      ${erro ? `<div class="carrega-erro" role="alert">⚠️ ${esc(erro)}</div>` : ''}
+      ${erro ? `<div class="carrega-erro" role="alert">${M.uiIc('alerta', '⚠️', { size: 16 })} ${esc(erro)}</div>` : ''}
       ${lista.mais ? '<small style="color:var(--faint);display:block;margin:-4px 0 8px">A lista mostra as páginas e bases mais recentes (até 300). Se faltar alguma, abra-a pelo link de uma página que aparece aqui.</small>' : ''}
       <div id="ntCorpo">${vazio ? `<div class="empty"><div class="big">🔌</div><h3>O MyLoot ainda não enxerga nada no seu Notion</h3><p>No Notion, abra a página ou a base → <b>•••</b> → <b>Conexões</b> → adicione <i>MyLoot</i>. Depois clique em Atualizar.</p></div>`
         : carregando && !base && !pagina ? '<div class="empty"><div class="big">⏳</div><h3>Abrindo…</h3></div>'
@@ -141,9 +141,9 @@
     const outros = base.props.filter((p) => p.tipo !== 'title' && (!g || modo !== 'quadro' || p.nome !== g.nome));
     const cab = `<div class="row nt-vista" style="align-items:center;gap:8px;margin:0 0 10px">
       <h2 class="nt-tit">${esc((base.base.icone ? base.base.icone + ' ' : '') + base.base.nome)}</h2><span class="grow"></span>
-      ${grupos.length ? `<div class="seg" role="group" aria-label="Como ver"><button type="button" data-modo="quadro" class="${modo === 'quadro' ? 'on' : ''}">▦ Quadro</button><button type="button" data-modo="tabela" class="${modo === 'tabela' ? 'on' : ''}">☰ Tabela</button></div>` : ''}
+      ${grupos.length ? `<div class="seg" role="group" aria-label="Como ver"><button type="button" data-modo="quadro" class="${modo === 'quadro' ? 'on' : ''}">${M.uiIc('quadro', '▦', { size: 15 })} Quadro</button><button type="button" data-modo="tabela" class="${modo === 'tabela' ? 'on' : ''}">${M.uiIc('tabela', '☰', { size: 15 })} Tabela</button></div>` : ''}
       ${modo === 'quadro' && grupos.length > 1 ? `<select id="ntGrupo" aria-label="Agrupar o quadro por" style="width:auto">${grupos.map((p) => `<option ${p === g ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>` : ''}
-      <button type="button" class="btn sm" id="ntNova" style="flex:none">＋ Nova</button></div>
+      <button type="button" class="btn sm" id="ntNova" style="flex:none">${M.uiIc('novo', '＋', { size: 15 })} Nova</button></div>
       ${base.mais ? '<small style="color:var(--faint);display:block;margin-bottom:8px">Mostrando as 500 primeiras linhas. O resto continua no Notion.</small>' : ''}`;
     if (modo === 'quadro' && g) {
       const cols = g.opcoes.map((o) => ({ k: o.nome, nome: o.nome, cor: o.cor }));
@@ -152,7 +152,7 @@
         const cs = L.filter((r) => ((r.props[g.nome] || {}).nome || '') === c.k);
         return `<div class="tr-col" data-g="${esc(c.k)}"><div class="tr-col-h"><b><span class="nt-bola" style="background:${cor(c.cor)}"></span>${esc(c.nome)}</b><span class="n">${cs.length}</span></div>
           <div class="tr-cards">${cs.map((r) => linhaCartao(r, outros)).join('')}</div>
-          ${c.k || g.tipo === 'select' ? `<button type="button" class="tr-add" data-nova="${esc(c.k)}">＋ Nova</button>` : ''}</div>`;
+          ${c.k || g.tipo === 'select' ? `<button type="button" class="tr-add" data-nova="${esc(c.k)}">${M.uiIc('novo', '＋', { size: 15 })} Nova</button>` : ''}</div>`;
       }).join('')}</div>`;
     }
     const vis = outros.filter((p) => !['relation', 'files', 'created_time'].includes(p.tipo)).slice(0, 5);
@@ -234,9 +234,9 @@
         case 'code': return `<pre class="nt-code">${t}</pre>`;
         case 'divider': return '<hr class="nt-hr">';
         case 'image': return M.urlOk(b.url) ? `<img class="nt-img" src="${esc(M.urlOk(b.url))}" alt="${t}" loading="lazy">` : '';
-        case 'bookmark': case 'link_preview': case 'embed': case 'video': case 'file': case 'pdf': return M.urlOk(b.url) ? `<a class="tr-anx" href="${esc(M.urlOk(b.url))}" target="_blank" rel="noopener noreferrer">🔗 ${t || esc(b.url)}</a>` : '';
-        case 'child_page': return `<button type="button" class="nt-sub" data-sub="p:${esc(b.id)}">📄 ${t || 'Sem título'}</button>`;
-        case 'child_database': return `<button type="button" class="nt-sub" data-sub="b:${esc(b.id)}">🗃️ ${t || 'Base sem título'}</button>`;
+        case 'bookmark': case 'link_preview': case 'embed': case 'video': case 'file': case 'pdf': return M.urlOk(b.url) ? `<a class="tr-anx" href="${esc(M.urlOk(b.url))}" target="_blank" rel="noopener noreferrer">${M.uiIc('link', '🔗', { size: 15 })} ${t || esc(b.url)}</a>` : '';
+        case 'child_page': return `<button type="button" class="nt-sub" data-sub="p:${esc(b.id)}">${M.uiIc('arquivo', '📄', { size: 16 })} ${t || 'Sem título'}</button>`;
+        case 'child_database': return `<button type="button" class="nt-sub" data-sub="b:${esc(b.id)}">${M.uiIc('tabela', '🗃️', { size: 16 })} ${t || 'Base sem título'}</button>`;
         default: return `<small class="nt-outro">[${esc(b.tipo.replace(/_/g, ' '))}: abra no Notion para ver]</small>`;
       }
     }).join('');
@@ -244,12 +244,12 @@
   const novoBlocoHTML = () => `<div class="row nt-novo" style="margin-top:10px;align-items:center"><select data-ntipo style="width:auto;flex:none" aria-label="Tipo do bloco novo"><option value="paragraph">Texto</option><option value="to_do">☑ Tarefa</option></select><input type="text" data-nbloco placeholder="Escreva e aperte Enter para acrescentar no fim da página" aria-label="Texto do bloco novo"></div>`;
   function paginaHTML() {
     return `<div class="nt-pag">
-      ${pilha.length ? `<button type="button" class="btn ghost sm" id="ntVolta" style="margin-bottom:8px">← ${esc(pilha[pilha.length - 1].titulo)}</button>` : ''}
+      ${pilha.length ? `<button type="button" class="btn ghost sm" id="ntVolta" style="margin-bottom:8px">${M.uiIc('voltar', '←', { size: 15 })} ${esc(pilha[pilha.length - 1].titulo)}</button>` : ''}
       <h2 class="nt-tit">${esc((pagina.icone ? pagina.icone + ' ' : '') + pagina.titulo)}</h2>
       <div class="nt-blocos">${blocosHTML(pagina.blocos) || '<p style="color:var(--faint)">Página vazia.</p>'}</div>
       ${pagina.mais ? '<small style="color:var(--amber);display:block;margin-top:8px">⚠️ Página muito longa: aparecem só os primeiros 1.000 blocos. O resto continua no Notion.</small>' : ''}
       ${novoBlocoHTML()}
-      <div class="row" style="margin-top:12px;gap:8px"><button type="button" class="btn ghost sm" id="ntSubNova" style="flex:none">＋ Subpágina</button><button type="button" class="btn ghost sm" id="ntPgMy" style="flex:none">📥 Guardar no MyLoot</button></div>
+      <div class="row" style="margin-top:12px;gap:8px"><button type="button" class="btn ghost sm" id="ntSubNova" style="flex:none">${M.uiIc('novo', '＋', { size: 15 })} Subpágina</button><button type="button" class="btn ghost sm" id="ntPgMy" style="flex:none">${M.uiIc('baixar', '📥', { size: 15 })} Guardar no MyLoot</button></div>
     </div>`;
   }
   function ligaBlocos(box, pg, redesenha) {
@@ -281,7 +281,7 @@
 
   // ----- ficha de uma linha da base -----
   async function abrirLinha(id, volta) { // volta: ficha que reabre com o que já estava digitado (depois de cancelar uma pergunta)
-    const m = M.modal(`<div class="modal-h"><h2>📓 Notion</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div><div class="modal-b" id="ntFb"><div class="empty"><div class="big">⏳</div><h3>Abrindo…</h3></div></div>`);
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('notion', '📓')} Notion</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button></div><div class="modal-b" id="ntFb"><div class="empty"><div class="big">⏳</div><h3>Abrindo…</h3></div></div>`);
     $('#x', m).onclick = M.closeModal;
     let pg; if (volta) pg = volta.pg; else { try { pg = await api('pagina?id=' + encodeURIComponent(id)); } catch (e) { $('#ntFb', m).innerHTML = `<div class="carrega-erro" role="alert">⚠️ ${esc(e.message)}</div>`; return; } }
     if (!m.isConnected) return;
@@ -306,8 +306,8 @@
         <div class="row nt-props" style="flex-wrap:wrap">${ed.map(campo).join('')}</div>
         <div class="fld"><div class="lbl">Conteúdo</div><div class="nt-blocos">${blocosHTML(pg.blocos) || '<small style="color:var(--faint)">Sem conteúdo ainda.</small>'}</div>${pg.mais ? '<small style="color:var(--amber);display:block;margin-top:6px">⚠️ Página muito longa: aparecem só os primeiros 1.000 blocos.</small>' : ''}${novoBlocoHTML()}</div>
         <div class="row" style="justify-content:space-between;margin-top:6px">
-          <span class="row" style="flex:none"><button class="btn ghost" id="ntLix" style="flex:none">🗑️ Lixeira do Notion</button><button class="btn ghost" id="ntMy" style="flex:none">📥 Guardar no MyLoot</button><a class="btn ghost" href="${esc(M.urlOk(pg.url) || '#')}" target="_blank" rel="noopener" style="flex:none">↗ Abrir no Notion</a></span>
-          <button class="btn" id="ntSalva" style="flex:none">✔ Salvar e fechar</button></div>`;
+          <span class="row" style="flex:none"><button class="btn ghost" id="ntLix" style="flex:none">${M.uiIc('trash', '🗑️', { size: 15 })} Lixeira do Notion</button><button class="btn ghost" id="ntMy" style="flex:none">${M.uiIc('baixar', '📥', { size: 15 })} Guardar no MyLoot</button><a class="btn ghost" href="${esc(M.urlOk(pg.url) || '#')}" target="_blank" rel="noopener" style="flex:none">${M.uiIc('abrir', '↗', { size: 15 })} Abrir no Notion</a></span>
+          <button class="btn" id="ntSalva" style="flex:none">${M.uiIc('check', '✔', { size: 15 })} Salvar e fechar</button></div>`;
     };
     const le = () => { // o que está na tela vai para "novo"
       $$('[data-p]', m).forEach((el) => {

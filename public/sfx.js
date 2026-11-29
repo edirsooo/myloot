@@ -54,6 +54,17 @@
     },
     goal: () => { [N.c5, N.g5, N.c6].forEach((f, i) => tone(f, i * 0.12, 0.2, 'triangle', 0.1)); noise(0.35, 0.2, 0.03); },
   };
-  S.play = (n) => { try { if (S.on && S.sounds[n]) S.sounds[n](); } catch (e) {} };
+  const ehModerno = () => document.documentElement.dataset.visual === 'modern';
+  S.play = (n) => {
+    try {
+      if (!S.on) return;
+      if (ehModerno() && window.SFX_MODERNO) {
+        window.SFX_MODERNO.on = true;
+        window.SFX_MODERNO.play(n);
+        return;
+      }
+      if (S.sounds[n]) S.sounds[n]();
+    } catch (e) {}
+  };
   window.SFX = S;
 })();

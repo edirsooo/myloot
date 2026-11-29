@@ -66,14 +66,14 @@
     const tip = document.createElement('div'); tip.className = 'g-tip'; tip.hidden = true;
     // zoom por botão: no toque não existe rodinha do mouse
     const zb = document.createElement('div'); zb.className = 'g-zoom';
-    zb.innerHTML = '<button type="button" data-z="in" title="Aproximar" aria-label="Aproximar o mapa">＋</button><button type="button" data-z="out" title="Afastar" aria-label="Afastar o mapa">−</button><button type="button" data-z="fit" title="Mostrar o mapa inteiro" aria-label="Centralizar o mapa">Centralizar</button>';
+    zb.innerHTML = `<button type="button" data-z="in" title="Aproximar" aria-label="Aproximar o mapa">${M.uiIc('novo', '＋')}</button><button type="button" data-z="out" title="Afastar" aria-label="Afastar o mapa">${M.uiIc('minimizar', '−')}</button><button type="button" data-z="fit" title="Mostrar o mapa inteiro" aria-label="Centralizar o mapa">Centralizar</button>`;
     host.classList.add('g-host'); host.append(cv, tip, zb);
     let { nodes, edges } = M.graphData();
     if (opt.only) { nodes = nodes.filter((n) => opt.only.has(n.id)); edges = edges.filter((e) => opt.only.has(e.a.id) && opt.only.has(e.b.id)); }
     const nb = new Map(nodes.map((n) => [n, new Set()]));
     edges.forEach((e) => { nb.get(e.a).add(e.b); nb.get(e.b).add(e.a); });
     const R = (n) => 5 + Math.sqrt(n.deg) * 2.4;
-    let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, k: 1 }, hover = null, drag = null, pan = null, alpha = 1, raf = 0, fitted = false;
+    let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, k: 1 }, hover = null, drag = null, pan = null, alpha = 1, raf = 0, fitted = false, userCamera = false;
     // posição inicial em espiral
     const mem = M._gpos || (M._gpos = {});
     let lembrados = 0;
@@ -82,9 +82,40 @@
     const guardar = () => { nodes.forEach((n) => { mem[n.id] = { x: n.x, y: n.y }; }); };
     let sujo = true; // só redesenha quando algo mudou (economiza processador com o mapa parado)
 
+    const visual = () => {
+      const light = document.body.classList.contains('light');
+      if (document.documentElement.dataset.visual !== 'modern') {
+        return light
+          ? { light, ink: '#1c1737', dim: 'rgba(76,71,110,.08)', edge: '#77728d' }
+          : { light };
+      }
+      const css = getComputedStyle(host);
+      return {
+        modern: true, light,
+        ink: css.getPropertyValue('--ink').trim(),
+        focus: css.getPropertyValue('--focus').trim(),
+        edge: css.getPropertyValue('--graph-edge').trim(),
+        dim: css.getPropertyValue('--graph-dim').trim(),
+      };
+    };
+    let palette = visual();
+    const mudaVisual = () => {
+      const next = visual();
+      const layoutChanged = next.modern !== palette.modern;
+      palette = next;
+      if (layoutChanged) resize();
+      if (palette.modern && !userCamera && W > 20) fit();
+      sujo = true;
+    };
+    document.addEventListener('myloot:appearance', mudaVisual);
     const resize = () => {
       const b = host.getBoundingClientRect(); dpr = devicePixelRatio || 1;
-      W = b.width; H = b.height; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      const nextH = palette.modern ? Math.max(1, b.height - zb.getBoundingClientRect().height - 12) : b.height;
+      if (fitted) cam.y += (nextH - H) / 2;
+      W = b.width; H = nextH; cv.width = W * dpr; cv.height = H * dpr;
+      const scale = palette.modern ? (host.currentCSSZoom || 1) : 1;
+      cv.style.width = W / scale + 'px'; cv.style.height = H / scale + 'px';
+      if (fitted && palette.modern && !userCamera && W > 20) fit();
       if (!fitted) { cam.x = W / 2; cam.y = H / 2; if (lembrados && W > 20) { fit(); fitted = 2; } }
       kick(lembrados ? 0.05 : 0.3); sujo = true;
     };
@@ -93,7 +124,7 @@
     const volta = () => { if (document.visibilityState === 'visible' && host.isConnected) resize(); };
     document.addEventListener('visibilitychange', volta); addEventListener('pageshow', volta);
     // a tela foi redesenhada e este mapa saiu: libera a memória do canvas na hora (o iPhone tem limite e, sem isso, o mapa novo ficava em branco)
-    const solta = () => { cancelAnimationFrame(raf); ro.disconnect(); guardar(); document.removeEventListener('visibilitychange', volta); removeEventListener('pageshow', volta); cv.width = cv.height = 0; };
+    const solta = () => { cancelAnimationFrame(raf); ro.disconnect(); guardar(); document.removeEventListener('myloot:appearance', mudaVisual); document.removeEventListener('visibilitychange', volta); removeEventListener('pageshow', volta); cv.width = cv.height = 0; };
     mapas.forEach((m) => { if (!m.host.isConnected) { m.solta(); mapas.delete(m); } });
     mapas.add({ host, solta });
 
@@ -131,7 +162,7 @@
       ctx.lineWidth = 1 / cam.k;
       edges.forEach((e) => {
         const on = hover && (e.a === hover || e.b === hover);
-        ctx.strokeStyle = on ? M.type(hover.it.type).color : hover ? 'rgba(160,170,200,.06)' : 'rgba(160,170,200,.22)';
+        ctx.strokeStyle = on ? (palette.focus || (palette.light ? palette.ink : M.type(hover.it.type).color)) : hover ? (palette.dim || 'rgba(160,170,200,.06)') : (palette.edge || 'rgba(160,170,200,.22)');
         ctx.beginPath(); ctx.moveTo(e.a.x, e.a.y); ctx.lineTo(e.b.x, e.b.y); ctx.stroke();
       });
       nodes.forEach((n) => {
@@ -139,9 +170,10 @@
         ctx.globalAlpha = dim ? 0.18 : 1;
         ctx.fillStyle = M.type(n.it.type).color;
         ctx.beginPath(); ctx.arc(n.x, n.y, R(n), 0, 7); ctx.fill();
-        if (n === hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 / cam.k; ctx.stroke(); ctx.lineWidth = 1 / cam.k; }
-        if ((cam.k > 1.3 || n === hover || (near && near.has(n)) || (opt.full && n.deg > 3)) && !dim) {
-          ctx.fillStyle = 'rgba(230,235,255,.85)'; ctx.font = `${11 / cam.k}px system-ui, sans-serif`; ctx.textAlign = 'center';
+        if (palette.light) { ctx.strokeStyle = '#655d7f'; ctx.stroke(); }
+        if (n === hover) { ctx.strokeStyle = palette.ink || '#fff'; ctx.lineWidth = 2 / cam.k; ctx.stroke(); ctx.lineWidth = 1 / cam.k; }
+        if ((cam.k > 1.3 || n === hover || (near && near.has(n)) || (opt.full && n.deg > 3 && (!palette.modern || W >= 600))) && !dim) {
+          ctx.fillStyle = palette.ink || 'rgba(230,235,255,.85)'; ctx.font = `${11 / cam.k}px system-ui, sans-serif`; ctx.textAlign = 'center';
           ctx.fillText((n.it.title || 'Sem título').slice(0, 28), n.x, n.y + R(n) + 12 / cam.k);
         }
       });
@@ -180,7 +212,7 @@
       sujo = true;
       const p = toWorld(e);
       if (drag) { drag.x = p.x; drag.y = p.y; drag.vx = drag.vy = 0; moved = true; kick(0.2); return; }
-      if (pan) { cam.x = e.clientX - pan.x; cam.y = e.clientY - pan.y; moved = true; return; }
+      if (pan) { userCamera = true; fitted = 2; cam.x = e.clientX - pan.x; cam.y = e.clientY - pan.y; moved = true; return; }
       const n = pick(p); hover = n; cv.style.cursor = n ? 'pointer' : 'grab'; showTip(n, p);
     };
     cv.onpointerup = (e) => {
@@ -191,6 +223,7 @@
     cv.onpointerleave = () => { if (!drag) { hover = null; tip.hidden = true; sujo = true; } };
     // aproxima ou afasta mantendo parado o ponto (sx, sy) da tela; fitted = 2 impede o ajuste automático de desfazer o zoom da pessoa
     const zoom = (f, sx, sy) => {
+      userCamera = true;
       const k = Math.min(5, Math.max(0.2, cam.k * f));
       cam.x = sx - ((sx - cam.x) / cam.k) * k; cam.y = sy - ((sy - cam.y) / cam.k) * k; cam.k = k; fitted = 2; sujo = true;
     };
@@ -202,7 +235,7 @@
     zb.onclick = (e) => {
       const b = e.target.closest('[data-z]'); if (!b) return;
       SFX.play('click'); tip.hidden = true;
-      if (b.dataset.z === 'fit') { fit(); fitted = 2; sujo = true; } else zoom(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, W / 2, H / 2);
+      if (b.dataset.z === 'fit') { userCamera = false; fit(); fitted = 2; sujo = true; } else zoom(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, W / 2, H / 2);
     };
     cv.ondblclick = (e) => { if (!pick(toWorld(e))) { fit(); sujo = true; } };
 
@@ -217,7 +250,7 @@
   // painel lateral da tela inicial
   M.graphPanel = (el) => {
     const n = M.db.items.length;
-    el.innerHTML = `<h4>🕸️ Conexões ${M.hint('Cada bolinha é um item da sua Biblioteca. Itens com etiquetas iguais, da mesma categoria ou que citam o título de outro (ou usam [[Título]]) ficam ligados. Passe o mouse para ver as ligações, clique para abrir, arraste e use a rodinha do mouse ou os botões ＋ e − para dar zoom.')}<a id="gFull">tela cheia ⛶</a></h4><p class="pg-dica">Cada bolinha é um item; as linhas mostram o que se relaciona. Clique para abrir.</p>
+    el.innerHTML = `<h4>${M.uiIc('mapa', '🕸️')} Conexões ${M.hint('Cada bolinha é um item da sua Biblioteca. Itens com etiquetas iguais, da mesma categoria ou que citam o título de outro (ou usam [[Título]]) ficam ligados. Passe o mouse para ver as ligações, clique para abrir, arraste e use a rodinha do mouse ou os botões ＋ e − para dar zoom.')}<a id="gFull">tela cheia ${M.uiIc('expandir', '⛶')}</a></h4><p class="pg-dica">Cada bolinha é um item; as linhas mostram o que se relaciona. Clique para abrir.</p>
       ${n ? '<div class="g-box" id="gBox"></div>' : '<div class="empty" style="padding:22px">Guarde alguns itens para ver as conexões.</div>'}${legend()}`;
     if (n) M.graph(el.querySelector('#gBox'));
     el.querySelector('#gFull').onclick = M.graphFull;
@@ -225,7 +258,7 @@
 
   M.graphFull = () => {
     SFX.play('click');
-    const m = M.modal(`<div class="modal-h"><h2>🕸️ Mapa de conexões</h2><span class="g-count" id="gc"></span><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">✕</button></div><div class="g-full" id="gF"></div>${legend()}`);
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('mapa', '🕸️')} Mapa de conexões</h2><span class="g-count" id="gc"></span><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">✕</button></div><div class="g-full" id="gF"></div>${legend()}`);
     m.classList.add('g-modal');
     const g = M.graph(m.querySelector('#gF'), { full: true, onOpen: M.closeModal });
     m.querySelector('#gc').textContent = `${g.nodes.length} itens · ${g.edges.length} ligações`;

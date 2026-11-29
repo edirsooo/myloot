@@ -23,17 +23,17 @@
   // ----- passo a passo para cada pessoa ligar o PRÓPRIO Trello -----
   function conectarHTML(st) {
     return `<div class="tr-con">
-      <h2>📋 Conecte o seu Trello</h2>
+      <h2>${M.uiIc('trello', '📋')} Conecte o seu Trello</h2>
       <p class="pg-sub">Cada pessoa liga a própria conta. A chave e o token ficam só neste computador (em data/segredos.json), fora do backup, do Drive e do GitHub.</p>
       <ol class="tr-passos">
         <li><b>Crie o seu “Power-Up”</b> (é só um cadastro, de graça): abra <a href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">trello.com/power-ups/admin</a>, clique em <b>Novo</b>, dê o nome <i>MyLoot</i>, escolha o seu espaço de trabalho, preencha o e-mail e clique em <b>Criar</b>.</li>
         <li><b>Pegue a chave:</b> na página do Power-Up, abra a aba <b>Chave de API</b> (API key), clique em <b>Gerar nova chave de API</b> e copie a <b>Chave</b>. Cole aqui:
           <div class="row" style="margin-top:6px"><input type="password" id="trKey" autocomplete="off" placeholder="${st && st.temChave ? 'Chave guardada ✔ (cole outra para trocar)' : 'Cole a chave (API key)'}" aria-label="Chave da API do Trello"></div></li>
         <li><b>Autorize a sua conta:</b> clique no botão abaixo. Abre o Trello pedindo permissão para o MyLoot ler e mudar os seus quadros. Clique em <b>Permitir</b> e copie o token que aparece.
-          <div class="row" style="margin-top:6px;align-items:center"><button type="button" class="btn ghost" id="trGera" style="flex:none">🔑 Gerar token</button><input type="password" id="trTok" autocomplete="off" placeholder="${st && st.temChave ? 'Token guardado ✔' : 'Cole o token'}" aria-label="Token do Trello"></div></li>
-        <li><b>Pronto:</b> <button type="button" class="btn" id="trSalva">✔ Conectar</button></li>
+          <div class="row" style="margin-top:6px;align-items:center"><button type="button" class="btn ghost" id="trGera" style="flex:none">${M.uiIc('link', '🔑', { size: 15 })} Gerar token</button><input type="password" id="trTok" autocomplete="off" placeholder="${st && st.temChave ? 'Token guardado ✔' : 'Cole o token'}" aria-label="Token do Trello"></div></li>
+        <li><b>Pronto:</b> <button type="button" class="btn" id="trSalva">${M.uiIc('check', '✔', { size: 15 })} Conectar</button></li>
       </ol>
-      <small style="color:var(--dim)">O token dá ao MyLoot acesso aos seus quadros. Para cortar o acesso a qualquer hora: aqui em ⚙️ → “Desconectar”, ou no Trello em Configurações da conta → Aplicativos.</small>
+      <small style="color:var(--dim)">O token dá ao MyLoot acesso aos seus quadros. Para cortar o acesso a qualquer hora: aqui em ${M.uiIc('cfg', '⚙️', { size: 15 })} → “Desconectar”, ou no Trello em Configurações da conta → Aplicativos.</small>
     </div>`;
   }
   function conectarBind() {
@@ -100,18 +100,18 @@
     const et = dados.etiquetas.filter((l) => c.etiquetas.includes(l.id));
     const mb = dados.membros.filter((m) => c.membros.includes(m.id));
     const bad = [
-      c.prazo ? `<span class="tr-b pz ${prazoCls(c)}" title="Prazo${c.feito ? ' (concluído)' : ''}">🕒 ${fmtPrazo(c.prazo)}</span>` : '',
-      c.desc ? '<span class="tr-b" title="Tem descrição">≡</span>' : '',
-      c.coment ? `<span class="tr-b" title="Comentários">💬 ${c.coment}</span>` : '',
-      c.anexos ? `<span class="tr-b" title="Anexos">📎 ${c.anexos}</span>` : '',
-      c.check[1] ? `<span class="tr-b ${c.check[0] === c.check[1] ? 'ok' : ''}" title="Checklist">☑ ${c.check[0]}/${c.check[1]}</span>` : '',
+      c.prazo ? `<span class="tr-b pz ${prazoCls(c)}" title="Prazo${c.feito ? ' (concluído)' : ''}">${M.uiIc('historico', '🕒', { size: 13 })} ${fmtPrazo(c.prazo)}</span>` : '',
+      c.desc ? `<span class="tr-b" title="Tem descrição">${M.uiIc('lista', '≡', { size: 13 })}</span>` : '',
+      c.coment ? `<span class="tr-b" title="Comentários">${M.uiIc('info', '💬', { size: 13 })} ${c.coment}</span>` : '',
+      c.anexos ? `<span class="tr-b" title="Anexos">${M.uiIc('anexo', '📎', { size: 13 })} ${c.anexos}</span>` : '',
+      c.check[1] ? `<span class="tr-b ${c.check[0] === c.check[1] ? 'ok' : ''}" title="Checklist">${M.uiIc('tasks', '☑', { size: 13 })} ${c.check[0]}/${c.check[1]}</span>` : '',
     ].join('');
     const cheia = c.capa && c.capaCheia && !c.capaImg; // capa "cheia" no Trello: o cartão inteiro fica na cor, com o nome por cima
     const img = c.capaImg ? `<div class="tr-img" style="aspect-ratio:${c.capaImg.w}/${c.capaImg.h}"><img src="/api/trello/capa?id=${esc(c.id)}&v=${esc(c.capaImg.v)}" loading="lazy" decoding="async" alt="" draggable="false"></div>` : '';
     return `<div class="tr-card${cheia ? ' cheio' : ''}${c.feito ? ' feito' : ''}" draggable="true" data-c="${esc(c.id)}" tabindex="0" role="button" aria-label="Abrir o cartão ${esc(c.nome)}"${cheia ? ` style="--capa:${cor(c.capa)}"` : ''}>
       ${img || (c.capa && !cheia ? `<div class="tr-capa" style="background:${cor(c.capa)}"></div>` : '')}
       <div class="tr-cc">${et.length ? `<div class="tr-ets">${et.map((l) => `<span class="tr-et" style="background:${cor(l.cor)}" title="${esc(l.nome || l.cor)}">${esc(l.nome)}</span>`).join('')}</div>` : ''}
-      <div class="tr-nome">${c.feito ? '<span class="tr-ok" title="Concluído">✔</span>' : ''}${esc(c.nome)}</div>
+      <div class="tr-nome">${c.feito ? `<span class="tr-ok" title="Concluído">${M.uiIc('check', '✔', { size: 11 })}</span>` : ''}${esc(c.nome)}</div>
       ${bad || mb.length ? `<div class="tr-rod">${bad}<span class="tr-mbs">${mb.map((m) => `<span class="tr-mb" title="${esc(m.nome)}">${esc(m.ini)}</span>`).join('')}</span></div>` : ''}</div>
     </div>`;
   }
@@ -139,7 +139,7 @@
 
   function desenha(v) {
     if (erro && !dados) {
-      v.innerHTML = `<div class="empty"><div class="big">⚠️</div><h3>O Trello não respondeu</h3><p>${esc(erro)}</p><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="trDeNovo" style="flex:none">🔁 Tentar de novo</button><button class="btn ghost" id="trRecon" style="flex:none">🔑 Conectar de novo</button></div></div>`;
+      v.innerHTML = `<div class="empty"><div class="big">⚠️</div><h3>O Trello não respondeu</h3><p>${esc(erro)}</p><div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="trDeNovo" style="flex:none">${M.uiIc('atualizar', '🔁', { size: 15 })} Tentar de novo</button><button class="btn ghost" id="trRecon" style="flex:none">${M.uiIc('conexoes', '🔑', { size: 15 })} Conectar de novo</button></div></div>`;
       $('#trDeNovo').onclick = () => { erro = ''; carregar(true); M.render(); };
       $('#trRecon').onclick = desconectar;
       return;
@@ -153,21 +153,21 @@
       <div class="toolbar tr-topo">
         <select id="trQ" aria-label="Quadro do Trello">${(quadros || []).map((b) => `<option value="${esc(b.id)}" ${b.id === qAtual() ? 'selected' : ''}>${b.fav ? '⭐ ' : ''}${esc(b.nome)}</option>`).join('')}</select>
         <input class="search" id="trBusca" type="search" placeholder="Filtrar cartões…" value="${esc(busca)}">
-        <button class="btn ghost sm" id="trAtu" title="Buscar de novo no Trello">${carregando ? '⏳' : '🔄'} Atualizar</button>
-        ${d && M.urlOk(d.quadro.url) ? `<a class="btn ghost sm" href="${esc(M.urlOk(d.quadro.url))}" target="_blank" rel="noopener">↗ Abrir no Trello</a>` : ''}
+        <button class="btn ghost sm" id="trAtu" title="Buscar de novo no Trello">${carregando ? M.uiIc('historico', '⏳', { size: 15 }) : M.uiIc('atualizar', '🔄', { size: 15 })} Atualizar</button>
+        ${d && M.urlOk(d.quadro.url) ? `<a class="btn ghost sm" href="${esc(M.urlOk(d.quadro.url))}" target="_blank" rel="noopener">${M.uiIc('abrir', '↗', { size: 15 })} Abrir no Trello</a>` : ''}
         <span class="grow"></span>
-        <button class="btn ghost sm" id="trCfg" title="Trocar a conta ou desconectar">⚙️</button>
+        <button class="btn ghost sm" id="trCfg" title="Trocar a conta ou desconectar" aria-label="Opções do Trello">${M.uiIc('cfg', '⚙️', { size: 16 })}</button>
       </div>
-      ${erro ? `<div class="carrega-erro" role="alert">⚠️ ${esc(erro)}</div>` : ''}
+      ${erro ? `<div class="carrega-erro" role="alert">${M.uiIc('alerta', '⚠️', { size: 16 })} ${esc(erro)}</div>` : ''}
       ${!d ? (carregando ? '<div class="empty"><div class="big">⏳</div><h3>Abrindo o quadro…</h3></div>' : '<div class="empty"><div class="big">📋</div><h3>Nenhum quadro aberto na sua conta</h3><p>Crie um quadro no Trello e clique em Atualizar.</p></div>') : `
       <div class="tr-quadro" style="${fundo ? esc('--trbg:' + fundo) : ''}">
         <div class="tr-cols" id="trCols" data-q="${esc(d.quadro.id)}">${d.listas.map((l) => {
           const cs = daLista(l.id);
-          return `<div class="tr-col" data-l="${esc(l.id)}"><div class="tr-col-h"><b>${esc(l.nome)}</b><span class="n">${cs.length}</span><button type="button" class="xbtn" data-lmais="${esc(l.id)}" title="Opções da lista" aria-label="Opções da lista ${esc(l.nome)}">⋯</button></div>
+          return `<div class="tr-col" data-l="${esc(l.id)}"><div class="tr-col-h"><b>${esc(l.nome)}</b><span class="n">${cs.length}</span><button type="button" class="xbtn" data-lmais="${esc(l.id)}" title="Opções da lista" aria-label="Opções da lista ${esc(l.nome)}">${M.uiIc('mais', '⋯', { size: 16 })}</button></div>
             <div class="tr-cards">${cs.map(cartaoHTML).join('')}</div>
-            <button type="button" class="tr-add" data-add="${esc(l.id)}">＋ Adicionar um cartão</button></div>`;
+            <button type="button" class="tr-add" data-add="${esc(l.id)}">${M.uiIc('novo', '＋', { size: 15 })} Adicionar um cartão</button></div>`;
         }).join('')}
-          <div class="tr-col tr-col-nova"><button type="button" class="tr-add" id="trLNova">＋ Adicionar outra lista</button></div>
+          <div class="tr-col tr-col-nova"><button type="button" class="tr-add" id="trLNova">${M.uiIc('novo', '＋', { size: 15 })} Adicionar outra lista</button></div>
         </div>
       </div>`}`;
     pintaSinc();
@@ -352,7 +352,7 @@
   let volta = null; // ficha que reabre com o que já estava digitado (depois de uma caixinha de pergunta)
   async function abrirCartao(id) {
     const base = doCartao(id); if (!base) return;
-    const m = M.modal(`<div class="modal-h"><h2>📋 Cartão do Trello</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div><div class="modal-b" id="trCb"><div class="empty"><div class="big">⏳</div><h3>Abrindo o cartão…</h3></div></div>`);
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('trello', '📋')} Cartão do Trello</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕', { size: 16 })}</button></div><div class="modal-b" id="trCb"><div class="empty"><div class="big">⏳</div><h3>Abrindo o cartão…</h3></div></div>`);
     $('#x', m).onclick = M.closeModal;
     const dt = (iso) => { if (!iso) return ''; const d = new Date(iso), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
     const minuto = (x) => { x.prazo = x.prazo ? new Date(dt(x.prazo)).toISOString() : ''; return x; }; // prazo só até o minuto, como o campo da tela
@@ -387,17 +387,17 @@
           <label class="tr-cheia"><input type="checkbox" id="tcCheia" ${c.capaCheia ? 'checked' : ''}> cartão inteiro na cor</label></div>
           <small style="color:var(--faint)">Para pôr uma imagem como capa, use o Trello (↗ Abrir no Trello).</small></div>
         <div class="fld"><label for="tcDesc">Descrição</label><textarea id="tcDesc" style="min-height:110px" placeholder="Escreva mais detalhes…">${esc(c.desc)}</textarea></div>
-        ${c.checklists.map((k) => `<div class="fld"><div class="lbl">☑ ${esc(k.nome)} <small style="color:var(--faint)">${k.itens.filter((i) => i.ok).length}/${k.itens.length}</small></div>
-          ${k.itens.map((i) => `<div class="tr-ckl"><label class="tr-ck"><input type="checkbox" data-ck="${esc(i.id)}" ${i.ok ? 'checked' : ''}> <span>${esc(i.nome)}</span></label><button type="button" class="xbtn" data-ckdel="${esc(i.id)}" title="Apagar este item" aria-label="Apagar o item ${esc(i.nome.slice(0, 40))}">✕</button></div>`).join('')}
+        ${c.checklists.map((k) => `<div class="fld"><div class="lbl">${M.uiIc('tasks', '☑', { size: 15 })} ${esc(k.nome)} <small style="color:var(--faint)">${k.itens.filter((i) => i.ok).length}/${k.itens.length}</small></div>
+          ${k.itens.map((i) => `<div class="tr-ckl"><label class="tr-ck"><input type="checkbox" data-ck="${esc(i.id)}" ${i.ok ? 'checked' : ''}> <span>${esc(i.nome)}</span></label><button type="button" class="xbtn" data-ckdel="${esc(i.id)}" title="Apagar este item" aria-label="Apagar o item ${esc(i.nome.slice(0, 40))}">${M.uiIc('fechar', '✕', { size: 14 })}</button></div>`).join('')}
           <div class="row" style="margin-top:4px"><input type="text" data-cknovo="${esc(k.id)}" placeholder="＋ Novo item (Enter)" aria-label="Novo item em ${esc(k.nome)}"></div></div>`).join('')}
-        <div class="row" style="gap:8px"><button type="button" class="btn ghost sm" id="tcCkNovo" style="flex:none">☑ Novo checklist</button><button type="button" class="btn ghost sm" id="tcAnx" style="flex:none">🔗 Anexar um link</button></div>
-        ${c.anexos.length ? `<div class="fld"><div class="lbl">📎 Anexos</div>${c.anexos.map((a) => `<a class="tr-anx" href="${esc(M.urlOk(a.url) || '#')}" target="_blank" rel="noopener noreferrer">${a.upload ? '📄' : '🔗'} ${esc(a.nome || a.url)}</a>`).join('')}<small style="color:var(--faint)">Arquivos enviados ao Trello abrem no próprio Trello (pedem o seu login lá).</small></div>` : ''}
-        <div class="fld"><div class="lbl">💬 Comentários</div>
+        <div class="row" style="gap:8px"><button type="button" class="btn ghost sm" id="tcCkNovo" style="flex:none">${M.uiIc('tasks', '☑', { size: 15 })} Novo checklist</button><button type="button" class="btn ghost sm" id="tcAnx" style="flex:none">${M.uiIc('link', '🔗', { size: 15 })} Anexar um link</button></div>
+        ${c.anexos.length ? `<div class="fld"><div class="lbl">${M.uiIc('anexo', '📎', { size: 15 })} Anexos</div>${c.anexos.map((a) => `<a class="tr-anx" href="${esc(M.urlOk(a.url) || '#')}" target="_blank" rel="noopener noreferrer">${a.upload ? M.uiIc('arquivo', '📄', { size: 14 }) : M.uiIc('link', '🔗', { size: 14 })} ${esc(a.nome || a.url)}</a>`).join('')}<small style="color:var(--faint)">Arquivos enviados ao Trello abrem no próprio Trello (pedem o seu login lá).</small></div>` : ''}
+        <div class="fld"><div class="lbl">${M.uiIc('info', '💬', { size: 15 })} Comentários</div>
           <div class="row"><textarea id="tcCom" rows="2" placeholder="Escreva um comentário…"></textarea><button class="btn sm" id="tcComOk" style="flex:none">Enviar</button></div>
           ${c.comentarios.map((x) => `<div class="tr-com"><b>${esc(x.quem)}</b> <small>${new Date(x.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small><div>${esc(x.texto)}</div></div>`).join('')}</div>
         <div class="row" style="justify-content:space-between;margin-top:6px">
-          <span class="row" style="flex:none"><button class="btn ghost" id="tcArq" style="flex:none">📦 Arquivar</button><button class="btn ghost" id="tcMy" style="flex:none" title="Cria uma nota na Biblioteca com este cartão">📥 Guardar no MyLoot</button><a class="btn ghost" href="${esc(M.urlOk(c.url) || '#')}" target="_blank" rel="noopener" style="flex:none">↗ Abrir no Trello</a></span>
-          <button class="btn" id="tcSalva" style="flex:none">✔ Salvar e fechar</button></div>`;
+          <span class="row" style="flex:none"><button class="btn ghost" id="tcArq" style="flex:none">${M.uiIc('arquivar', '📦', { size: 15 })} Arquivar</button><button class="btn ghost" id="tcMy" style="flex:none" title="Cria uma nota na Biblioteca com este cartão">${M.uiIc('baixar', '📥', { size: 15 })} Guardar no MyLoot</button><a class="btn ghost" href="${esc(M.urlOk(c.url) || '#')}" target="_blank" rel="noopener" style="flex:none">${M.uiIc('abrir', '↗', { size: 15 })} Abrir no Trello</a></span>
+          <button class="btn" id="tcSalva" style="flex:none">${M.uiIc('check', '✔', { size: 15 })} Salvar e fechar</button></div>`;
       $('#tcComOk', m).onclick = async () => {
         const t = $('#tcCom', m).value.trim(); if (!t) return M.falta($('#tcCom', m), '✍️ Escreva o comentário');
         const bt = $('#tcComOk', m); if (bt.disabled) return; bt.disabled = true; $('#tcCom', m).readOnly = true; // um envio por vez

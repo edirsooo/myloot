@@ -181,6 +181,7 @@
     M.inicioPronto = false;
     const liberaTutorial = () => { M.inicioPronto = true; M.tourTalvez(M.ui.page); };
     if (!M.remoto) {
+      M.api('/api/nuvem').then(M.avisoNuvem).catch(() => {});
       const temNovidade = await M.mostrarNovidades();
       // com novidade na tela, o pop-up das IAs abre quando ela fechar (onClose em atualiza.js)
       // espera a abertura dos mascotes e qualquer janela fecharem (antes tentava uma vez só e, com a abertura na frente, desistia)

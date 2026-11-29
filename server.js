@@ -970,7 +970,9 @@ function atualizarArquivosDoPacote(db, p, dir) {
         const hs = digital(src);
         const igual = anexo.packH ? anexo.packH === hs : fs.existsSync(dst) && digital(dst) === hs;
         if (igual) {
-          if (!fs.existsSync(dst) || fs.statSync(dst).size !== fs.statSync(src).size) fs.copyFileSync(src, dst); // sumiu ou ficou cortado no disco: volta do pacote com o mesmo nome
+          // sumiu ou ficou cortado no disco (é só o começo do original): volta do pacote com o mesmo nome. Arquivo que a pessoa editou fica como está
+          const tam = fs.existsSync(dst) ? fs.statSync(dst).size : -1;
+          if (tam < 0 || (tam < fs.statSync(src).size && fs.readFileSync(src).subarray(0, tam).equals(fs.readFileSync(dst)))) fs.copyFileSync(src, dst);
           if (anexo.packH !== hs || anexo.pack !== chave(a)) { anexo.pack = chave(a); anexo.packH = hs; mudou = true; }
           continue;
         }
@@ -1021,7 +1023,7 @@ function applyPacks(db) {
 // ---------- rotas ----------
 // o que só o próprio computador pode fazer (o celular usa e mexe nos dados, mas não desliga, não troca chaves nem abre coisas no PC)
 const EXECUTAVEL = /\.(bat|cmd|com|exe|msi|msp|scr|pif|lnk|url|hta|js|jse|vbs|vbe|wsf|wsh|ps1|psm1|reg|cpl|jar|appref-ms|sh|command|app|desktop|run|bin)$/i;
-const SO_PC = ['/api/shutdown', '/api/open', '/api/reveal', '/api/abrir-pasta', '/api/atualizacao/aplicar', '/api/rede', '/api/rede/trocar', '/api/ai/key', '/api/int/salvar', '/api/restore', '/api/restore/completo', '/api/backups', '/api/backups/restaurar', '/api/drive/sync', '/api/nuvem', '/api/nuvem/sync', '/api/notify-test', '/api/conexoes', '/api/conexoes/mudar', '/api/conexoes/apagar', '/api/int/notion/paginas', '/api/int/trello/listas', '/api/drive/find', '/api/exportar-md'];
+const SO_PC = ['/api/shutdown', '/api/open', '/api/reveal', '/api/abrir-pasta', '/api/atualizacao/aplicar', '/api/rede', '/api/rede/trocar', '/api/ai/key', '/api/int/salvar', '/api/restore', '/api/restore/completo', '/api/backups', '/api/backups/restaurar', '/api/drive/sync', '/api/nuvem', '/api/nuvem/aviso', '/api/nuvem/sync', '/api/notify-test', '/api/conexoes', '/api/conexoes/mudar', '/api/conexoes/apagar', '/api/int/notion/paginas', '/api/int/trello/listas', '/api/drive/find', '/api/exportar-md'];
 
 async function app(req, res) {
   try {
@@ -1210,6 +1212,14 @@ async function app(req, res) {
           const { db } = readDB();
           return send(res, 200, driveSync(db));
         } catch (e) { return send(res, 400, { erro: e.message }); }
+      }
+      if (p === '/api/nuvem/aviso') {
+        const aviso = path.join(DATA, 'aviso-nuvem-2.30-lido');
+        if (req.method === 'POST') {
+          fs.writeFileSync(aviso, '');
+          return send(res, 200, { ok: true });
+        }
+        if (req.method === 'GET') return send(res, 200, { lido: fs.existsSync(aviso) });
       }
       if (p === '/api/nuvem' && req.method === 'GET') return send(res, 200, NUVEM.status());
       if (p === '/api/nuvem' && req.method === 'POST') {

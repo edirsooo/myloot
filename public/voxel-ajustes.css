@@ -1,0 +1,492 @@
+/* Ajustes visuais do tema Voxel (contraste, alinhamento, espaçamento e responsividade)
+   Escopo estrito em html:not([data-visual="modern"]) para não afetar o tema Moderno. */
+
+/* ==========================================================================
+   1. Contraste — tema claro (body.light) e pontos do tema escuro
+   ========================================================================== */
+html:not([data-visual="modern"]) body.light {
+  --dim: #4c476e;
+  --faint: #57517a;
+  --accent2: #9e4400;
+  --green: #0a7347;
+  --red: #c4183c;
+  --amber: #945300;
+  --cyan: #006d8f;
+}
+
+/* Mantém contraste do overlay escuro de Level Up mesmo no tema claro */
+html:not([data-visual="modern"]) body.light #levelup .big {
+  color: #ffbe46;
+}
+
+/* Botões violeta e selo de nível: roxo mais profundo para texto #fff >= 4.5:1 */
+html:not([data-visual="modern"]) .btn.violet,
+html:not([data-visual="modern"]) .lvl-badge {
+  background: linear-gradient(#7c3aed, #5b21b6);
+  color: #fff;
+}
+
+/* Botões de perigo e valores positivos no claro */
+html:not([data-visual="modern"]) body.light .btn.danger,
+html:not([data-visual="modern"]) body.light .btn.fin-s {
+  background: #c4183c;
+  color: #fff;
+}
+html:not([data-visual="modern"]) body.light .pos {
+  color: #0a7347 !important;
+}
+
+/* Badges, prioridades e status com cor dinâmica --c / --pc / --sc no claro */
+html:not([data-visual="modern"]) body.light .badge {
+  background: color-mix(in srgb, var(--c, var(--accent)) 18%, #ffffff);
+  border-color: color-mix(in srgb, var(--c, var(--accent)) 52%, #4c476e);
+  color: color-mix(in srgb, var(--c, var(--accent)) 36%, #0d0921);
+}
+html:not([data-visual="modern"]) body.light .prio {
+  background: color-mix(in srgb, var(--pc, var(--dim)) 14%, #ffffff);
+  border-color: color-mix(in srgb, var(--pc, var(--dim)) 50%, #4c476e);
+  color: color-mix(in srgb, var(--pc, var(--dim)) 36%, #0d0921);
+}
+html:not([data-visual="modern"]) body.light .st {
+  background: color-mix(in srgb, var(--sc, var(--dim)) 14%, #ffffff);
+  border-color: color-mix(in srgb, var(--sc, var(--dim)) 50%, #4c476e);
+  color: color-mix(in srgb, var(--sc, var(--dim)) 36%, #0d0921);
+}
+
+/* Contadores das colunas de Tarefas (claro e escuro) */
+html:not([data-visual="modern"]) .tgroup.today > h4 .cnt {
+  color: #1a0d00;
+}
+html:not([data-visual="modern"]) .tgroup.feitas > h4 .cnt {
+  color: #041c12;
+}
+html:not([data-visual="modern"]) .tgroup.none > h4 .cnt {
+  background: #3b446e;
+  color: #eaeeff;
+}
+html:not([data-visual="modern"]) .tgroup.next > h4 .cnt {
+  background: #2563eb;
+  color: #fff;
+}
+html:not([data-visual="modern"]) body.light .tgroup.today > h4 .cnt {
+  background: #9e4400;
+  color: #fff;
+}
+html:not([data-visual="modern"]) body.light .tgroup.feitas > h4 .cnt {
+  background: #0a7347;
+  color: #fff;
+}
+html:not([data-visual="modern"]) body.light .tgroup.none > h4 .cnt {
+  background: #57517a;
+  color: #fff;
+}
+html:not([data-visual="modern"]) body.light .tgroup.next > h4 .cnt {
+  background: #1d4ed8;
+  color: #fff;
+}
+html:not([data-visual="modern"]) body.light .tgroup.late > h4 .cnt {
+  background: #c4183c;
+  color: #fff;
+}
+
+/* Textos e links que herdavam --accent (#ff7e00) no claro */
+html:not([data-visual="modern"]) body.light .stat b {
+  color: #9e4400;
+}
+html:not([data-visual="modern"]) body.light .card .abrir {
+  color: #9e4400;
+  opacity: 1;
+}
+html:not([data-visual="modern"]) body.light .card.cli:hover .cli-abrir,
+html:not([data-visual="modern"]) body.light .tr-passos a,
+html:not([data-visual="modern"]) body.light .tr-anx,
+html:not([data-visual="modern"]) body.light .cli-extra label a,
+html:not([data-visual="modern"]) body.light .tut-d,
+html:not([data-visual="modern"]) body.light .task .tfaixa,
+html:not([data-visual="modern"]) body.light .toolbar #selBt.on,
+html:not([data-visual="modern"]) body.light .side-bug:hover,
+html:not([data-visual="modern"]) body.light .credit:hover {
+  color: #9e4400;
+}
+html:not([data-visual="modern"]) body.light .qc-copy h2 b {
+  color: #b84e00;
+}
+html:not([data-visual="modern"]) body.light .credit {
+  opacity: 0.85;
+}
+
+/* Estados apagados por opacity no claro: preserva distinção visual sem derrubar contraste */
+html:not([data-visual="modern"]) body.light .ach .a.off {
+  opacity: 1;
+  filter: grayscale(0.85);
+  background: var(--panel2);
+  border-color: var(--edge);
+}
+html:not([data-visual="modern"]) body.light .ach .a.off .ic {
+  opacity: 0.65;
+}
+html:not([data-visual="modern"]) body.light .ach .a.off b {
+  color: var(--dim);
+}
+html:not([data-visual="modern"]) body.light .ach .a.off small {
+  color: var(--faint);
+}
+html:not([data-visual="modern"]) body.light .hab.pausado,
+html:not([data-visual="modern"]) body.light .hab.folga {
+  opacity: 1;
+  background: var(--bg2);
+}
+html:not([data-visual="modern"]) body.light .hab.folga .hab-chk,
+html:not([data-visual="modern"]) body.light .hab.folga .hab-em {
+  opacity: 0.65;
+}
+html:not([data-visual="modern"]) body.light .cal-ver .chip-b:not(.on) {
+  opacity: 1;
+  color: var(--dim);
+  background: var(--bg2);
+}
+html:not([data-visual="modern"]) body.light .day.out {
+  opacity: 1;
+  background: var(--bg2);
+}
+html:not([data-visual="modern"]) body.light .day.out .dn {
+  color: var(--dim);
+}
+html:not([data-visual="modern"]) body.light .day.out .chip,
+html:not([data-visual="modern"]) body.light .day.out .rot-chip {
+  opacity: 0.85;
+}
+html:not([data-visual="modern"]) body.light .tgroup.feitas {
+  opacity: 1;
+}
+html:not([data-visual="modern"]) body.light .task.done .tx {
+  color: var(--dim);
+}
+html:not([data-visual="modern"]) body.light #view h2.sec + .stat > div:first-child {
+  opacity: 0.9 !important;
+}
+
+/* Rotina: estados verdes e mapa do mês no claro */
+html:not([data-visual="modern"]) body.light .hab.ok,
+html:not([data-visual="modern"]) body.light .meta-c.ok {
+  border-color: rgba(10, 115, 71, 0.45);
+  background: rgba(10, 115, 71, 0.08);
+}
+html:not([data-visual="modern"]) body.light .rot-cal .n0,
+html:not([data-visual="modern"]) body.light .rot-leg .n0 {
+  background: rgba(196, 24, 60, 0.14);
+}
+html:not([data-visual="modern"]) body.light .rot-cal .n1,
+html:not([data-visual="modern"]) body.light .rot-leg .n1 {
+  background: rgba(10, 115, 71, 0.14);
+}
+html:not([data-visual="modern"]) body.light .rot-cal .n2,
+html:not([data-visual="modern"]) body.light .rot-leg .n2 {
+  background: rgba(10, 115, 71, 0.28);
+}
+html:not([data-visual="modern"]) body.light .rot-cal .n3,
+html:not([data-visual="modern"]) body.light .rot-leg .n3 {
+  background: rgba(10, 115, 71, 0.46);
+  color: #04160d;
+}
+html:not([data-visual="modern"]) body.light .rot-cal .n4,
+html:not([data-visual="modern"]) body.light .rot-leg .n4 {
+  background: rgba(10, 115, 71, 0.82);
+  color: #ffffff;
+}
+html:not([data-visual="modern"]) body.light .rot-chip.n0 {
+  background: rgba(196, 24, 60, 0.16);
+}
+html:not([data-visual="modern"]) body.light .rot-chip.n1,
+html:not([data-visual="modern"]) body.light .rot-chip.n2 {
+  background: rgba(10, 115, 71, 0.18);
+}
+html:not([data-visual="modern"]) body.light .rot-chip.n3,
+html:not([data-visual="modern"]) body.light .rot-chip.n4 {
+  background: rgba(10, 115, 71, 0.34);
+}
+
+/* ==========================================================================
+   2. Alinhamento e espaçamento (Desktop e geral)
+   ========================================================================== */
+
+/* Cartões de Clientes: mesma altura na linha e rodapé sempre alinhado no fundo */
+html:not([data-visual="modern"]) .card.cli {
+  height: 100%;
+}
+html:not([data-visual="modern"]) .card.cli .cli-abrir {
+  margin-top: auto;
+}
+html:not([data-visual="modern"]) .card.cli > .meta,
+html:not([data-visual="modern"]) .card.cli > .cli-bar {
+  margin-bottom: 12px;
+}
+
+/* Cabeçalho e linhas do Financeiro: colunas alinhadas e borda de atraso sem colar no checkbox */
+html:not([data-visual="modern"]) .fin-cab {
+  padding: 0 12px 6px;
+  align-items: center;
+}
+html:not([data-visual="modern"]) .fin-cab .c1 {
+  width: 40px;
+  text-align: center;
+}
+html:not([data-visual="modern"]) .fin-cab > span:last-child {
+  min-width: 92px;
+  text-align: right;
+}
+html:not([data-visual="modern"]) .fin-row .fv {
+  min-width: 92px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+html:not([data-visual="modern"]) .fin-row.late {
+  border-left-width: 2px;
+  border-left-color: color-mix(in srgb, var(--red) 45%, transparent);
+  box-shadow: inset 4px 0 0 var(--red);
+}
+
+/* Ficha do item: Copiar e Expandir acima do textarea, sem cobrir texto nem barra de rolagem */
+html:not([data-visual="modern"]) .copybox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+html:not([data-visual="modern"]) .copybox textarea {
+  order: 3;
+  flex: 1 1 100%;
+  width: 100%;
+  padding-right: 11px;
+}
+html:not([data-visual="modern"]) .copybox .btn {
+  position: static;
+  order: 1;
+}
+html:not([data-visual="modern"]) .copybox #eExp {
+  order: 2;
+}
+
+/* Meta concluída (100%): campo em cima e os 3 botões alinhados juntos na mesma linha */
+html:not([data-visual="modern"]) .meta-c.ok .mc-add input {
+  flex: 1 1 100%;
+}
+
+/* Conquistas: gráfico de XP acompanha a largura da grade */
+html:not([data-visual="modern"]) #view h2.sec + .stat {
+  max-width: none;
+}
+
+/* Menu de contexto: altura limitada ao viewport com rolagem interna */
+html:not([data-visual="modern"]) #ctx.ctx {
+  max-height: min(72vh, calc(100dvh - 24px));
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   3. Responsividade e sobreposição (<= 900px, 390x844 e 360px)
+   ========================================================================== */
+@media (max-width: 900px) {
+  /* Menu lateral aberto fica acima da barra inferior (#bnav) e o mascote fica atrás da gaveta */
+  html:not([data-visual="modern"]) body.menu #app {
+    z-index: 150;
+  }
+  html:not([data-visual="modern"]) body.menu #pet {
+    z-index: 140;
+  }
+}
+
+@media (max-width: 700px) {
+  /* Com #side acima do #bnav quando aberto, o rodapé do menu não precisa de folga de 86px */
+  html:not([data-visual="modern"]) #side {
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  /* Gaveta: a lista inteira rola junto com o rodapé, e o rodapé ocupa menos altura (Lixeira e Configurações à vista) */
+  html:not([data-visual="modern"]) #side { overflow-y: auto; gap: 8px; }
+  html:not([data-visual="modern"]) #nav { flex: none; overflow: visible; gap: 1px; }
+  html:not([data-visual="modern"]) #nav .nav-i { padding-top: 5px; padding-bottom: 5px; }
+  html:not([data-visual="modern"]) .side-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: auto; }
+  html:not([data-visual="modern"]) .side-foot > :is(.side-upd, .credit) { grid-column: 1 / -1; }
+  html:not([data-visual="modern"]) .side-foot > [hidden] { display: none; }
+  html:not([data-visual="modern"]) .side-foot > :is(.btn, .side-bug) { min-width: 0; min-height: 36px; margin: 0; font-size: 12.5px; padding: 4px 6px; }
+  html:not([data-visual="modern"]) .side-foot kbd { display: none; }
+
+  /* Hotbars com rótulo (Biblioteca, Tarefas, Clientes, Ferramentas): quebram linha sem cortar abas */
+  html:not([data-visual="modern"]) .hotbar[data-lab] {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  html:not([data-visual="modern"]) .hotbar[data-lab]::before {
+    width: 100%;
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+    padding: 2px 4px 4px;
+    margin: 0 0 2px;
+  }
+  html:not([data-visual="modern"]) .hotbar[data-lab] .slot,
+  html:not([data-visual="modern"]) .hotbar[data-lab] .slot.on {
+    padding: 6px 9px;
+    font-size: 13px;
+    border-radius: 8px;
+    flex: 0 0 auto;
+  }
+
+  /* Biblioteca: seletor de ordenação legível e todas as 6 visões visíveis em grade 3x2 */
+  html:not([data-visual="modern"]) .lib-ver {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 8px;
+  }
+  html:not([data-visual="modern"]) .lib-ver > select {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+  html:not([data-visual="modern"]) .lib-ver > #fprev {
+    flex: 0 0 auto;
+  }
+  html:not([data-visual="modern"]) .lib-ver > #views {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  html:not([data-visual="modern"]) .lib-ver > #views button {
+    justify-content: center;
+    padding: 6px 4px;
+    font-size: 12.5px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Tarefas: hotbar em largura total acima e seletor "Por data | Por lista" + engrenagem na mesma linha */
+  html:not([data-visual="modern"]) .tl-barra {
+    gap: 8px;
+  }
+  html:not([data-visual="modern"]) .tl-barra .hotbar {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+  html:not([data-visual="modern"]) .tl-barra .seg {
+    flex: 1 1 auto;
+    width: auto;
+    display: flex;
+    min-width: 0;
+  }
+  html:not([data-visual="modern"]) .tl-barra .seg button {
+    flex: 1;
+    padding: 5px 8px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* Calendário no celular: filtros e cabeçalho compactos (a grade segue com os 7 dias na tela) */
+  html:not([data-visual="modern"]) .cal-ver {
+    gap: 5px;
+  }
+  html:not([data-visual="modern"]) .cal-ver .chip-b {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+  html:not([data-visual="modern"]) .cal-h {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Financeiro no celular: mês inteiro na 1ª linha, Entrada/Saída na 2ª e utilitários abaixo */
+  html:not([data-visual="modern"]) .fin-h {
+    gap: 6px;
+  }
+  html:not([data-visual="modern"]) .fin-h h3 {
+    flex: 1 0 155px;
+    text-align: center;
+    min-width: 155px;
+    white-space: nowrap;
+    font-size: 15px;
+  }
+  html:not([data-visual="modern"]) .fin-h #fh {
+    flex: 0 0 auto;
+  }
+  html:not([data-visual="modern"]) .fin-h #fAddE,
+  html:not([data-visual="modern"]) .fin-h #fAddS {
+    flex: 1 0 calc(50% - 4px);
+  }
+  html:not([data-visual="modern"]) .fin-h .opc-btn,
+  html:not([data-visual="modern"]) .fin-h #fCalc,
+  html:not([data-visual="modern"]) .fin-h #fCsv {
+    flex: 1 1 auto;
+    font-size: 12px;
+    padding: 4px 8px;
+    min-height: 36px;
+  }
+  html:not([data-visual="modern"]) .fin-cab > span:last-child,
+  html:not([data-visual="modern"]) .fin-row .fv {
+    min-width: 78px;
+  }
+
+  /* Rotina: campo da meta em linha própria no celular */
+  html:not([data-visual="modern"]) .mc-add input {
+    flex: 1 1 100%;
+  }
+
+  /* Balão de fala do mascote: quebra linha dentro da largura segura para não cortar na borda */
+  html:not([data-visual="modern"]) .pet-fala {
+    max-width: 170px;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
+}
+
+@media (max-width: 380px) {
+  html:not([data-visual="modern"]) .lib-ver > #views button {
+    font-size: 11.5px;
+    padding: 6px 2px;
+  }
+  html:not([data-visual="modern"]) .fin-h h3 {
+    font-size: 14px;
+  }
+}
+
+/* Mantém a ação de saída legível nos dois extremos do gradiente. */
+html:not([data-visual="modern"]) body:not(.light) .btn.fin-s { color: #210711; }
+
+@media (max-width: 700px) {
+  html:not([data-visual="modern"]) #main { min-width: 0; }
+  html:not([data-visual="modern"]) #hud .hud-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html:not([data-visual="modern"]) #hud > :is(button, .mus, .hud-level) { flex-shrink: 0; }
+  html:not([data-visual="modern"]) body.compact #hud { gap: 5px; }
+  html:not([data-visual="modern"]) body.compact #hud .hud-title { flex: 1 1 0; }
+  html:not([data-visual="modern"]) body.compact #hud .hud-grow { flex: 0; }
+  html:not([data-visual="modern"]) body.compact #view .ach { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+  html:not([data-visual="modern"]) body.compact #view :is(.tcols, .tgroup, .tnova, .qc, .qc-dir, .qc-esq, .wdg, .tool-abas, .tool-abas .seg, #fRes) { min-width: 0; }
+  html:not([data-visual="modern"]) body.compact .qc-tipos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not([data-visual="modern"]) body.compact .tool-abas .seg button { white-space: normal; min-width: 0; }
+  html:not([data-visual="modern"]) body.compact #fRes .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 235px), 1fr)); }
+  html:not([data-visual="modern"]) body.compact :is(.fin-cab, .fin-row) .fv { min-width: 64px; }
+}
+
+@media (max-width: 900px) {
+  html:not([data-visual="modern"]) body.compact #hud .hud-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 700px) {
+  html:not([data-visual="modern"]) #overlay .modal-h:has(#eX) { flex-wrap: wrap; }
+  html:not([data-visual="modern"]) #overlay .modal-b:has(#eTitle) .row > .fld { flex: 1 1 140px; min-width: 0; }
+  html:not([data-visual="modern"]) #overlay .modal-b:has(#eTitle) :is(.copybox, .row) { flex-wrap: wrap; }
+  html:not([data-visual="modern"]) body.compact .fin-resumo { grid-template-columns: minmax(0, 1fr); }
+  html:not([data-visual="modern"]) body.compact .fin-resumo .fr-par { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not([data-visual="modern"]) body.compact .fin-resumo .fr-par b { overflow-wrap: anywhere; }
+  html:not([data-visual="modern"]) body.compact #view :is(.task .tx, .tnova .tn-op, .w-guia-i .tx, .qc-copy) { min-width: 0; overflow-wrap: anywhere; }
+  html:not([data-visual="modern"]) body.compact #view :is(.task .tmeta, .qc-linha, .hero .mini) { flex-wrap: wrap; }
+}
+
+@media (max-width: 700px) {
+  html:not([data-visual="modern"]) body.compact .tgroup h4 { flex-wrap: wrap; }
+  html:not([data-visual="modern"]) body.compact :is(.tdate.trep, .tg-hoje) { white-space: normal; }
+}

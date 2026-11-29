@@ -14,11 +14,11 @@
     box.innerHTML = `${L.length ? L.map((c) => `<div class="cnx" data-id="${c.id}">
         <div class="cnx-t"><b>${esc(c.nome)}</b><small>${c.recebidos || 0} ${c.recebidos === 1 ? 'item recebido' : 'itens recebidos'} · último uso: ${quando(c.ultimoUso)}</small></div>
         <code title="Código desta conexão">${esc(c.codigo.slice(0, 9))}…</code>
-        <button class="btn ghost sm" data-a="copiar" style="flex:none">📋 Copiar código</button>
+        <button class="btn ghost sm" data-a="copiar" style="flex:none">${M.uiIc('copiar', '📋')} Copiar código</button>
         ${M.sw('cnx' + c.id, c.on)}
-        <button class="icon-btn" data-a="apagar" title="Apagar esta conexão">🗑️</button>
+        <button class="icon-btn" data-a="apagar" title="Apagar esta conexão">${M.uiIc('trash', '🗑️')}</button>
       </div>`).join('') : '<small style="color:var(--dim);display:block;margin-bottom:8px">Nenhum programa conectado ainda.</small>'}
-      <div class="row" style="align-items:center;gap:8px;margin-top:8px"><input type="text" id="cnxNome" placeholder="Nome do programa (ex.: minha automação)" style="flex:2"><button class="btn ghost" id="cnxNovo" style="flex:none">＋ Gerar código de conexão</button></div>
+      <div class="row" style="align-items:center;gap:8px;margin-top:8px"><input type="text" id="cnxNome" placeholder="Nome do programa (ex.: minha automação)" style="flex:2"><button class="btn ghost" id="cnxNovo" style="flex:none">${M.uiIc('novo', '＋')} Gerar código de conexão</button></div>
       <small style="color:var(--faint);display:block;margin-top:8px">Endereço para o programa: <code>http://127.0.0.1:${r.porta}/api/entrada</code> · formato <code>${esc(r.formato)}</code>. Detalhes no README do MyLoot (seção Conexões).</small>`;
     $('#cnxNovo').onclick = async () => {
       try { const c = await M.api('/api/conexoes', { method: 'POST', body: JSON.stringify({ nome: $('#cnxNome').value }) }); await navigator.clipboard.writeText(c.codigo).catch(() => {}); SFX.play('coin'); M.toast('🤝 Conexão criada. O código já está copiado.'); }
@@ -42,7 +42,7 @@
   // de onde o item veio (aparece no cartão aberto)
   M.origemHTML = (it) => {
     const o = it.origem; if (!o || !o.app) return '';
-    return `<div class="origem">📥 Veio de <b>${esc(o.app)}</b>${o.em ? ' em ' + new Date(o.em).toLocaleDateString('pt-BR') : ''}${o.url ? ` · <a href="${esc(o.url)}" target="_blank" rel="noopener">↗ abrir na origem</a>` : ''}</div>`;
+    return `<div class="origem">${M.uiIc("enviar", "📥")} Veio de <b>${esc(o.app)}</b>${o.em ? ' em ' + new Date(o.em).toLocaleDateString('pt-BR') : ''}${o.url ? ` · <a href="${esc(o.url)}" target="_blank" rel="noopener">↗ abrir na origem</a>` : ''}</div>`;
   };
 
   // cartão da ferramenta parceira na tela Ferramentas: só aparece quando o versao.json ligar ("parceiro": {"ligado": true, ...})

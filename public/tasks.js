@@ -6,7 +6,7 @@
   const PRIO_DICA = 'Alta: urgente, aparece primeiro e em vermelho. Média: o normal. Baixa: pode esperar. Dá para mudar depois clicando na etiqueta da tarefa.';
   const TIPO_DICA = 'Tarefa: algo para fazer e marcar como feito. Compromisso: tem dia e hora para acontecer (reunião, consulta, aula). Quando o horário passa, ele sai das pendentes sem virar atrasado e continua no calendário.';
   const FIM_DICA = 'Opcional. Tem que ser depois do início. Sem fim, o MyLoot considera 1 hora de duração.';
-  const TIPOS = [['t', '✅ Tarefa'], ['e', '📅 Compromisso']];
+  const TIPOS = [['t', `${M.uiIc('tasks', '✅', { size: 16 })} Tarefa`], ['e', `${M.uiIc('cal', '📅', { size: 16 })} Compromisso`]];
   const tipoHTML = (id) => `<div class="seg tipo-seg" id="${id}">${TIPOS.map(([k, n]) => `<button type="button" data-k="${k}">${n}</button>`).join('')}</div>`;
 
   // data e hora escritas em qualquer parte da frase: "Ligar para o contador amanhã às 9h", "reunião sexta 14:30",
@@ -166,14 +166,14 @@
     const foi = M.evPassou(t), late = !t.done && !t.ev && t.date && t.date < M.today();
     const cli = t.client && M.client ? M.client(t.client) : null;
     const prox = t.rep && !t.done && !t.ev ? proxDe(t) : '';
-    const hora = !t.hora ? '' : t.ev ? `<span class="tdate tfaixa" title="Horário do compromisso${foi ? ' (já passou)' : ''}">🕘 ${esc(M.faixaHora(t))}</span>` : `<span class="tdate" title="Lembrete">⏰ ${esc(t.hora)}</span>`;
-    const rep = t.rep && !t.ev ? `<span class="tdate trep" title="Repete: ${esc(M.repNome(t))}.${prox ? ' Quando você concluir, a próxima nasce em ' + M.fmtDate(prox) + '.' : ''}">🔁 ${esc(t.rep === 'dias' ? diasTx(t, ' ') : t.rep === 'mes' && diaMes(t) ? 'todo dia ' + diaMes(t) : REP_CURTO[t.rep] || '')}${prox ? ' · próxima ' + dm(prox) : ''}</span>` : '';
-    const data = t.date ? `<span class="tdate" data-a="date" style="${late ? 'color:var(--red)' : ''};cursor:pointer" title="Mudar data">📅 ${M.fmtDate(t.date)}</span>` : `<span class="tdate" data-a="date" style="cursor:pointer;opacity:.6" title="Definir data">📅 —</span>`;
+    const hora = !t.hora ? '' : t.ev ? `<span class="tdate tfaixa" title="Horário do compromisso${foi ? ' (já passou)' : ''}">${M.uiIc('historico', '🕘', { size: 15 })} ${esc(M.faixaHora(t))}</span>` : `<span class="tdate" title="Lembrete">${M.uiIc('historico', '⏰', { size: 15 })} ${esc(t.hora)}</span>`;
+    const rep = t.rep && !t.ev ? `<span class="tdate trep" title="Repete: ${esc(M.repNome(t))}.${prox ? ' Quando você concluir, a próxima nasce em ' + M.fmtDate(prox) + '.' : ''}">${M.uiIc('repetir', '🔁', { size: 15 })} ${esc(t.rep === 'dias' ? diasTx(t, ' ') : t.rep === 'mes' && diaMes(t) ? 'todo dia ' + diaMes(t) : REP_CURTO[t.rep] || '')}${prox ? ' · próxima ' + dm(prox) : ''}</span>` : '';
+    const data = t.date ? `<span class="tdate" data-a="date" style="${late ? 'color:var(--red)' : ''};cursor:pointer" title="Mudar data">${M.uiIc("cal", "📅")} ${M.fmtDate(t.date)}</span>` : `<span class="tdate" data-a="date" style="cursor:pointer;opacity:.6" title="Definir data">${M.uiIc('cal', '📅', { size: 15 })} —</span>`;
     const prio = t.ev ? '' : M.prioHTML(t);
-    const pular = prox ? `<button type="button" class="tpula" data-a="pular" title="A tarefa vai para ${M.fmtDate(proxPulo(t))}, sem contar como concluída e sem dar XP" aria-label="Pular esta vez">⏭ Pular esta vez</button>` : '';
+    const pular = prox ? `<button type="button" class="tpula" data-a="pular" title="A tarefa vai para ${M.fmtDate(proxPulo(t))}, sem contar como concluída e sem dar XP" aria-label="Pular esta vez">${M.uiIc('proxima', '⏭', { size: 15 })} Pular esta vez</button>` : '';
     const feita = t.done ? 'Reabrir a tarefa' : 'Marcar como feita';
-    const marca = t.ev ? `<span class="tev" data-a="date" title="Compromisso${foi ? ' (já passou)' : ''}. Clique para editar." aria-label="Compromisso">📅</span>` : `<input type="checkbox" ${t.done ? 'checked' : ''} title="${feita}" aria-label="${feita}">`;
-    return `<div class="task ${t.done ? 'done' : ''} ${t.ev ? 'ev' : ''} ${foi ? 'passou' : ''}" data-id="${t.id}">${marca}<div class="tcorpo"><span class="tx">${esc(t.text)}</span><span class="tmeta">${hora}${rep}${lsTag(t)}${cli ? `<span class="tag" title="Cliente">👤 ${esc(cli.nome)}</span>` : ''}${data}${prio}${pular}</span></div><button class="xbtn" data-a="rm" title="Mandar para a lixeira" aria-label="Mandar para a lixeira">🗑️</button></div>`;
+    const marca = t.ev ? `<span class="tev" data-a="date" title="Compromisso${foi ? ' (já passou)' : ''}. Clique para editar." aria-label="Compromisso">${M.uiIc('cal', '📅', { size: 16 })}</span>` : `<input type="checkbox" ${t.done ? 'checked' : ''} title="${feita}" aria-label="${feita}">`;
+    return `<div class="task ${t.done ? 'done' : ''} ${t.ev ? 'ev' : ''} ${foi ? 'passou' : ''}" data-id="${t.id}">${marca}<div class="tcorpo"><span class="tx">${esc(t.text)}</span><span class="tmeta">${hora}${rep}${lsTag(t)}${cli ? `<span class="tag" title="Cliente">${M.uiIc("cliente", "👤")} ${esc(cli.nome)}</span>` : ''}${data}${prio}${pular}</span></div><button class="xbtn" data-a="rm" title="Mandar para a lixeira" aria-label="Mandar para a lixeira">${M.uiIc("trash", "🗑️")}</button></div>`;
   }
 
   M.taskHTML = taskHTML;
@@ -188,11 +188,11 @@
     const abertas = M.db.tasks.filter(M.tarefaPendente), open = abertas.filter(naLista);
     const porLista = u.tAgrupa === 'lista' && LS.length;
     const srt = (a, b) => (a.date || '9').localeCompare(b.date || '9') || M.prioOrdem(a.prio) - M.prioOrdem(b.prio) || (a.hora || '99').localeCompare(b.hora || '99');
-    const G = porLista ? LS.map((l) => [`ls" style="--hc:${esc(l.color)}`, `${esc(l.em)} ${esc(l.name)}`, open.filter((t) => t.lista === l.id).sort(srt)]).concat([['none', '📥 Sem lista', open.filter((t) => !lsDe(t)).sort(srt)]]) : [
-      ['late', '🔥 Atrasadas', open.filter((t) => t.date && t.date < today).sort(srt)],
-      ['today', '🌞 Hoje', open.filter((t) => t.date === today).sort(srt)],
+    const G = porLista ? LS.map((l) => [`ls" style="--hc:${esc(l.color)}`, `${esc(l.em)} ${esc(l.name)}`, open.filter((t) => t.lista === l.id).sort(srt)]).concat([['none', `${M.uiIc('baixar', '📥', { size: 16 })} Sem lista`, open.filter((t) => !lsDe(t)).sort(srt)]]) : [
+      ['late', `${M.uiIc('alerta', '🔥', { size: 16 })} Atrasadas`, open.filter((t) => t.date && t.date < today).sort(srt)],
+      ['today', `${M.uiIc('hoje', '🌞', { size: 16 })} Hoje`, open.filter((t) => t.date === today).sort(srt)],
       ['next', '🗓️ Próximas', open.filter((t) => t.date > today).sort(srt)],
-      ['none', '📥 Sem data', open.filter((t) => !t.date).sort(srt)],
+      ['none', `${M.uiIc('baixar', '📥', { size: 16 })} Sem data`, open.filter((t) => !t.date).sort(srt)],
     ];
     const feitas = feitasOrd().filter(naLista), nF = Math.max(FEITAS_1, u.tasksFeitas || 0), done = feitas.slice(0, nF), resto = feitas.length - done.length;
     v.innerHTML = `
@@ -200,25 +200,25 @@
         <div class="tn-t">${tipoHTML('tTipo')}${M.hint(TIPO_DICA + ' Para criar: 1) escreva (ou fale no 🎙️). 2) Se quiser, escolha data, hora, prioridade e repetição. 3) Aperte Enter ou clique em Adicionar. Dica: “Pagar conta amanhã” já entra com a data de amanhã.')}</div>
         <div class="tn-l1">
           <input type="text" id="tIn" placeholder="Escreva aqui o que você precisa fazer…" autocomplete="off">${M.micBtn('#tIn')}
-          <button class="btn" id="tAdd">＋ Adicionar</button>
+          <button class="btn" id="tAdd">${M.uiIc("novo", "＋")} Adicionar</button>
         </div>
         <div class="tn-l2">
-          <div class="tn-op"><span class="lbl">📅 Quando <span id="tQdo">${M.hint('Opcional. Clique em Hoje, em Amanhã ou no calendário para escolher outro dia.')}</span></span>
+          <div class="tn-op"><span class="lbl">${M.uiIc("cal", "📅")} Quando <span id="tQdo">${M.hint('Opcional. Clique em Hoje, em Amanhã ou no calendário para escolher outro dia.')}</span></span>
             <span class="tn-data" id="tDias"><button type="button" class="chip-b" data-d="0">Hoje</button><button type="button" class="chip-b" data-d="1">Amanhã</button><input type="date" id="tDt" title="Escolher outro dia"></span></div>
-          <div class="tn-op" id="tOpHr"><span class="lbl">⏰ Hora ${M.hint('Opcional. No horário marcado o computador mostra um aviso, mesmo com a aba fechada. Sem data, vale para hoje.')}</span><input type="time" id="tHr" title="Escolher o horário do lembrete"></div>
-          <div class="tn-op" id="tOpIni" hidden><span class="lbl">🕘 Início ${M.hint('A que horas o compromisso começa. Nesse horário o computador mostra um aviso, mesmo com a aba fechada.')}</span><input type="time" id="tIni" title="Hora em que começa"></div>
+          <div class="tn-op" id="tOpHr"><span class="lbl">${M.uiIc("relogio", "⏰")} Hora ${M.hint('Opcional. No horário marcado o computador mostra um aviso, mesmo com a aba fechada. Sem data, vale para hoje.')}</span><input type="time" id="tHr" title="Escolher o horário do lembrete"></div>
+          <div class="tn-op" id="tOpIni" hidden><span class="lbl">${M.uiIc('historico', '🕘', { size: 15 })} Início ${M.hint('A que horas o compromisso começa. Nesse horário o computador mostra um aviso, mesmo com a aba fechada.')}</span><input type="time" id="tIni" title="Hora em que começa"></div>
           <div class="tn-op" id="tOpFim" hidden><span class="lbl">🏁 Fim ${M.hint(FIM_DICA)}</span><input type="time" id="tFim" title="Hora em que termina (opcional)"></div>
-          <div class="tn-op" id="tOpPr"><span class="lbl">🚦 Prioridade ${M.hint(PRIO_DICA)}</span><select id="tPr">${M.opc('taskPrios').map((p) => `<option value="${esc(p.id)}" ${p.id === M.prio('media').id ? 'selected' : ''}>${esc(p.em)} ${esc(p.name)}</option>`).join('')}</select>${M.opcBtn('taskPrios')}</div>
-          ${LS.length ? `<div class="tn-op" id="tOpLs"><span class="lbl">🗂️ Lista</span><select id="tLsN"><option value="">📥 Sem lista</option>${LS.map((l) => `<option value="${esc(l.id)}" ${u.tLista === l.id ? 'selected' : ''}>${esc(l.em)} ${esc(l.name)}</option>`).join('')}</select></div>` : ''}
-          <div class="tn-op" id="tOpRp"><span class="lbl">🔁 Repetir ${M.hint('Para o que volta sempre (ex.: postar todo dia, pagar o aluguel todo mês). Quando você conclui, a próxima já nasce na data certa. Se não der para fazer num dia, use “Pular esta vez” na linha da tarefa. Todo mês: volta sempre no mesmo dia; em mês mais curto, cai no último dia.')}</span><select id="tRp">${M.REP.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
+          <div class="tn-op" id="tOpPr"><span class="lbl">${M.uiIc('filtro', '🚦', { size: 15 })} Prioridade ${M.hint(PRIO_DICA)}</span><select id="tPr">${M.opc('taskPrios').map((p) => `<option value="${esc(p.id)}" ${p.id === M.prio('media').id ? 'selected' : ''}>${esc(p.em)} ${esc(p.name)}</option>`).join('')}</select>${M.opcBtn('taskPrios')}</div>
+          ${LS.length ? `<div class="tn-op" id="tOpLs"><span class="lbl">${M.uiIc("pasta", "🗂️")} Lista</span><select id="tLsN"><option value="">📥 Sem lista</option>${LS.map((l) => `<option value="${esc(l.id)}" ${u.tLista === l.id ? 'selected' : ''}>${esc(l.em)} ${esc(l.name)}</option>`).join('')}</select></div>` : ''}
+          <div class="tn-op" id="tOpRp"><span class="lbl">${M.uiIc("repetir", "🔁")} Repetir ${M.hint('Para o que volta sempre (ex.: postar todo dia, pagar o aluguel todo mês). Quando você conclui, a próxima já nasce na data certa. Se não der para fazer num dia, use “Pular esta vez” na linha da tarefa. Todo mês: volta sempre no mesmo dia; em mês mais curto, cai no último dia.')}</span><select id="tRp">${M.REP.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
         </div>
         ${diasHTML('tRpD', [], true)}
       </div>
-      <div class="tl-barra"><div class="hotbar" id="tLs" data-lab="Lista"><div class="slot ${!u.tLista ? 'on' : ''}" data-l="">🗂️ Todas <span class="n">${abertas.length}</span></div>${LS.map((l) => `<div class="slot ${u.tLista === l.id ? 'on' : ''}" data-l="${esc(l.id)}" style="--c:${esc(l.color)}">${esc(l.em)} ${esc(l.name)} <span class="n">${abertas.filter((t) => t.lista === l.id).length}</span></div>`).join('')}${LS.length ? `<div class="slot ${u.tLista === '_sem' ? 'on' : ''}" data-l="_sem">📥 Sem lista <span class="n">${abertas.filter((t) => !lsDe(t)).length}</span></div>` : ''}<div class="slot col-mais" data-lnova="1" title="Criar uma lista (projeto ou área)">＋ Lista</div></div>
-        ${LS.length ? `<div class="seg" id="tAg" title="Como agrupar as tarefas"><button data-g="data" class="${porLista ? '' : 'on'}">📅 Por data</button><button data-g="lista" class="${porLista ? 'on' : ''}">🗂️ Por lista</button></div>${M.opcBtn('taskLists')}` : ''}</div>
+      <div class="tl-barra"><div class="hotbar" id="tLs" data-lab="Lista"><div class="slot ${!u.tLista ? 'on' : ''}" data-l="">${M.uiIc('lista', '🗂️', { size: 15 })} Todas <span class="n">${abertas.length}</span></div>${LS.map((l) => `<div class="slot ${u.tLista === l.id ? 'on' : ''}" data-l="${esc(l.id)}" style="--c:${esc(l.color)}">${esc(l.em)} ${esc(l.name)} <span class="n">${abertas.filter((t) => t.lista === l.id).length}</span></div>`).join('')}${LS.length ? `<div class="slot ${u.tLista === '_sem' ? 'on' : ''}" data-l="_sem">${M.uiIc('baixar', '📥', { size: 15 })} Sem lista <span class="n">${abertas.filter((t) => !lsDe(t)).length}</span></div>` : ''}<div class="slot col-mais" data-lnova="1" title="Criar uma lista (projeto ou área)">＋ Lista</div></div>
+        ${LS.length ? `<div class="task-group-tools"><div class="seg" id="tAg" title="Como agrupar as tarefas"><button data-g="data" class="${porLista ? '' : 'on'}">${M.uiIc("cal", "📅")} Por data</button><button data-g="lista" class="${porLista ? 'on' : ''}">${M.uiIc("lista", "🗂️")} Por lista</button></div>${M.opcBtn('taskLists')}</div>` : ''}</div>
       ${!open.length ? '<div class="empty" style="padding:26px 20px"><div class="big">🎉</div><h3>Nenhuma tarefa pendente</h3></div>' : ''}
       <div class="tcols">${G.map(([k, n, L]) => L.length ? `<div class="tgroup ${k}"><h4>${n} <span class="cnt">${L.length}</span>${k === 'late' && L.length > 1 ? '<button type="button" class="btn ghost sm tg-hoje" data-todas-hoje title="Muda a data de todas as atrasadas para hoje, de uma vez (dá para desfazer)">→ Todas para hoje</button>' : ''}</h4>${L.map(taskHTML).join('')}</div>` : '').join('')}
-      ${feitas.length ? `<div class="tgroup feitas"><h4>✅ Concluídas <span class="cnt">${feitas.length}</span></h4>${done.map(taskHTML).join('')}
+      ${feitas.length ? `<div class="tgroup feitas"><h4>${M.uiIc('tasks', '✅', { size: 15 })} Concluídas <span class="cnt">${feitas.length}</span></h4>${done.map(taskHTML).join('')}
         ${feitas.length > FEITAS_1 ? `<div class="tmais"><small>Mostrando ${done.length} de ${feitas.length}</small>${resto > 0 ? `<button type="button" class="btn ghost sm" id="tMais" title="Traz as ${Math.min(FEITAS_MAIS, resto)} concluídas seguintes">⬇ Mostrar mais</button>` : ''}${nF > FEITAS_1 ? `<button type="button" class="btn ghost sm" id="tMenos" title="Volta a mostrar só as ${FEITAS_1} mais recentes">⬆ Mostrar menos</button>` : ''}</div>` : ''}</div>` : ''}</div>`;
     const ehEv = () => u.novoTipo === 'e';
     const pintaTipo = () => {
@@ -275,7 +275,7 @@
       }
       const row = e.target.closest('.task'); if (!row) return;
       const t = M.db.tasks.find((x) => x.id === row.dataset.id); if (!t) return;
-      const a = e.target.dataset.a;
+      const a = e.target.closest('[data-a]')?.dataset.a;
       if (e.target.type === 'checkbox') M.toggleTask(t, e);
       else if (a === 'rm') M.trashTask(t);
       else if (a === 'prio') { t.prio = M.proxPrio(t.prio); M.save(); SFX.play('click'); M.render(); }
@@ -300,17 +300,17 @@
   function editTask(t, depois) {
     const C = M.db.clients || [];
     let ev = !!t.ev;
-    const m = M.modal(`<div class="modal-h"><h2 id="eTit">Editar tarefa</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div><div class="modal-b">
+    const m = M.modal(`<div class="modal-h"><h2 id="eTit">Editar tarefa</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
       ${t.done ? '' : `<div class="tn-t">${tipoHTML('eTipo')}${M.hint(TIPO_DICA)}</div>`}
       <div class="com-mic"><input type="text" id="et" value="${esc(t.text)}">${M.micBtn('#et')}</div>
       <div class="row"><div class="fld"><label>Data</label><input type="date" id="ed" value="${t.date}"></div><div class="fld"><label id="ehT">Lembrete ${M.hint('No horário, aparece um aviso no computador (mesmo com a aba fechada). Precisa ter data.')}</label><label id="ehE" hidden>Início ${M.hint('A que horas começa. Nesse horário aparece um aviso no computador, mesmo com a aba fechada.')}</label><input type="time" id="eh" value="${esc(t.hora || '')}"></div><div class="fld" id="eFF" hidden><label>Fim ${M.hint(FIM_DICA)}</label><input type="time" id="ef" value="${esc(t.timeEnd || '')}"></div></div>
       <div class="row" id="eRowR"><div class="fld"><label>Repetir ${M.hint('Quando você conclui, a próxima já nasce na data certa.')}</label><select id="er">${M.REP.map(([k, n]) => `<option value="${k}" ${k === (t.rep || '') ? 'selected' : ''}>${n}</option>`).join('')}</select></div><div class="fld"><label>Prioridade ${M.hint(PRIO_DICA)}</label><select id="ep">${M.opc('taskPrios').map((p) => `<option value="${esc(p.id)}" ${p.id === M.prio(t.prio).id ? 'selected' : ''}>${esc(p.em)} ${esc(p.name)}</option>`).join('')}</select></div></div>
       ${diasHTML('erD', t.repDias || [], t.rep !== 'dias')}
       <div class="rep-nota" id="eNota" hidden></div>
-      ${t.rep && !t.done && !t.ev ? `<div class="rep-acoes" id="eRepB"><button type="button" class="btn ghost sm" id="epu" title="A tarefa vai para a próxima data, sem contar como concluída e sem dar XP">⏭ Pular esta vez</button><button type="button" class="btn ghost sm" id="eer" title="Salva e encerra a repetição: a tarefa continua na lista, mas não volta mais depois de concluída">⏹ Encerrar repetição</button></div>` : ''}
-      ${M.opc('taskLists').length ? `<div class="fld"><label>🗂️ Lista</label><select id="els"><option value="">📥 Sem lista</option>${M.opc('taskLists').map((l) => `<option value="${esc(l.id)}" ${l.id === t.lista ? 'selected' : ''}>${esc(l.em)} ${esc(l.name)}</option>`).join('')}</select></div>` : ''}
+      ${t.rep && !t.done && !t.ev ? `<div class="rep-acoes" id="eRepB"><button type="button" class="btn ghost sm" id="epu" title="A tarefa vai para a próxima data, sem contar como concluída e sem dar XP">${M.uiIc('proxima', '⏭', { size: 15 })} Pular esta vez</button><button type="button" class="btn ghost sm" id="eer" title="Salva e encerra a repetição: a tarefa continua na lista, mas não volta mais depois de concluída">⏹ Encerrar repetição</button></div>` : ''}
+      ${M.opc('taskLists').length ? `<div class="fld"><label>${M.uiIc("pasta", "🗂️")} Lista</label><select id="els"><option value="">📥 Sem lista</option>${M.opc('taskLists').map((l) => `<option value="${esc(l.id)}" ${l.id === t.lista ? 'selected' : ''}>${esc(l.em)} ${esc(l.name)}</option>`).join('')}</select></div>` : ''}
       ${C.length ? `<div class="fld"><label>Cliente</label><select id="ec"><option value="">— nenhum —</option>${C.map((c) => `<option value="${c.id}" ${c.id === t.client ? 'selected' : ''}>${esc(c.nome || 'Sem nome')}</option>`).join('')}</select></div>` : ''}
-      <div class="row" style="justify-content:space-between"><button class="btn danger" id="dl" style="flex:none">🗑️ Lixeira</button><button class="btn" id="ok" style="flex:none">✔ Salvar</button></div></div>`, { small: true });
+      <div class="row" style="justify-content:space-between"><button class="btn danger" id="dl" style="flex:none">${M.uiIc("trash", "🗑️")} Lixeira</button><button class="btn" id="ok" style="flex:none">${M.uiIc("check", "✔")} Salvar</button></div></div>`, { small: true });
     $('#x', m).onclick = () => { M.closeModal(); if (depois) depois(); };
     $('#et', m).focus();
     const eDias = (t.repDias || []).slice();
@@ -369,13 +369,13 @@
     if (!M.rotinaDia || k > today) return '';
     const r = M.rotinaDia(k); if (!r.total) return '';
     const nv = r.feitos === 0 ? 0 : Math.max(1, Math.round((r.feitos / r.total) * 4));
-    return `<span class="rot-chip n${nv}" title="Rotina: ${r.feitos} de ${r.total} hábito${r.total > 1 ? 's' : ''} cumprido${r.feitos === 1 ? '' : 's'}">🎯 ${r.feitos}/${r.total}</span>`;
+    return `<span class="rot-chip n${nv}" title="Rotina: ${r.feitos} de ${r.total} hábito${r.total > 1 ? 's' : ''} cumprido${r.feitos === 1 ? '' : 's'}">${M.uiIc('rot', '🎯', { size: 15 })} ${r.feitos}/${r.total}</span>`;
   };
   // tarefa ou compromisso dentro do dia. Compromisso mostra 📅 e a faixa de horário; o que já passou fica mais apagado, mas continua ali
   const chipHTML = (t) => {
     const foi = M.evPassou(t);
     const dica = (t.ev ? '📅 ' + M.faixaHora(t) + (foi ? ' (já passou)' : '') + ' · ' : t.hora ? '⏰ ' + t.hora + ' · ' : '') + t.text;
-    return `<div class="chip ${t.ev ? 'ev' : 'pr'} ${t.done ? 'done' : ''} ${foi ? 'passou' : ''}" ${t.ev ? '' : `style="--pc:${esc(M.prio(t.prio).color)}"`} draggable="true" data-t="${t.id}" title="${esc(dica)}">${t.ev ? `<span class="ch-e">📅 </span><span class="ch-h">${esc(t.hora || '')}${t.hora && t.timeEnd ? `<span class="ch-fim">–${esc(t.timeEnd)}</span>` : ''}</span> ` : ''}${esc(t.text)}</div>`;
+    return `<div class="chip ${t.ev ? 'ev' : 'pr'} ${t.done ? 'done' : ''} ${foi ? 'passou' : ''}" ${t.ev ? '' : `style="--pc:${esc(M.prio(t.prio).color)}"`} draggable="true" data-t="${t.id}" title="${esc(dica)}">${t.ev ? `<span class="ch-e">${M.uiIc('cal', '📅', { size: 15 })} </span><span class="ch-h">${esc(t.hora || '')}${t.hora && t.timeEnd ? `<span class="ch-fim">–${esc(t.timeEnd)}</span>` : ''}</span> ` : ''}${esc(t.text)}</div>`;
   };
   M.pages.cal = () => {
     const u = M.ui; if (!u.calMonth) { const n = new Date(); u.calMonth = [n.getFullYear(), n.getMonth()]; }
@@ -387,17 +387,17 @@
     const v = $('#view');
     // o que aparece nos dias: a pessoa liga e desliga (settings.calVer, cada aparelho do seu jeito)
     const cv = Object.assign({ tarefas: true, comp: true, feitas: true, contas: true, habitos: true, itens: true }, M.db.settings.calVer || {});
-    const CV = [['tarefas', '✅ Tarefas'], ['comp', '📅 Compromissos'], ['feitas', '✔ Concluídas'], ['contas', '💰 Contas'], ['habitos', '🎯 Hábitos'], ['itens', '📦 Itens com data']];
-    v.innerHTML = `<div class="cal-h"><button class="icon-btn" id="cp">‹</button><h3>${title}</h3><button class="icon-btn" id="cn">›</button><button class="btn ghost sm" id="ct">Hoje</button>${M.hint('Clique em um dia para adicionar uma tarefa ou um compromisso (com hora de início e fim). Arraste para outro dia para remarcar. O compromisso que já passou continua no dia, mais apagado.')}</div>
+    const CV = [['tarefas', `${M.uiIc('tasks', '✅', { size: 16 })} Tarefas`], ['comp', `${M.uiIc('cal', '📅', { size: 16 })} Compromissos`], ['feitas', `${M.uiIc('check', '✔', { size: 16 })} Concluídas`], ['contas', `${M.uiIc('fin', '💰', { size: 16 })} Contas`], ['habitos', `${M.uiIc('rot', '🎯', { size: 16 })} Hábitos`], ['itens', `${M.uiIc('lib', '📦', { size: 16 })} Itens com data`]];
+    v.innerHTML = `<div class="cal-h"><button class="icon-btn" id="cp" aria-label="Mês anterior">${M.uiIc("voltar", "‹")}</button><h3>${title}</h3><button class="icon-btn" id="cn" aria-label="Próximo mês">${M.uiIc("avancar", "›")}</button><button class="btn ghost sm" id="ct">Hoje</button>${M.hint('Clique em um dia para adicionar uma tarefa ou um compromisso (com hora de início e fim). Arraste para outro dia para remarcar. O compromisso que já passou continua no dia, mais apagado.')}</div>
       <div class="cal-ver" id="calVer" role="group" aria-label="O que mostrar no calendário"><span class="lbl">Mostrar:</span>${CV.map(([k, n]) => `<button type="button" class="chip-b ${cv[k] ? 'on' : ''}" data-cv="${k}" aria-pressed="${!!cv[k]}">${n}</button>`).join('')}</div>
-      <div class="cal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d) => `<div class="dow">${d}</div>`).join('')}${days.map((d) => {
+      <div class="cal-scroll" tabindex="0" role="region" aria-label="Grade mensal do calendário"><div class="cal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d) => `<div class="dow">${d}</div>`).join('')}${days.map((d) => {
         const k = M.ymd(d);
         // o que tem hora vem primeiro, na ordem do relógio
         const ts = M.db.tasks.filter((t) => t.date === k && (t.ev ? cv.comp : cv.tarefas) && (cv.feitas || !t.done)).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99')), its = cv.itens ? M.db.items.filter((i) => i.date === k) : [];
         // contas em aberto do dia (a pagar e a receber): abrem o lançamento
         const fs = cv.contas ? (M.db.fin || []).filter((f) => !f.pago && f.data === k) : [];
-        return `<div class="day ${d.getMonth() !== Mo ? 'out' : ''} ${k === today ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'we' : ''}" data-d="${k}"><span class="dn">${d.getDate()}</span>${cv.habitos ? rotDia(k, today) : ''}${ts.map(chipHTML).join('')}${fs.map((f) => `<div class="chip fin ${f.tipo}" data-f="${f.id}" title="${f.tipo === 'saida' ? 'A pagar' : 'A receber'}: ${esc(f.desc || 'lançamento')} · ${M.reais ? M.reais(f.valor) : f.valor}">${f.tipo === 'saida' ? '🔻' : '💰'} ${esc(f.desc || (f.tipo === 'saida' ? 'Conta' : 'Receber'))}</div>`).join('')}${its.map((i) => `<div class="chip it" style="--c:${M.type(i.type).color}" data-i="${i.id}" title="${esc(i.title)}">${M.type(i.type).em} ${esc(i.title || 'Sem título')}</div>`).join('')}</div>`;
-      }).join('')}</div>`;
+        return `<div class="day ${d.getMonth() !== Mo ? 'out' : ''} ${k === today ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'we' : ''}" data-d="${k}"><span class="dn">${d.getDate()}</span>${cv.habitos ? rotDia(k, today) : ''}${ts.map(chipHTML).join('')}${fs.map((f) => `<div class="chip fin ${esc(f.tipo)}" data-f="${esc(f.id)}" title="${f.tipo === 'saida' ? 'A pagar' : 'A receber'}: ${esc(f.desc || 'lançamento')} · ${M.reais ? M.reais(f.valor) : f.valor}">${M.uiIc(f.tipo === 'saida' ? 'saida' : 'fin', f.tipo === 'saida' ? '🔻' : '💰', { size: 14 })} ${esc(f.desc || (f.tipo === 'saida' ? 'Conta' : 'Receber'))}</div>`).join('')}${its.map((i) => `<div class="chip it" style="--c:${M.type(i.type).color}" data-i="${i.id}" title="${esc(i.title)}">${M.type(i.type).em} ${esc(i.title || 'Sem título')}</div>`).join('')}</div>`;
+      }).join('')}</div></div>`;
     const go = (n) => { const d = new Date(Y, Mo + n, 1); u.calMonth = [d.getFullYear(), d.getMonth()]; M.render(); };
     $('#cp').onclick = () => go(-1); $('#cn').onclick = () => go(1);
     $('#ct').onclick = () => { u.calMonth = null; M.render(); };
@@ -426,12 +426,12 @@
   // janela do dia no calendário: cria tarefa ou compromisso naquela data
   function quickAdd(date) {
     const u = M.ui;
-    const m = M.modal(`<div class="modal-h"><h2 id="qTit">Nova tarefa · ${M.fmtDate(date)}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">✕</button></div><div class="modal-b">
+    const m = M.modal(`<div class="modal-h"><h2 id="qTit">Nova tarefa · ${M.fmtDate(date)}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
       <div class="tn-t">${tipoHTML('qTipo')}${M.hint(TIPO_DICA)}</div>
       <div class="com-mic"><input type="text" id="qt" placeholder="O que precisa ser feito?">${M.micBtn('#qt')}</div>
       <div class="row" id="qRowT"><div class="fld"><label>Prioridade ${M.hint(PRIO_DICA)}</label><select id="qp">${M.opc('taskPrios').map((p) => `<option value="${esc(p.id)}" ${p.id === M.prio('media').id ? 'selected' : ''}>${esc(p.em)} ${esc(p.name)}</option>`).join('')}</select></div><div class="fld"><label>Hora ${M.hint('Opcional. No horário marcado o computador mostra um aviso.')}</label><input type="time" id="qh"></div></div>
       <div class="row" id="qRowE" hidden><div class="fld"><label>Início ${M.hint('A que horas começa. Nesse horário o computador mostra um aviso.')}</label><input type="time" id="qi"></div><div class="fld"><label>Fim ${M.hint(FIM_DICA)}</label><input type="time" id="qf"></div></div>
-      <div class="row" style="justify-content:flex-end"><button class="btn" id="qa" style="flex:none">＋ Adicionar</button></div></div>`, { small: true });
+      <div class="row" style="justify-content:flex-end"><button class="btn" id="qa" style="flex:none">${M.uiIc("novo", "＋")} Adicionar</button></div></div>`, { small: true });
     $('#x', m).onclick = M.closeModal;
     const ehEv = () => u.novoTipo === 'e';
     const pinta = () => {

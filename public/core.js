@@ -296,29 +296,65 @@
 
   M.levelUp = (lvl) => {
     const el = document.getElementById('levelup');
-    el.innerHTML = `<div class="lu"><div class="big">LEVEL UP!</div><div class="lvbox">${lvl}</div><div class="nm">${M.esc(M.levelName(lvl))}</div></div>`;
+    const modern = document.documentElement.dataset.visual === 'modern';
+    el.classList.toggle('mc-level', modern);
+    el.innerHTML = modern
+      ? `<div class="lu"><h2>${M.uiIc('ach')} Você subiu de nível</h2>
+        <p>Nível ${M.esc(lvl)} · ${M.esc(M.levelName(lvl))} · ${M.esc(M.db.game.xp)} XP</p>
+        <button type="button" class="btn ghost">Dispensar</button></div>`
+      : `<div class="lu"><div class="big">LEVEL UP!</div><div class="lvbox">${lvl}</div><div class="nm">${M.esc(M.levelName(lvl))}</div></div>`;
     el.hidden = false;
-    SFX.play('level'); FX.burst(innerWidth / 2, innerHeight / 2, 140, 13); setTimeout(() => FX.rain(), 300);
+    SFX.play('level');
+    if (modern) {
+      const card = el.firstElementChild.getBoundingClientRect();
+      FX.burst(card.left, card.top + card.height / 2);
+    } else {
+      FX.burst(innerWidth / 2, innerHeight / 2, 140, 13);
+      setTimeout(() => FX.rain(), 300);
+    }
     const close = () => { el.hidden = true; el.onclick = null; };
-    el.onclick = close; setTimeout(close, 3600);
+    el.onclick = close;
+    if (modern) el.querySelector('button').addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    });
+    setTimeout(close, 3600);
     M.checkAch();
   };
+
+  document.addEventListener('myloot:appearance', () => {
+    if (M.db?.game) M.renderHud();
+  });
 
   M.renderHud = () => {
     const g = M.db.game, xp = g.xp, lv = M.levelOf(xp);
     document.body.classList.toggle('nogame', !M.db.settings.gamify);
     const from = M.levelXp(lv), to = M.levelXp(lv + 1), pct = (xp - from) / (to - from);
     M.$('#lvlBadge').textContent = lv;
-    M.$('#lvlName').textContent = M.levelName(lv);
+    const modern = document.documentElement.dataset.visual === 'modern';
+    M.$('#lvlName').textContent = modern ? `Nível ${lv} · ${xp} XP` : M.levelName(lv);
     M.$('#xpbar').innerHTML = Array.from({ length: 12 }, (_, i) => `<i class="${i < Math.floor(pct * 12) ? 'on' : ''}"></i>`).join('');
     M.$('#xpText').textContent = `${xp - from} / ${to - from} XP`;
     const live = g.streak.last === M.today() || g.streak.last === M.addDays(M.today(), -1) ? g.streak.count : 0;
     M.$('#hudStreak b').textContent = live;
+    M.$('#hudStreak .hud-streak-label').textContent = Number(live) === 1 ? ' dia seguido' : ' dias seguidos';
     const day = (g.log[M.today()] || { xp: 0 }).xp, goal = M.db.settings.dailyGoal || 50;
     const on = Math.min(8, Math.floor((day / goal) * 8));
     M.$('#goalSlots').innerHTML = Array.from({ length: 8 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
     M.$('#hudGoal').title = `Meta de hoje: ${day} / ${goal} XP. Ganhe XP concluindo tarefas, hábitos e guardando itens.`;
     if (M.$('#goalTxt')) M.$('#goalTxt').textContent = `${Math.min(day, goal)}/${goal} XP`;
+    for (const [id, value, maximum, label] of [
+      ['xpbar', xp - from, to - from, 'Progresso para o próximo nível'],
+      ['goalSlots', Math.min(day, goal), goal, 'Meta do dia em XP'],
+    ]) {
+      const bar = M.$('#' + id);
+      const attributes = { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuenow': value,
+        'aria-valuemax': maximum, 'aria-label': label };
+      for (const [key, val] of Object.entries(attributes)) {
+        if (modern) bar.setAttribute(key, val);
+        else bar.removeAttribute(key);
+      }
+      if (modern) bar.innerHTML = `<i style="width:${Math.min(100, Math.max(0, 100 * value / maximum))}%"></i>`;
+    }
     if (M._lastXp != null && xp > M._lastXp) { const b = M.$('#lvlBadge'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
     M._lastXp = xp;
   };

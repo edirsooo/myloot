@@ -61,7 +61,7 @@
     setTimeout(() => M.salvarDaWeb({ url, titulo, texto: texto.replace(url, '').trim() }), 400);
   }
   M.salvarDaWeb = ({ url, titulo, texto }) => {
-    const m = M.modal(`<div class="modal-h"><h2>📥 Salvar no MyLoot</h2><button class="icon-btn" id="x">✕</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('baixar', '📥')} Salvar no MyLoot</h2><button class="icon-btn" id="x">✕</button></div>
       <div class="modal-b">
         <input type="text" id="sT" placeholder="Título" value="${esc(titulo || '')}">
         <input type="text" id="sU" placeholder="https://…" value="${esc(url || '')}">

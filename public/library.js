@@ -40,9 +40,9 @@
     let h;
     if (AP.img.test(n)) h = `<img src="${url}" loading="lazy" alt="" draggable="false">`;
     else if (AP.vid.test(n)) h = `<video src="${url}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video><span class="ap-play" aria-hidden="true">▶</span>`;
-    else if (AP.pdf.test(n) && !M.pdfMiniFalhou(a.file)) h = `<img class="ap-pdf" src="/miniaturas/${encodeURIComponent(a.file || '')}.jpg${M.pdfMiniV(a.file)}" data-pdfmini="${esc(a.file || '')}" loading="lazy" alt="" draggable="false">`;
+    else if (AP.pdf.test(n) && !M.pdfMiniFalhou(a.file)) h = `<img class="ap-pdf" src="/miniaturas/${encodeURIComponent(a.file || '')}.jpg${M.pdfMiniV(a.file)}" data-pdfmini="${esc(a.file || '')}" loading="lazy" alt="" draggable="false"><span class="ap-pdf-espera" aria-hidden="true">${M.uiIc("pdf", "📕", { size: 26 })}</span>`;
     else if (AP.txt.test(n) && !mini) h = `<pre class="ap-txt" data-aptxt="${esc(a.file || '')}">${esc(txtCache.get(a.file) || '…')}</pre>`;
-    else h = `<span class="ap-ic" aria-hidden="true">${AP.aud.test(n) ? '🎧' : AP.pdf.test(n) ? '📕' : AP.txt.test(n) ? '📄' : AP.vid.test(n) ? '🎬' : '📎'}</span>`;
+    else h = `<span class="ap-ic" aria-hidden="true">${AP.aud.test(n) ? M.uiIc('audio', '🎧', { size: 22 }) : AP.pdf.test(n) ? M.uiIc('pdf', '📕', { size: 22 }) : AP.txt.test(n) ? M.uiIc('arquivo', '📄', { size: 22 }) : AP.vid.test(n) ? M.uiIc('video', '🎬', { size: 22 }) : M.uiIc('anexo', '📎', { size: 22 })}</span>`;
     return `<div class="aprev${mini ? ' mini' : ''}" title="${esc(n)}">${h}${mini ? '' : `<span class="ap-nome">${esc(n)}</span>`}${mais}</div>`;
   }
   // ----- miniatura dos PDFs: desenha a 1ª página uma vez (pdf.js), guarda no servidor e daí em diante é só uma imagem -----
@@ -87,7 +87,7 @@
     miniRodando = false;
   }
   // sem miniatura: o cartão mostra o livrinho 📕 (nunca a imagem quebrada do navegador)
-  const virouIcone = (im) => { const b = im.closest('.aprev'); if (b) b.classList.remove('ap-espera'); const ic = document.createElement('span'); ic.className = 'ap-ic'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = '📕'; im.replaceWith(ic); };
+  const virouIcone = (im) => { const b = im.closest('.aprev'); if (b) b.classList.remove('ap-espera'); const ic = document.createElement('span'); ic.className = 'ap-ic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = M.uiIc('pdf', '📕', { size: 22 }); im.replaceWith(ic); };
   // a imagem ainda não existe (404): entra na fila, uma de cada vez; enquanto isso, o cartão mostra o 📕 com "gerando prévia"
   document.addEventListener('error', (e) => {
     const im = e.target; if (!im || !im.matches || !im.matches('img[data-pdfmini]')) return;
@@ -119,8 +119,8 @@
     const meta = `${it.rascunho ? '<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">📝 rascunho</span>' : ''}${view === 'list' && cat ? `<span class="tag">${esc(cat.icon)} ${esc(cat.name)}</span>` : ''}${st !== st0 ? `<span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span>` : ''}${it.tags.slice(0, 2).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}${it.date ? `<span class="mi">${M.ic('data', 14)} ${M.fmtDate(it.date)}</span>` : ''}${it.attachments.length ? `<span class="mi" title="Anexos">${M.ic('clipe', 14)} ${it.attachments.length}</span>` : ''}`;
     const nomeIt = esc(it.title || 'item sem título');
     // no modo de seleção o cartão mostra a caixinha; fora dele, a estrela e o botão "⋯" (as mesmas ações do clique direito, para o toque)
-    const fav = M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span>`
-      : `<button class="favbtn ${it.fav ? 'on' : ''}" data-fav="${it.id}" title="Favorito" aria-label="${it.fav ? 'Tirar dos favoritos' : 'Favoritar'}: ${nomeIt}">⭐</button><button class="maisbtn" data-mais="${it.id}" title="Mais ações" aria-label="Mais ações de ${nomeIt}">⋯</button>`;
+    const fav = M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? M.uiIc('check', '✔', { size: 14 }) : ''}</span>`
+      : `<button class="favbtn ${it.fav ? 'on' : ''}" data-fav="${it.id}" title="Favorito" aria-label="${it.fav ? 'Tirar dos favoritos' : 'Favoritar'}: ${nomeIt}">${M.uiIc(it.fav ? 'estrela-cheia' : 'estrela', '⭐', { size: 16 })}</button><button class="maisbtn" data-mais="${it.id}" title="Mais ações" aria-label="Mais ações de ${nomeIt}">${M.uiIc('mais', '⋯', { size: 16 })}</button>`;
     const at = `tabindex="0" role="button" aria-label="${M.ui.selModo ? 'Selecionar' : 'Abrir'} ${nomeIt}" data-id="${it.id}"`, cls = `card${sel.has(it.id) ? ' sel' : ''}${it.arq ? ' arq' : ''}`;
     if (view === 'list') {
       return `<div class="${cls}" style="--c:${hex(t.color)}" draggable="true" ${at}><div class="top"><span class="badge">${t.em} ${t.name}</span></div>${anxPrevHTML(it, 'list')}<div class="mid"><h3>${esc(it.title || 'Sem título')}</h3></div><div class="meta">${meta}</div>${fav}</div>`;
@@ -186,24 +186,24 @@
     v.innerHTML = `
       <p class="pg-sub">Seus materiais guardados: prompts, PDFs, instruções, links e notas. Clique num cartão para abrir.</p>
       <div class="lib-topo"><div class="hotbar" id="hotbar" data-lab="Tipo">
-        <div class="slot ${!u.type ? 'on' : ''}" data-type="" tabindex="0" role="button">📦 Tudo <span class="n">${vivos.length}</span></div>
+        <div class="slot ${!u.type ? 'on' : ''}" data-type="" tabindex="0" role="button">${M.uiIc('lib', '📦')} Tudo <span class="n">${vivos.length}</span></div>
         ${M.TYPES.map((t) => `<div class="slot ${u.type === t.id ? 'on' : ''}" data-type="${t.id}" style="--c:${t.color}" tabindex="0" role="button">${t.em} ${t.name} <span class="n">${count(t.id)}</span></div>`).join('')}
       ${M.opcBtn('itemTypes')}</div>
         <div class="lib-ver">${s.view === 'board' ? `<select id="fby" title="Colunas do quadro"><option value="status" ${s.boardBy === 'status' ? 'selected' : ''}>Colunas: status</option><option value="cat" ${s.boardBy === 'cat' ? 'selected' : ''}>Colunas: categoria</option><option value="type" ${s.boardBy === 'type' ? 'selected' : ''}>Colunas: tipo</option></select>` : ''}
         <select id="fso" title="Ordem dos itens" aria-label="Ordem dos itens">${[['updated:-1', '🕘 Mexidos por último'], ['created:-1', '🆕 Mais novos'], ['created:1', '📜 Mais antigos'], ['title:1', '🔤 Nome (A–Z)'], ['ord:1', '✋ Minha ordem']].map(([v, n]) => `<option value="${v}" ${v === u.sort.k + ':' + u.sort.d ? 'selected' : ''}>${n}</option>`).join('')}</select>
-        <button type="button" class="btn ghost sm" id="fprev" aria-pressed="${s.previaAnexo !== false}" title="Mostrar no cartão uma prévia do anexo (imagem, vídeo, PDF ou texto)">${s.previaAnexo !== false ? '🖼️ Prévias: sim' : '🖼️ Prévias: não'}</button>
-        <div class="seg" id="views" title="Jeito de ver">${[['grid', '▦ Grade'], ['list', '☰ Lista'], ['pastas', '📁 Pastas'], ['table', '▤ Tabela'], ['board', '▥ Quadro'], ['map', '🕸️ Mapa']].map(([k, n]) => `<button data-v="${k}" class="${s.view === k ? 'on' : ''}">${n}</button>`).join('')}</div></div></div>
+        <button type="button" class="btn ghost sm" id="fprev" aria-pressed="${s.previaAnexo !== false}" title="Mostrar no cartão uma prévia do anexo (imagem, vídeo, PDF ou texto)">${M.uiIc('previa', '🖼️')} Prévias: ${s.previaAnexo !== false ? 'sim' : 'não'}</button>
+        <div class="seg" id="views" title="Jeito de ver">${[['grid', '▦', 'Grade', 'grade'], ['list', '☰', 'Lista', 'lista'], ['pastas', '📁', 'Pastas', 'pasta'], ['table', '▤', 'Tabela', 'tabela'], ['board', '▥', 'Quadro', 'quadro'], ['map', '🕸️', 'Mapa', 'mapa']].map(([k, em, n, ic]) => `<button data-v="${k}" data-label="${n}" class="${s.view === k ? 'on' : ''}">${M.uiIc(ic, em, { size: 16 })} ${n}</button>`).join('')}</div></div></div>
       <div class="toolbar barra ${u.filtAberto ? '' : 'fechado'}" data-lab="Filtrar">
         <input class="search" id="fq" type="search" placeholder="Filtrar esta lista…" value="${esc(u.q)}">
-        <button type="button" class="btn ghost sm" id="filtBt" aria-expanded="${!!u.filtAberto}" title="Mostrar ou esconder categoria, status, etiqueta e favoritos">⚙️ Filtros${nFilt ? ` <span class="n">${nFilt}</span>` : ''}</button>
+        <button type="button" class="btn ghost sm" id="filtBt" aria-expanded="${!!u.filtAberto}" title="Mostrar ou esconder categoria, status, etiqueta e favoritos">${M.uiIc('filtro', '⚙️')} Filtros${nFilt ? ` <span class="n">${nFilt}</span>` : ''}</button>
         <select id="fcat"><option value="">Todas as categorias</option>${M.db.categories.map((c) => `<option value="${c.id}" ${u.cat === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select>
         <select id="fst"><option value="">Qualquer status</option>${M.STATUS.map((x) => `<option value="${esc(x.id)}" ${u.status === x.id ? 'selected' : ''}>${esc(x.em)} ${esc(x.name)}</option>`).join('')}</select>${M.opcBtn('itemStatus')}
         <select id="ftag"><option value="">Todas as etiquetas</option>${M.allTags().map((x) => `<option ${u.tag === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-        ${M.sw('ffav', u.fav, '⭐ Favoritos', 'Mostra só os itens marcados com estrela.')}
-        ${M.db.items.some((i) => i.origem) ? M.sw('fref', u.ref, '📥 Recebidos', 'Mostra só o que chegou de outro programa pelas Conexões.') : ''}
-        ${nArq ? M.sw('farq', u.arq, `📦 Arquivados <span class="n">${nArq}</span>`, 'Itens que você arquivou: saem da lista do dia a dia, mas continuam guardados. Clique com o botão direito (ou no ⋯) para desarquivar.') : ''}
-        ${u.tag ? '<button class="btn ghost sm" id="tagRen" title="Trocar o nome desta etiqueta em todos os itens e clientes (ou juntar com outra)">✏️ Renomear etiqueta</button>' : ''}
-        <button class="btn ghost sm ${u.selModo ? 'on' : ''}" id="selBt" title="Marcar vários itens para mover, etiquetar, arquivar ou apagar de uma vez" aria-pressed="${!!u.selModo}">☑ Selecionar vários</button>
+        ${M.sw('ffav', u.fav, M.uiIc('estrela-cheia', '⭐') + ' Favoritos', 'Mostra só os itens marcados com estrela.')}
+        ${M.db.items.some((i) => i.origem) ? M.sw('fref', u.ref, M.uiIc('baixar', '📥') + ' Recebidos', 'Mostra só o que chegou de outro programa pelas Conexões.') : ''}
+        ${nArq ? M.sw('farq', u.arq, `${M.uiIc('arquivar', '📦')} Arquivados <span class="n">${nArq}</span>`, 'Itens que você arquivou: saem da lista do dia a dia, mas continuam guardados. Clique com o botão direito (ou no ⋯) para desarquivar.') : ''}
+        ${u.tag ? `<button class="btn ghost sm" id="tagRen" title="Trocar o nome desta etiqueta em todos os itens e clientes (ou juntar com outra)">${M.uiIc('editar', '✏️')} Renomear etiqueta</button>` : ''}
+        <button class="btn ghost sm ${u.selModo ? 'on' : ''}" id="selBt" title="Marcar vários itens para mover, etiquetar, arquivar ou apagar de uma vez" aria-pressed="${!!u.selModo}">${M.uiIc('selecionar', '☑')} Selecionar vários</button>
         <span class="grow"></span>
         <small id="libcount" style="color:var(--faint);font-family:var(--mono)"></small>
       </div>
@@ -215,7 +215,7 @@
     const rr = () => {
       u.libMax = 0; M.renderResults();
       const n = [u.cat, u.status, u.tag, u.fav, u.ref, u.arq, u.selModo].filter(Boolean).length;
-      if ($('#filtBt')) $('#filtBt').innerHTML = '⚙️ Filtros' + (n ? ` <span class="n">${n}</span>` : '');
+      if ($('#filtBt')) $('#filtBt').innerHTML = M.uiIc('filtro', '⚙️') + ' Filtros' + (n ? ` <span class="n">${n}</span>` : '');
     };
     let tq = 0; // filtro por texto espera uma pausa curta na digitação
     $('#fq').oninput = (e) => { u.q = e.target.value; clearTimeout(tq); tq = setTimeout(rr, M.db.items.length > 300 ? 180 : 0); };
@@ -373,22 +373,22 @@
   };
   M.itemMenu = (e, it) => {
     if (!it) return;
-    const ordem = M.ui.sort.k === 'ord' && M.ui.page === 'lib' ? (() => { const L = M.filtered(), i = L.indexOf(it); return [...(i > 0 ? [{ em: '⬆', t: 'Subir na minha ordem', fn: () => M.ordemMover(it.id, L[i - 1].id, false) }, { em: '⏫', t: 'Para o começo', fn: () => M.ordemMover(it.id, '_ini') }] : []), ...(i >= 0 && i < L.length - 1 ? [{ em: '⬇', t: 'Descer na minha ordem', fn: () => M.ordemMover(it.id, L[i + 1].id, true) }] : [])]; })() : [];
+    const ordem = M.ui.sort.k === 'ord' && M.ui.page === 'lib' ? (() => { const L = M.filtered(), i = L.indexOf(it); return [...(i > 0 ? [{ icone: 'subir', em: '⬆', t: 'Subir na minha ordem', fn: () => M.ordemMover(it.id, L[i - 1].id, false) }, { icone: 'topo', em: '⏫', t: 'Para o começo', fn: () => M.ordemMover(it.id, '_ini') }] : []), ...(i >= 0 && i < L.length - 1 ? [{ icone: 'descer', em: '⬇', t: 'Descer na minha ordem', fn: () => M.ordemMover(it.id, L[i + 1].id, true) }] : [])]; })() : [];
     const cats = M.db.categories.filter((c) => c.id !== it.cat).map((c) => ({ em: c.icon, t: c.name, fn: () => { it.cat = c.id; it.updated = Date.now(); M.save(); SFX.play('drop'); M.render(); } }));
-    if (it.cat) cats.unshift({ em: '📦', t: 'Sem categoria', fn: () => { it.cat = ''; it.updated = Date.now(); M.save(); M.render(); } });
+    if (it.cat) cats.unshift({ icone: 'lib', em: '📦', t: 'Sem categoria', fn: () => { it.cat = ''; it.updated = Date.now(); M.save(); M.render(); } });
     M.ctxMenu(e, [
-      { em: '📂', t: 'Abrir', fn: () => M.openItem(it.id) },
+      { icone: 'pasta-aberta', em: '📂', t: 'Abrir', fn: () => M.openItem(it.id) },
       ...ordem,
-      { em: '📋', t: 'Copiar conteúdo', fn: () => M.copyItem(it) },
-      { em: '⭐', t: it.fav ? 'Tirar dos favoritos' : 'Favoritar', fn: () => M.toggleFav(it.id) },
-      { em: '📒', t: 'Enviar para o Notion', fn: () => M.sendItem(it, 'notion') },
-      { em: '📤', t: 'Enviar para o Trello', fn: () => M.sendItem(it, 'trello') },
-      { em: it.arq ? '📤' : '📦', t: it.arq ? 'Desarquivar' : 'Arquivar', fn: () => M.arquivarItem(it) },
-      { em: '🧬', t: 'Duplicar', fn: () => { const c = M.newItem(JSON.parse(JSON.stringify(it))); c.id = M.uid(); c.title = (it.title || 'Sem título') + ' (cópia)'; c.checklist.forEach((x) => (x.id = M.uid())); M.db.items.push(c); M.save(); SFX.play('pop'); M.render(); M.toast('🧬 Duplicado'); } },
+      { icone: 'copiar', em: '📋', t: 'Copiar conteúdo', fn: () => M.copyItem(it) },
+      { icone: 'estrela', em: '⭐', t: it.fav ? 'Tirar dos favoritos' : 'Favoritar', fn: () => M.toggleFav(it.id) },
+      { icone: 'notion', em: '📒', t: 'Enviar para o Notion', fn: () => M.sendItem(it, 'notion') },
+      { icone: 'trello', em: '📤', t: 'Enviar para o Trello', fn: () => M.sendItem(it, 'trello') },
+      { icone: it.arq ? 'enviar' : 'arquivar', em: it.arq ? '📤' : '📦', t: it.arq ? 'Desarquivar' : 'Arquivar', fn: () => M.arquivarItem(it) },
+      { icone: 'duplicar', em: '🧬', t: 'Duplicar', fn: () => { const c = M.newItem(JSON.parse(JSON.stringify(it))); c.id = M.uid(); c.title = (it.title || 'Sem título') + ' (cópia)'; c.checklist.forEach((x) => (x.id = M.uid())); M.db.items.push(c); M.save(); SFX.play('pop'); M.render(); M.toast('🧬 Duplicado'); } },
       ...(M.db.pastas && M.db.pastas.length ? ['-', { sub: 'Mover para pasta' }, ...M.pastaMenuItens((p) => { M.itemParaPasta(it.id, p); }, M.pastaDoItem(it))] : []),
       ...(cats.length ? ['-', { sub: 'Mover para categoria' }, ...cats] : []),
       '-',
-      { em: '🗑️', t: 'Mandar para a lixeira', fn: () => M.trashItem(it) },
+      { icone: 'trash', em: '🗑️', fixo: true, t: 'Mandar para a lixeira', fn: () => M.trashItem(it) },
     ]);
   };
 })();
