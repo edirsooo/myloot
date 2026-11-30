@@ -2,7 +2,7 @@
 (function () {
   const q = (s, r) => (r || document).querySelector(s), qa = (s, r) => [...(r || document).querySelectorAll(s)];
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const TELAS_V = '32'; // trocar quando os prints de site/telas mudarem (o CDN da Hostinger guarda imagem por dias)
+  const TELAS_V = '33'; // trocar quando os prints de site/telas mudarem (o CDN da Hostinger guarda imagem por dias)
   const ALT = {
     inicio: 'Tela Início do MyLoot com o bloco “O que você quer guardar?” e o mapa de conexões',
     biblioteca: 'Biblioteca com cartões de prompts, notas e links, com etiquetas e filtros',
@@ -21,7 +21,7 @@
     video: 'Edição de vídeo em formato de conversa, com o vídeo pronto ao lado',
     celular: 'Configurações de acesso pelo celular via Tailscale',
     conquistas: 'Tela Conquistas com XP dos últimos 7 dias e as medalhas',
-    mascote: 'Configurações de Diversão com a escolha entre os seis mascotes',
+    mascote: 'Configurações de Diversão com a escolha entre os 48 mascotes',
     musica: 'Player de música aberto no topo do app',
     desfazer: 'Aviso de tarefa concluída com o botão Desfazer',
     historico: 'Histórico de ações com Desfazer em cada linha',
