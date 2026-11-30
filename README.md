@@ -13,13 +13,26 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 - **Guardar e encontrar.** Biblioteca com pastas, etiquetas, prévias de anexos e mapa de conexões. Use **Ctrl+K** para buscar.
 - **Organizar o dia.** Tarefas recorrentes, calendário, hábitos, metas e timer de foco.
 - **Cuidar do trabalho.** CRM com fichas, funil de clientes e oportunidades. Financeiro com entradas, saídas, contas recorrentes e importação de CSV.
-- **Conversar com IA e editar vídeos.** Use Claude Code, Codex ou Antigravity (Gemini) instalados no computador, com sua própria assinatura. Comece uma edição a partir de um quadro do Trello ou de uma pasta e acompanhe os quadros e as correções.
+- **Conversar com IA e editar vídeos.** Use Claude Code, Codex ou Antigravity (Gemini) instalados no computador, com sua própria assinatura. Escreva, dite ou converse por voz, anexe arquivos e use **@** para pedir coisas diferentes a cada IA. Nos vídeos, escolha a pasta, marque os arquivos e peça a edição na conversa.
 - **Acompanhar pelo celular.** O recurso vem desligado. Para usar, pareie pelo QR Code via Tailscale e mantenha o computador ligado. Os pedidos que exigem confirmação ficam no PC. [Guia de acesso pelo celular](docs/acesso-celular.md).
 - **Conectar e personalizar.** Trabalhe com quadros do Trello e bases do Notion. Escolha o visual Voxel ou Moderno, com modo claro, escuro ou automático. Mascotes, XP e música são opcionais.
 
-## Novidades da 3.1
+## Novidades da 3.2
 
-Oito temas prontos, cores independentes para claro e escuro e opção de criar seu próprio tema. Ajuste o contraste e a fonte em **Configurações → Aparência**.
+- **Chat com uma caixa só.** IA, modelo, esforço, velocidade e permissão num botão. Anexos, microfone e voz ao vivo ao lado.
+- **Várias IAs na mesma mensagem.** Use **@** para dizer o que cada uma faz.
+- **Edição de vídeo em três passos.** Pasta pelo explorador, lista dos arquivos para marcar e pedido na conversa. A pasta do estúdio (logos, trilhas, skills) fica separada. As skills são lidas do seu computador e não vão no pacote.
+- **Contraste corrigido.** Muda de verdade, sem trocar as cores do tema.
+
+![Conversa com mais de uma IA no MyLoot](docs/site/telas/ia.webp)
+
+| Escolha da IA | Edição de vídeo |
+| --- | --- |
+| ![Menu com modelos, esforço e permissão](docs/site/telas/ia-menu.webp) | ![Edição de vídeo em formato de conversa](docs/site/telas/video.webp) |
+
+## Visual
+
+Dois visuais, oito temas prontos, cores independentes para claro e escuro e opção de criar o seu. Tudo em **Configurações → Aparência**.
 
 | Voxel claro | Moderno claro |
 | --- | --- |
@@ -31,7 +44,7 @@ Oito temas prontos, cores independentes para claro e escuro e opção de criar s
 2. **Windows** · Abra [Instalar.bat](Instalar.bat). **macOS** · Clique com o botão direito em [Instalar.command](Instalar.command) → **Abrir** → **Abrir**. **Linux** · Na pasta extraída, execute `sh instalar.sh`.
 3. Nas próximas vezes, abra pelo atalho. No Windows, o baú perto do relógio permite reabrir a janela ou desligar o app.
 
-[Vídeo de instalação no Windows](docs/video/myloot-como-instalar.mp4). A versão 3.0 foi testada no Windows 11. As funções novas ainda precisam de validação em macOS, Linux e num celular físico.
+[Vídeo de instalação no Windows](docs/video/myloot-como-instalar.mp4). O MyLoot foi testado no Windows 11. As funções novas ainda precisam de validação em macOS, Linux e num celular físico.
 
 ## Já usa a 2.x? Como passar para a 3.0
 
