@@ -13,16 +13,25 @@
 @keyframes petPisou{30%{transform:translateY(4px)}}
 /* escolha do mascote em Configurações → Diversão */
 .pet-cfg{padding:6px 0 4px}
-.pet-esc{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
-.pet-esc button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px 6px;border-radius:12px;border:2px solid var(--edge);background:var(--bg2);color:var(--text);cursor:pointer;font-weight:700;font-size:12.5px}
+.pet-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:8px;margin:6px 0 10px}
+.pet-grupo{min-width:0;padding:8px;border:1px solid var(--edge);border-radius:12px}
+.pet-grupo>b{display:block;margin:0 0 6px;font-size:13px}
+.pet-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pet-esc button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:4px;border-radius:9px;border:2px solid var(--edge);background:var(--bg2);color:var(--text);cursor:pointer;font-weight:700;font-size:12px;overflow-wrap:anywhere}
 .pet-esc button:hover{border-color:var(--edge2)}
 .pet-esc button.on{border-color:var(--accent);background:var(--accent-soft)}
-.pet-esc canvas{width:64px;height:64px}
+.pet-esc button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pet-esc canvas{width:min(100%,60px);height:auto;aspect-ratio:1}
+.pet-cfg #petNome,.pet-cfg #petCor{width:150px;max-width:100%}
 .pet-dica{display:block;color:var(--dim);margin-top:8px;line-height:1.45}
 .pet-boas p{margin:0 0 8px;color:var(--dim);line-height:1.5}
-.pet-boas .pet-esc{gap:6px}
-.pet-boas .pet-esc button{padding:6px 5px 5px;flex:1 1 70px;min-width:0}
-.pet-boas .pet-esc canvas{width:54px;height:54px}
+.pet-boas .pet-esc canvas{width:min(100%,54px)}
+@media(max-width:600px){
+  .pet-grupos{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .pet-grupo{padding:5px}
+  .pet-par{gap:4px}
+  .pet-esc button{min-height:44px;font-size:11px;padding:3px}
+}
 /* abertura de boas-vindas */
 #side .brand{cursor:pointer;border-radius:12px}
 #side .brand:hover{background:var(--accent-soft)}

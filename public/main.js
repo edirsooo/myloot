@@ -2,7 +2,7 @@
 (function () {
   const { esc, $, $$ } = M;
   const PAGES = [
-    ['home', '🏠', 'Início'], ['lib', '📦', 'Biblioteca'], ['tasks', '✅', 'Tarefas'], ['rot', '🎯', 'Rotina'], ['cal', '🗓️', 'Calendário'], ['clients', '👥', 'Clientes'], ['fin', '💰', 'Financeiro'], ['trello', '📋', 'Trello'], ['notion', '📓', 'Notion'], ['tools', '🧰', 'Ferramentas'],
+    ['home', '🏠', 'Início'], ['ia', '🤖', 'IA'], ['lib', '📦', 'Biblioteca'], ['tasks', '✅', 'Tarefas'], ['rot', '🎯', 'Rotina'], ['cal', '🗓️', 'Calendário'], ['clients', '👥', 'Clientes'], ['fin', '💰', 'Financeiro'], ['trello', '📋', 'Trello'], ['notion', '📓', 'Notion'], ['tools', '🧰', 'Ferramentas'],
     ['ach', '🏆', 'Conquistas'], ['trash', '🗑️', 'Lixeira'], ['cfg', '⚙️', 'Configurações'],
   ];
 
@@ -23,7 +23,9 @@
   // o voltar só apaga no Início sem tela anterior (no celular ele some); fora do Início ele sempre leva a algum lugar
   const pintaNav = () => { const v = $('#navVolta'), a = $('#navAvanca'); if (v) v.disabled = hN <= 0 && (!M.ui || M.ui.page === 'home'); if (a) a.disabled = hN >= hMax; };
   const fichaAberta = () => ({ cli: M.cliAberto || null, item: M.cur ? M.cur.id : null });
+  M.navRevisao = 0;
   const trocar = (p) => {
+    M.navRevisao++;
     // ficha aberta fica como estava (rascunho, se mudou) e sai da frente da tela nova
     if (M.modalOpen()) { M.cliAberto = null; M.closeModal(); }
     M.ui.page = p; document.body.classList.remove('menu'); M.render(); pintaNav();
@@ -76,6 +78,7 @@
   };
 
   // menu na ordem da pessoa: telas que ela nunca moveu ficam no lugar de sempre (inclusive telas novas de versões futuras)
+  if (M.pages.video && !M.pages.ia) PAGES.splice(PAGES.findIndex(([id]) => id === 'tools'), 0, ['video', '🎬', 'Edição de vídeo']);
   M.PAGINAS = PAGES;
   M.paginasMenu = () => {
     const o = Array.isArray(M.db.settings.navOrdem) ? M.db.settings.navOrdem : [];
@@ -153,13 +156,13 @@
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; $('#dropHint').hidden = true;
     const files = [...e.dataTransfer.files]; if (!files.length) return;
-    if (M.cur) { const it = M.cur; M.attachFiles(it, files, () => M.openItem(it.id)); }
+    if (M.cur) M.attachFiles(M.cur, files); // a lista de anexos da ficha se atualiza sozinha; nada mais é redesenhado
     else { M.ui.page = 'lib'; M.itemFromFiles(files); }
   });
 
   // iniciar
   (async () => {
-    try { await M.load(); } catch (e) { document.body.innerHTML = '<p style="padding:30px;font:16px monospace">Não consegui falar com o servidor. Abra pelo atalho do MyLoot.</p>'; return; }
+    try { await M.load(); } catch (e) { document.body.innerHTML = `<p style="padding:30px;font:16px monospace">${esc(e && e.status === 503 && e.message ? e.message : 'Não consegui falar com o servidor. Abra pelo atalho do MyLoot.')}</p>`; return; }
     await M.iniciarCelular();
     M.applySettings();
     // endereço direto: #lib, #tasks, #cal, #ach, #cfg ou #item=ID
@@ -173,15 +176,16 @@
     // o arquivo do banco estava estragado (queda de energia, disco) e o servidor voltou para a cópia automática mais nova
     if (!M.remoto) M.api('/api/recuperado').then((r) => {
       if (!r || !r.recuperado) return;
-      const mostrar = () => (M.modalOpen() ? setTimeout(mostrar, 2000) : M.escolha(`O arquivo dos seus dados estava danificado e o MyLoot voltou para a cópia automática "${r.recuperado.de}". Confira se falta algo recente. As cópias ficam em Configurações → Dados e backup, e a sincronização entre computadores fica parada até você religar.`, [{ k: 'ok', t: 'Entendi' }], '🛟 Dados recuperados'));
+      const mostrar = () => (M.modalOpen() ? setTimeout(mostrar, 2000) : M.escolha(`O arquivo dos seus dados estava danificado e o MyLoot voltou para a cópia automática "${r.recuperado.de}". Confira se falta algo recente. As cópias ficam em Configurações → Dados e backup.`, [{ k: 'ok', t: 'Entendi' }], '🛟 Dados recuperados'));
       mostrar();
       M.api('/api/recuperado', { method: 'POST' }).catch(() => {});
     }).catch(() => {});
+    // quem usava a sincronização entre computadores: avisa uma vez que ela saiu (depois fica em Configurações → Dados e backup)
+    if (!M.remoto) M.api('/api/saida-nuvem').then((s) => { if (s.usava && !s.visto) M.avisoSaidaNuvem(true); }).catch(() => {});
     // ordem da abertura: 1) novidades da versão, 2) pop-up das IAs, 3) tutorial (só com tudo fechado)
     M.inicioPronto = false;
     const liberaTutorial = () => { M.inicioPronto = true; M.tourTalvez(M.ui.page); };
     if (!M.remoto) {
-      M.api('/api/nuvem').then(M.avisoNuvem).catch(() => {});
       const temNovidade = await M.mostrarNovidades();
       // com novidade na tela, o pop-up das IAs abre quando ela fechar (onClose em atualiza.js)
       // espera a abertura dos mascotes e qualquer janela fecharem (antes tentava uma vez só e, com a abertura na frente, desistia)

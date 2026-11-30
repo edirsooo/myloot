@@ -227,7 +227,7 @@
 
   // número da versão: vem sozinho do versao.json do app no GitHub (sem precisar mexer na página a cada versão)
   const ver = q('#versao');
-  if (ver) fetch('https://raw.githubusercontent.com/edirsooo/myloot/main/versao.json', { cache: 'no-cache' })
+  if (ver) fetch('https://raw.githubusercontent.com/edirsooo/myloot/estavel/versao.json', { cache: 'no-cache' })
     .then((r) => (r.ok ? r.json() : null)).then((d) => {
       const v = d && String(d.versao || '').match(/^(\d+)\.(\d+)/); if (!v) return;
       ver.textContent = 'v' + v[1] + '.' + v[2]; ver.hidden = false;

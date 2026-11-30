@@ -423,7 +423,7 @@ html:not([data-visual="modern"]) #ctx.ctx {
     flex: 1 1 auto;
     font-size: 12px;
     padding: 4px 8px;
-    min-height: 36px;
+    min-height: 44px;
   }
   html:not([data-visual="modern"]) .fin-cab > span:last-child,
   html:not([data-visual="modern"]) .fin-row .fv {

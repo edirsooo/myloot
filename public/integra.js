@@ -14,7 +14,8 @@
       it.sent = it.sent || {}; it.sent[para] = { url: r.url, at: Date.now() }; M.save();
       SFX.play('coin');
       M.toast(`✅ Enviado para o ${para === 'notion' ? 'Notion' : 'Trello'}`);
-      if (r.url) setTimeout(() => { if (confirm('Enviado! Abrir lá agora?')) open(r.url, '_blank'); }, 50);
+      const uOk = M.urlOk(r.url);
+      if (uOk) setTimeout(() => { if (confirm('Enviado! Abrir lá agora?')) open(uOk, '_blank', 'noopener'); }, 50);
     } catch (e) { M.toast('⚠️ ' + e.message); }
   };
 

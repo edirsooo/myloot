@@ -1,7 +1,7 @@
 #!/bin/sh
 # Abre o MyLoot no Mac e no Linux: liga o servidor (se ainda não estiver ligado) e abre o navegador.
 cd "$(dirname "$0")" || exit 1
-URL="http://127.0.0.1:4321/"
+URL="http://127.0.0.1:${MYLOOT_PORT:-${MOCHILA_PORT:-4321}}/"
 
 # o Node instalado pelo site ou pelo Homebrew nem sempre está no PATH de quem abre pelo ícone
 PATH="$PATH:/usr/local/bin:/opt/homebrew/bin"
@@ -18,6 +18,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 
 if ! vivo; then
+  # O server.js desta pasta seleciona a versão ativa e mantém a pasta de dados original.
   nohup node server.js >"${TMPDIR:-/tmp}/myloot.log" 2>&1 &
   i=0
   while [ $i -lt 30 ]; do sleep 0.3; vivo && break; i=$((i + 1)); done

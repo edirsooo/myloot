@@ -66,8 +66,8 @@
         <input type="text" id="sT" placeholder="Título" value="${esc(titulo || '')}">
         <input type="text" id="sU" placeholder="https://…" value="${esc(url || '')}">
         ${texto ? `<textarea id="sX" style="min-height:70px;font-family:var(--f)">${esc(texto)}</textarea>` : ''}
-        <div class="row" style="align-items:center"><select id="sTy">${M.TYPES.map((t) => `<option value="${t.id}" ${t.id === (url ? 'link' : 'nota') ? 'selected' : ''}>${t.em} ${t.name}</option>`).join('')}</select>
-        <select id="sC"><option value="">Sem categoria</option>${M.db.categories.map((c) => `<option value="${c.id}">${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select></div>
+        <div class="row" style="align-items:center"><select id="sTy">${M.TYPES.map((t) => `<option value="${esc(t.id)}" ${t.id === (url ? 'link' : 'nota') ? 'selected' : ''}>${t.em} ${t.name}</option>`).join('')}</select>
+        <select id="sC"><option value="">Sem categoria</option>${M.db.categories.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select></div>
         <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="no" style="flex:none">Cancelar</button><button class="btn" id="ok" style="flex:none">Salvar</button></div>
       </div>`, { small: true });
     $('#x', m).onclick = M.closeModal; $('#no', m).onclick = M.closeModal;

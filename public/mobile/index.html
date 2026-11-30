@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR" data-visual="voxel" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<title>MyLoot no celular</title>
+<meta name="theme-color" content="#070b18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MyLoot">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/assets/icon-192.png">
+<link rel="apple-touch-icon" href="/assets/icon-192.png">
+<link rel="stylesheet" href="/assets/celular.css">
+</head>
+<body>
+<div id="shell" class="ml-shell">
+  <header id="topo" class="ml-topo">
+    <div class="ml-brand">
+      <img src="/assets/icon-192.png" alt="" width="28" height="28" class="ml-logo">
+      <div class="ml-brand-tx">
+        <h1>MyLoot</h1>
+        <small id="aparelhoInfo">Conectando…</small>
+      </div>
+    </div>
+    <div class="ml-topo-acoes">
+      <span id="connPill" class="ml-pill" hidden></span>
+      <button type="button" id="btnAparencia" class="ml-btn ghost" aria-label="Aparência e aparelho">Aparência</button>
+    </div>
+  </header>
+
+  <div id="offlineBar" class="ml-offline" role="alert" hidden>
+    <div class="ml-offline-tx">
+      <strong>Sem conexão com o computador. Confira o Tailscale e se o MyLoot está aberto.</strong>
+      <small>O que aparece na tela pode estar desatualizado. Seu rascunho continua guardado aqui.</small>
+    </div>
+    <button type="button" id="btnReconectar" class="ml-btn ghost">Tentar reconectar</button>
+  </div>
+
+  <main id="app" class="ml-app">
+    <p class="ml-carregando" role="status">Carregando…</p>
+  </main>
+</div>
+
+<div id="modalOverlay" class="ml-overlay" hidden></div>
+<div id="toasts" class="ml-toasts" role="status" aria-live="polite"></div>
+
+<script src="/assets/celular.js" defer></script>
+</body>
+</html>

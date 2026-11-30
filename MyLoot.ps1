@@ -137,8 +137,12 @@ $mNav.add_Click({ AbrirNoNavegador })
 # clique (ou clique duplo) com o botão esquerdo abre a janela; o direito mostra o menu
 $icone.add_MouseClick({ param($s, $e) if ($e.Button -eq 'Left') { AbrirJanela } })
 $mSair.add_Click({
-  [void](Pedir 'api/shutdown' 'POST' 2000)
+  # o chat pode levar até 23 s para encerrar a IA; esperar a resposta e mostrar o aviso, se vier
+  $r = Pedir 'api/shutdown' 'POST' 30000
   foreach ($h in (JanelasAbertas)) { [MyLootJanela]::Fechar($h) }
+  if ($r -and $r -match '"aviso"') {
+    try { [void][System.Windows.Forms.MessageBox]::Show(($r | ConvertFrom-Json).aviso, 'MyLoot') } catch {}
+  }
   & $encerrar
 })
 
@@ -152,6 +156,10 @@ $timer.add_Tick({
   if ($script:falhas -ge 4) { & $encerrar }
 })
 $timer.Start()
+
+# O Windows está desligando, reiniciando ou saindo da conta: encerra o servidor por bem. Sem isso ele é cortado no meio, e o acesso pelo celular
+# voltaria desligado (o servidor não teria como provar que gravou tudo). O Windows espera poucos segundos, então não aguarda as IAs fecharem.
+[Microsoft.Win32.SystemEvents]::add_SessionEnded({ [void](Pedir 'api/shutdown' 'POST' 4000) })
 
 $icone.Visible = $true
 [System.Windows.Forms.Application]::Run($ctx)

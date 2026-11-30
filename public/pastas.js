@@ -10,6 +10,7 @@
   M.pastaDoItem = (it) => (it.pasta && M.pasta(it.pasta) ? it.pasta : '');
   // todas as pastas dentro de uma (para não deixar mover uma pasta para dentro dela mesma)
   const descendentes = (id) => { const r = new Set(), v = (x) => M.pastasDe(x).forEach((p) => { if (!r.has(p.id)) { r.add(p.id); v(p.id); } }); v(id); return r; };
+  M.pastaComSub = (id) => { const r = descendentes(id); if (id) r.add(id); return r; };
   M.caminhoPasta = (id) => { const c = []; let p = M.pasta(id), n = 0; while (p && n++ < 30) { c.unshift(p.name); p = M.pasta(p.parent); } return c.join(' › '); };
   // opções de <select> com recuo por nível; "fora" tira da lista as pastas proibidas
   M.pastaOpcoes = (sel, fora) => {
@@ -65,6 +66,36 @@
   };
   M.pastaAlterna = (id, fechar) => { const p = M.pasta(id); if (!p) return; p.fechada = fechar == null ? !p.fechada : !!fechar; p.updated = Date.now(); M.save(); M.renderResults(); };
   M.pastasTodas = (fechar) => { const t = Date.now(); lista().forEach((p) => { p.fechada = fechar; p.updated = t; }); M.save(); SFX.play('click'); M.renderResults(); };
+  M.irParaPasta = (pastaId, itemId) => {
+    const it = itemId ? M.db.items.find((i) => i.id === itemId) : null;
+    const pid = pastaId || (it ? M.pastaDoItem(it) : '');
+    let mudou = false;
+    const t = Date.now();
+    let p = M.pasta(pid);
+    const vistos = new Set();
+    while (p && !vistos.has(p.id)) {
+      vistos.add(p.id);
+      if (p.fechada) { p.fechada = false; p.updated = t; mudou = true; }
+      p = M.pasta(p.parent);
+    }
+    const s = M.db.settings, viewMudou = s.view !== 'pastas';
+    s.view = 'pastas';
+    const u = M.ui;
+    Object.assign(u, { q: '', type: '', cat: '', status: '', tag: '', pasta: '', fav: false, ref: false });
+    if (it) u.arq = !!it.arq;
+    u.libMax = Math.max(u.libMax || 0, M.db.items.length);
+    if (mudou || viewMudou) M.save();
+    if (u.page !== 'lib') M.go('lib');
+    else M.render();
+    setTimeout(() => {
+      const box = $('#libres'); if (!box) return;
+      const alvo = (itemId && box.querySelector(`[data-id="${CSS.escape(itemId)}"]`)) || (pid && box.querySelector(`[data-pa="${CSS.escape(pid)}"]`));
+      if (!alvo) return;
+      alvo.classList.add('achada');
+      alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => alvo.classList.remove('achada'), 2200);
+    }, 30);
+  };
   // menu "Mover para pasta" (item e seleção)
   M.pastaMenuItens = (aplicar, atual) => {
     const out = [];

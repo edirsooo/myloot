@@ -11,8 +11,8 @@
     if (!box.isConnected) return; // a pessoa saiu da tela enquanto a lista chegava
     const L = r.conexoes || [];
     const quando = (t) => (t ? new Date(t).toLocaleDateString('pt-BR') : 'nunca');
-    box.innerHTML = `${L.length ? L.map((c) => `<div class="cnx" data-id="${c.id}">
-        <div class="cnx-t"><b>${esc(c.nome)}</b><small>${c.recebidos || 0} ${c.recebidos === 1 ? 'item recebido' : 'itens recebidos'} · último uso: ${quando(c.ultimoUso)}</small></div>
+    box.innerHTML = `${L.length ? L.map((c) => `<div class="cnx" data-id="${esc(c.id)}">
+        <div class="cnx-t"><b>${esc(c.nome)}</b><small>${Number(c.recebidos) || 0} ${c.recebidos === 1 ? 'item recebido' : 'itens recebidos'} · último uso: ${quando(c.ultimoUso)}</small></div>
         <code title="Código desta conexão">${esc(c.codigo.slice(0, 9))}…</code>
         <button class="btn ghost sm" data-a="copiar" style="flex:none">${M.uiIc('copiar', '📋')} Copiar código</button>
         ${M.sw('cnx' + c.id, c.on)}
@@ -42,14 +42,18 @@
   // de onde o item veio (aparece no cartão aberto)
   M.origemHTML = (it) => {
     const o = it.origem; if (!o || !o.app) return '';
-    return `<div class="origem">${M.uiIc("enviar", "📥")} Veio de <b>${esc(o.app)}</b>${o.em ? ' em ' + new Date(o.em).toLocaleDateString('pt-BR') : ''}${o.url ? ` · <a href="${esc(o.url)}" target="_blank" rel="noopener">↗ abrir na origem</a>` : ''}</div>`;
+    const uOk = M.urlAbre(o.url), cru = !uOk && o.url ? String(o.url) : '';
+    return `<div class="origem">${M.uiIc("enviar", "📥")} Veio de <b>${esc(o.app)}</b>${o.em ? ' em ' + new Date(o.em).toLocaleDateString('pt-BR') : ''}${uOk ? ` · <a href="${esc(uOk)}" target="_blank" rel="noopener">↗ abrir na origem</a>` : cru ? ` · <span title="Este tipo de endereço não abre por aqui">${esc(cru)}</span>` : ''}</div>`;
   };
 
   // cartão da ferramenta parceira na tela Ferramentas: só aparece quando o versao.json ligar ("parceiro": {"ligado": true, ...})
   let parceiro = null;
-  M.parceiroCarregar = async () => { try { const v = await M.api('/api/versao'); parceiro = v.parceiro && v.parceiro.ligado && v.parceiro.link ? v.parceiro : null; } catch (_) { parceiro = null; } return parceiro; };
-  M.parceiroHTML = () => (!parceiro ? '' : `<a class="parceiro" href="${esc(parceiro.link)}" target="_blank" rel="noopener">
+  M.parceiroCarregar = async () => { try { const v = await M.api('/api/versao'); parceiro = v.parceiro && v.parceiro.ligado && M.urlOk(v.parceiro.link) ? v.parceiro : null; } catch (_) { parceiro = null; } return parceiro; };
+  M.parceiroHTML = () => {
+    const pLink = parceiro && M.urlOk(parceiro.link);
+    return (!pLink ? '' : `<a class="parceiro" href="${esc(pLink)}" target="_blank" rel="noopener">
       <span class="em">${esc(parceiro.emoji || '🧲')}</span>
       <span class="tx"><b>${esc(parceiro.titulo || '')}</b><small>${esc(parceiro.texto || '')}</small></span>
       <span class="btn sm" style="flex:none">${esc(parceiro.botao || 'Conhecer')} ↗</span></a>`);
+  };
 })();

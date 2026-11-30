@@ -328,7 +328,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
   // para o "Descartar alterações" ou um rascunho antigo não desfazerem o resultado da transcrição
   const emTodas = (it, fn) => {
     fn(it);
-    for (const k of ['_salvo', 'rascunho']) if (it[k]) { try { const o = JSON.parse(it[k]); fn(o); it[k] = M.rasc.foto(o); } catch (_) {} }
+    for (const k of ['_salvo', 'rascunho']) if (it[k] && M.rasc.confere(it, it[k])) { try { const o = JSON.parse(it[k]); fn(o); it[k] = M.rasc.foto(o); } catch (_) {} }
   };
   const emCurso = new Set(); // itens sendo transcritos agora (a fila e o "Tentar de novo" não pegam o mesmo)
   // transcreve o áudio guardado no item; devolve '' se deu certo ou o motivo do erro

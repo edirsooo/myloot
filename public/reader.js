@@ -93,7 +93,9 @@
   M.openReader = async (att) => {
     let text = '';
     try {
-      const buf = await (await fetch('/anexos/' + encodeURIComponent(att.file))).arrayBuffer();
+      const r = await fetch('/anexos/' + encodeURIComponent(att.file));
+      if (!r.ok) { const j = await r.json().catch(() => ({})); return M.toast('⚠️ ' + (j.erro || 'Não consegui abrir o arquivo.')); } // sem isso, a mensagem de erro apareceria como se fosse o texto
+      const buf = await r.arrayBuffer();
       try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { text = new TextDecoder('windows-1252').decode(buf); }   // .txt antigo do Windows
       text = text.replace(/^﻿/, '');
     } catch (e) { return M.toast('⚠️ Não consegui abrir o arquivo.'); }

@@ -13,7 +13,7 @@ function req(method, host, pth, headers, body) {
       rs.on('end', () => {
         const txt = Buffer.concat(parts).toString('utf8');
         let j = null; try { j = JSON.parse(txt); } catch (_) {}
-        ok({ st: rs.statusCode, j, txt });
+        ok({ st: rs.statusCode, j, txt, headers: rs.headers });
       });
     });
     rq.on('timeout', () => rq.destroy(new Error('Demorou demais. Tente de novo.')));
@@ -174,12 +174,12 @@ async function trelloCapa(cfg, id) {
   return r;
 }
 async function trelloCartao(cfg, id) {
-  const j = await tr(cfg, 'GET', '/cards/' + tId(id), { fields: 'name,desc,due,dueComplete,idList,idLabels,idMembers,shortUrl,idBoard,cover,dateLastActivity', checklists: 'all', attachments: 'true', attachment_fields: 'name,url,isUpload,date', actions: 'commentCard', actions_limit: '40' });
+  const j = await tr(cfg, 'GET', '/cards/' + tId(id), { fields: 'name,desc,due,dueComplete,idList,idLabels,idMembers,shortUrl,idBoard,cover,dateLastActivity', checklists: 'all', attachments: 'true', attachment_fields: 'name,url,isUpload,date,bytes,mimeType', actions: 'commentCard', actions_limit: '40' });
   return {
     capa: (j.cover || {}).color || '', capaCheia: (j.cover || {}).size === 'full', capaImg: (j.cover || {}).idAttachment || false, ativ: j.dateLastActivity || '',
     id: j.id, nome: j.name, desc: j.desc || '', prazo: j.due || '', feito: !!j.dueComplete, lista: j.idList, quadro: j.idBoard, etiquetas: j.idLabels || [], membros: j.idMembers || [], url: j.shortUrl,
     checklists: (j.checklists || []).map((c) => ({ id: c.id, nome: c.name, itens: (c.checkItems || []).sort((a, b) => a.pos - b.pos).map((i) => ({ id: i.id, nome: i.name, ok: i.state === 'complete' })) })),
-    anexos: (j.attachments || []).map((a) => ({ id: a.id, nome: a.name, url: a.url, upload: !!a.isUpload })),
+    anexos: (j.attachments || []).map((a) => ({ id: a.id, nome: a.name, url: a.url, upload: !!a.isUpload, bytes: a.bytes, mime: a.mimeType })),
     comentarios: (j.actions || []).map((a) => ({ id: a.id, texto: (a.data || {}).text || '', quem: (a.memberCreator || {}).fullName || '', quando: a.date })),
   };
 }
@@ -228,7 +228,13 @@ const NID = /^[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0
 const nId = (x) => { x = String(x || ''); if (!NID.test(x)) throw new Error('Base, página ou bloco inválido.'); return x; };
 async function nt(tok, method, pth, body) {
   if (!tok) throw new Error('Conecte o seu Notion primeiro.');
-  const r = await req(method, 'api.notion.com', '/v1' + pth, nh(tok), body);
+  const pedir = () => req(method, 'api.notion.com', '/v1' + pth, nh(tok), body);
+  let r = await pedir();
+  const retry = r.headers?.['retry-after'];
+  if (method === 'GET' && r.st === 429 && /^\d+(\.\d+)?$/.test(retry) && Number(retry) <= 5) {
+    await new Promise((ok) => setTimeout(ok, Number(retry) * 1000));
+    r = await pedir();
+  }
   if (r.st === 404) throw new Error('Não achei isso no Notion. No Notion, abra a página ou base → ••• → Conexões → adicione a integração.');
   if (r.st !== 200) throw nErr(r);
   return r.j;
@@ -236,6 +242,19 @@ async function nt(tok, method, pth, body) {
 const plano = (a) => (a || []).map((t) => t.plain_text || '').join('');
 const icone = (o) => (o && o.icon && o.icon.type === 'emoji' ? o.icon.emoji : '');
 const nomeDe = (o) => (o.object === 'database' ? plano(o.title) : titulo(o)) || 'Sem título';
+const paiDe = ({ parent: p }) => p && p.type !== 'workspace' ? { tipo: p.type, id: p[p.type] || '' } : null;
+function rich(a) {
+  return (a || []).map((r) => {
+    const o = { t: r.plain_text || '' }, href = r.href || r.text?.link?.url;
+    if (/^(https?:\/\/|\/(?![\/\\]))/i.test(href || '')) o.href = href;
+    const f = r.annotations || {};
+    for (const [chave, flag] of Object.entries({ b: 'bold', i: 'italic', s: 'strikethrough', c: 'code', u: 'underline' })) {
+      if (f[flag]) o[chave] = true;
+    }
+    if (f.color && f.color !== 'default') o.cor = f.color;
+    return o;
+  });
+}
 // valor de uma propriedade em formato simples (o app só precisa mostrar e editar os tipos comuns)
 function valor(p) {
   if (!p) return null;
@@ -251,6 +270,15 @@ function valor(p) {
     case 'relation': return (p.relation || []).length;
     case 'files': return (p.files || []).length;
     case 'formula': { const f = p.formula || {}; return f.type === 'date' ? (f.date ? f.date.start : '') : f[f.type]; }
+    case 'rollup': {
+      const r = p.rollup || {};
+      if (r.type === 'number') return r.number;
+      if (r.type === 'date') return r.date ? [r.date.start, r.date.end].filter(Boolean).join(' → ') : '';
+      if (r.type === 'array') return (r.array || []).flatMap((item) => valor(item)).map((x) =>
+        x && typeof x === 'object' ? (x.nome || [x.ini, x.fim].filter(Boolean).join(' → ')) : x
+      ).filter((x) => x != null && x !== '').join(', ');
+      return null;
+    }
     case 'created_time': case 'last_edited_time': return p[p.type];
     case 'unique_id': return p.unique_id ? (p.unique_id.prefix ? p.unique_id.prefix + '-' : '') + p.unique_id.number : '';
     default: return null;
@@ -269,7 +297,7 @@ async function notionLista(tok) {
     const j = await nt(tok, 'POST', '/search', Object.assign({ page_size: 100, sort: { direction: 'descending', timestamp: 'last_edited_time' } }, cursor ? { start_cursor: cursor } : {}));
     j.results.forEach((o) => {
       if (o.archived || o.in_trash) return;
-      const x = { id: o.id, nome: nomeDe(o), icone: icone(o), url: o.url, editado: o.last_edited_time };
+      const x = { id: o.id, nome: nomeDe(o), icone: icone(o), url: o.url, editado: o.last_edited_time, parent: paiDe(o) };
       if (o.object === 'database') out.bases.push(x);
       else if (!o.parent || o.parent.type !== 'database_id') out.paginas.push(x);
     });
@@ -278,38 +306,74 @@ async function notionLista(tok) {
   }
   return out;
 }
-async function notionBase(tok, id) {
-  const db = await nt(tok, 'GET', '/databases/' + nId(id));
+async function notionBase(tok, id, cursor) {
+  id = nId(id);
+  const db = await nt(tok, 'GET', '/databases/' + id);
   const props = Object.entries(db.properties || {}).map(([nome, p]) => ({ nome, tipo: p.type, opcoes: ((p[p.type] || {}).options || []).map((o) => ({ nome: o.name, cor: o.color })) }));
-  const linhas = []; let cursor, mais = false;
+  const linhas = [];
   for (let i = 0; i < 5; i++) { // até 500 linhas
     const j = await nt(tok, 'POST', '/databases/' + id + '/query', Object.assign({ page_size: 100 }, cursor ? { start_cursor: cursor } : {}));
     j.results.forEach((pg) => { if (!pg.archived && !pg.in_trash) linhas.push(linha(pg)); });
-    mais = !!j.has_more; if (!j.has_more) break; cursor = j.next_cursor;
+    cursor = j.has_more ? j.next_cursor : null;
+    if (!cursor) break;
   }
-  return { base: { id: db.id, nome: plano(db.title) || 'Sem título', icone: icone(db), url: db.url }, props, linhas, mais };
+  return { base: { id: db.id, nome: plano(db.title) || 'Sem título', icone: icone(db), url: db.url }, props, linhas, mais: !!cursor, nextCursor: cursor };
 }
 function bloco(b) {
   const t = b.type, d = b[t] || {};
   const o = { id: b.id, tipo: t, texto: plano(d.rich_text), filhos: !!b.has_children };
   if (t === 'to_do') o.ok = !!d.checked;
   if (t === 'code') o.lingua = d.language || '';
-  if (t === 'callout') o.icone = icone(d);
+  if (d.rich_text) o.rt = rich(d.rich_text);
+  if (t === 'callout') { o.icone = icone(d); o.cor = d.color || 'default'; }
+  if (t === 'equation') o.texto = d.expression || '';
+  if (t === 'table') { o.largura = d.table_width || 0; o.cabCol = !!d.has_column_header; o.cabLin = !!d.has_row_header; }
+  if (t === 'table_row') o.celulas = (d.cells || []).map(rich);
   if (t === 'child_page' || t === 'child_database') o.texto = d.title || '';
-  if (t === 'image' || t === 'video' || t === 'file' || t === 'pdf') { o.url = d.type === 'external' ? (d.external || {}).url : (d.file || {}).url; o.texto = plano(d.caption); }
-  if (t === 'bookmark' || t === 'link_preview' || t === 'embed') o.url = d.url || '';
+  if (['image', 'video', 'file', 'pdf'].includes(t)) {
+    o.tipoArq = d.type || ''; o.nome = d.name || ''; o.url = (d[d.type] || {}).url;
+    o.texto = plano(d.caption); o.rt = rich(d.caption);
+  }
+  if (['bookmark', 'link_preview', 'embed'].includes(t)) {
+    o.url = d.url || ''; o.texto = plano(d.caption); o.rt = rich(d.caption);
+  }
   return o;
 }
-async function notionPagina(tok, id) {
-  const pg = await nt(tok, 'GET', '/pages/' + nId(id));
-  const blocos = []; let cursor, mais = false;
-  for (let i = 0; i < 10; i++) { // até 1.000 blocos; passou disso, a tela avisa
+async function lerBlocos(tok, id, cursor, maxPags) {
+  const blocos = [];
+  for (let i = 0; i < maxPags; i++) {
     const j = await nt(tok, 'GET', '/blocks/' + id + '/children?page_size=100' + (cursor ? '&start_cursor=' + encodeURIComponent(cursor) : ''));
     j.results.forEach((b) => blocos.push(bloco(b)));
-    mais = !!j.has_more; if (!j.has_more) break; cursor = j.next_cursor;
+    cursor = j.has_more ? j.next_cursor : null;
+    if (!cursor) break;
   }
+  return { blocos, mais: !!cursor, nextCursor: cursor };
+}
+async function preencherLayout(tok, blocos, limite) {
+  // Uma página por bloco estrutural. As demais ficam disponíveis sob demanda.
+  for (const b of blocos) {
+    if (!limite.restam || !b.filhos || !['column_list', 'column', 'table'].includes(b.tipo)) continue;
+    limite.restam--;
+    let filhos;
+    try { filhos = await lerBlocos(tok, nId(b.id), null, 1); }
+    catch (_) { continue; } // o bloco ainda pode ser aberto sob demanda
+    b._filhos = filhos.blocos; b.nextCursor = filhos.nextCursor;
+    await preencherLayout(tok, b._filhos, limite);
+  }
+}
+async function notionBlocos(tok, id, cursor) {
+  const leitura = await lerBlocos(tok, nId(id), cursor, 3);
+  await preencherLayout(tok, leitura.blocos, { restam: 25 });
+  return leitura;
+}
+async function notionPagina(tok, id) {
+  id = nId(id);
+  const pg = await nt(tok, 'GET', '/pages/' + id);
+  const leitura = await lerBlocos(tok, id, null, 10);
+  await preencherLayout(tok, leitura.blocos, { restam: 25 });
   const tipos = {}; for (const [k, v] of Object.entries(pg.properties || {})) tipos[k] = v.type;
-  return Object.assign(linha(pg), { base: pg.parent && pg.parent.type === 'database_id' ? pg.parent.database_id : '', tipos, blocos, mais });
+  const parent = paiDe(pg);
+  return Object.assign(linha(pg), leitura, { parent, base: parent?.tipo === 'database_id' ? parent.id : '', tipos });
 }
 // valor do app → formato do Notion, só para os tipos que dá para editar
 function propNotion(tipo, v) {
@@ -356,4 +420,42 @@ async function notionAcao(tok, b) {
 // o destino escolhido existe para esta conta? (lista do Trello ou página do Notion)
 const trelloListaOk = (cfg, id) => tr(cfg, 'GET', '/lists/' + tId(id), { fields: 'id' });
 const notionPaginaOk = (tok, id) => nt(tok, 'GET', '/pages/' + nId(id));
-module.exports = { trelloListaOk, notionPaginaOk, notionPaginas, notionEnviar, trelloListas, trelloEnviar, trelloEu, trelloQuadros, trelloQuadro, trelloCartao, trelloAcao, trelloCapa, notionEu, notionLista, notionBase, notionPagina, notionAcao };
+async function notionPaginaVideo(tok, id) {
+  const pg = await notionPaginaOk(tok, id);
+  const anexos = [], blocos = [], subpaginas = [];
+  const anexo = (d, id, nome) => {
+    const arquivo = d[d.type];
+    if (!arquivo || !arquivo.url) return;
+    let nomeUrl;
+    try { nomeUrl = decodeURIComponent(new URL(arquivo.url).pathname.split('/').pop()); } catch (_) {}
+    anexos.push({ id, nome: d.name || nomeUrl || nome, url: arquivo.url, upload: d.type === 'file', expiryTime: d.file?.expiry_time || null });
+  };
+  for (const [nome, p] of Object.entries(pg.properties || {})) {
+    if (p.type === 'files') (p.files || []).forEach((d, i) => anexo(d, p.id + ':' + i, nome));
+  }
+  let chamadas = 0;
+  async function filhos(parent, nivel) {
+    let cursor;
+    do {
+      if (chamadas++ >= 30 || blocos.length >= 1000) return;
+      const j = await nt(tok, 'GET', '/blocks/' + nId(parent) + '/children?page_size=100' + (cursor ? '&start_cursor=' + encodeURIComponent(cursor) : ''));
+      for (const b of j.results.slice(0, 1000 - blocos.length)) {
+        if (blocos.length >= 1000) break;
+        const d = b[b.type] || {};
+        const o = bloco(b);
+        if (['audio', 'image', 'video', 'pdf', 'file'].includes(b.type)) {
+          anexo(d, b.id, plano(d.caption) || b.type);
+          o.texto = plano(d.caption);
+        }
+        if (b.type === 'child_page') subpaginas.push({ id: b.id, nome: d.title });
+        if (b.type === 'bookmark' && d.url) anexos.push({ id: b.id, nome: plano(d.caption) || 'Link', url: d.url, upload: false });
+        blocos.push(o);
+        if (nivel < 3 && b.has_children && !['child_page', 'child_database'].includes(b.type)) await filhos(b.id, nivel + 1);
+      }
+      cursor = j.has_more && j.next_cursor;
+    } while (cursor);
+  }
+  await filhos(pg.id, 1);
+  return { ...linha(pg), blocos, anexos, subpaginas };
+}
+module.exports = { trelloListaOk, notionPaginaOk, notionPaginas, notionEnviar, trelloListas, trelloEnviar, trelloEu, trelloQuadros, trelloQuadro, trelloCartao, trelloAcao, trelloCapa, notionEu, notionLista, notionBase, notionPagina, notionBlocos, notionPaginaVideo, notionAcao };

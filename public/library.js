@@ -5,19 +5,30 @@
   const hex = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#8b5cf6');
   const POR_VEZ = 200; // cartões desenhados de cada vez (com milhares de itens a tela travava)
   const sel = new Set(); // itens marcados no modo "Selecionar vários"
-  const progress = (it) => it.checklist.length ? Math.round((it.checklist.filter((c) => c.done).length / it.checklist.length) * 100) : -1;
+  const progress = (it) => it.checklist.length ? Math.round((it.checklist.filter((c) => c && c.done).length / it.checklist.length) * 100) : -1;
+  const buscaCaminho = (s) => s.replace(/\s*(?:›|\/|\\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
 
   M.filtered = () => {
     const u = M.ui, q = M.norm(u.q);
+    const termosDaPasta = buscaCaminho(q);
     let L = M.db.items.filter((it) => {
       if (u.type && it.type !== u.type) return false;
       if (u.cat && it.cat !== u.cat) return false;
       if (u.status && it.status !== u.status) return false;
       if (u.tag && !it.tags.includes(u.tag)) return false;
+      if (u.pasta === '_sem') { if (M.pastaDoItem && M.pastaDoItem(it)) return false; }
+      else if (u.pasta && M.pasta && M.pasta(u.pasta)) {
+        const ps = M.pastaComSub ? M.pastaComSub(u.pasta) : new Set([u.pasta]);
+        if (!ps.has(M.pastaDoItem(it))) return false;
+      }
       if (u.fav && !it.fav) return false;
       if (u.ref && !it.origem) return false;
       if (!!it.arq !== !!u.arq) return false; // arquivado só aparece no filtro "Arquivados"
-      if (q && !M.norm(it.title + ' ' + it.desc + ' ' + it.content + ' ' + it.tags.join(' ') + ' ' + it.attachments.map((a) => a.name).join(' ')).includes(q)) return false;
+      if (q) {
+        const texto = [it.title, it.desc, it.content, ...it.tags, ...it.attachments.map((a) => a.name)].join(' ');
+        const caminho = buscaCaminho(M.norm(M.caminhoPasta(M.pastaDoItem(it))));
+        if (!M.norm(texto).includes(q) && !(termosDaPasta && caminho.includes(termosDaPasta))) return false;
+      }
       return true;
     });
     const { k, d } = u.sort;
@@ -116,12 +127,16 @@
     const st = M.statusDe(it.status), st0 = M.STATUS[0];
     const preview = it.desc || (it.type === 'link' ? it.content : it.content);
     const col = cat ? `<div class="colec">${esc(cat.icon)} ${esc(cat.name)}</div>` : '';
-    const meta = `${it.rascunho ? '<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">📝 rascunho</span>' : ''}${view === 'list' && cat ? `<span class="tag">${esc(cat.icon)} ${esc(cat.name)}</span>` : ''}${st !== st0 ? `<span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span>` : ''}${it.tags.slice(0, 2).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}${it.date ? `<span class="mi">${M.ic('data', 14)} ${M.fmtDate(it.date)}</span>` : ''}${it.attachments.length ? `<span class="mi" title="Anexos">${M.ic('clipe', 14)} ${it.attachments.length}</span>` : ''}`;
+    const pId = M.pastaDoItem ? M.pastaDoItem(it) : '', pObj = pId && M.pasta ? M.pasta(pId) : null;
+    const pastaTag = pObj && M.db.settings.view !== 'pastas'
+      ? `<button type="button" class="tag pasta-tag" data-irpasta="${esc(pId)}" data-itemid="${esc(it.id)}" title="Localizar na pasta: ${esc(M.caminhoPasta ? M.caminhoPasta(pId) : pObj.name)}">📁 ${esc(pObj.name || '')}</button>`
+      : '';
+    const meta = `${it.rascunho ? '<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">📝 rascunho</span>' : ''}${view === 'list' && cat ? `<span class="tag">${esc(cat.icon)} ${esc(cat.name)}</span>` : ''}${pastaTag}${st !== st0 ? `<span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span>` : ''}${it.tags.slice(0, 2).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}${it.date ? `<span class="mi">${M.ic('data', 14)} ${M.fmtDate(it.date)}</span>` : ''}${it.attachments.length ? `<span class="mi" title="Anexos">${M.ic('clipe', 14)} ${it.attachments.length}</span>` : ''}`;
     const nomeIt = esc(it.title || 'item sem título');
     // no modo de seleção o cartão mostra a caixinha; fora dele, a estrela e o botão "⋯" (as mesmas ações do clique direito, para o toque)
     const fav = M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? M.uiIc('check', '✔', { size: 14 }) : ''}</span>`
-      : `<button class="favbtn ${it.fav ? 'on' : ''}" data-fav="${it.id}" title="Favorito" aria-label="${it.fav ? 'Tirar dos favoritos' : 'Favoritar'}: ${nomeIt}">${M.uiIc(it.fav ? 'estrela-cheia' : 'estrela', '⭐', { size: 16 })}</button><button class="maisbtn" data-mais="${it.id}" title="Mais ações" aria-label="Mais ações de ${nomeIt}">${M.uiIc('mais', '⋯', { size: 16 })}</button>`;
-    const at = `tabindex="0" role="button" aria-label="${M.ui.selModo ? 'Selecionar' : 'Abrir'} ${nomeIt}" data-id="${it.id}"`, cls = `card${sel.has(it.id) ? ' sel' : ''}${it.arq ? ' arq' : ''}`;
+      : `<button class="favbtn ${it.fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="Favorito" aria-label="${it.fav ? 'Tirar dos favoritos' : 'Favoritar'}: ${nomeIt}">${M.uiIc(it.fav ? 'estrela-cheia' : 'estrela', '⭐', { size: 16 })}</button><button class="maisbtn" data-mais="${esc(it.id)}" title="Mais ações" aria-label="Mais ações de ${nomeIt}">${M.uiIc('mais', '⋯', { size: 16 })}</button>`;
+    const at = `tabindex="0" role="button" aria-label="${M.ui.selModo ? 'Selecionar' : 'Abrir'} ${nomeIt}" data-id="${esc(it.id)}"`, cls = `card${sel.has(it.id) ? ' sel' : ''}${it.arq ? ' arq' : ''}`;
     if (view === 'list') {
       return `<div class="${cls}" style="--c:${hex(t.color)}" draggable="true" ${at}><div class="top"><span class="badge">${t.em} ${t.name}</span></div>${anxPrevHTML(it, 'list')}<div class="mid"><h3>${esc(it.title || 'Sem título')}</h3></div><div class="meta">${meta}</div>${fav}</div>`;
     }
@@ -129,7 +144,7 @@
   }
 
   // filtros ligados agora (para dizer "o filtro escondeu" em vez de "não tem nada")
-  const filtrando = () => { const u = M.ui; return !!(u.q || u.type || u.cat || u.status || u.tag || u.fav || u.ref || u.arq); };
+  const filtrando = () => { const u = M.ui; return !!(u.q || u.type || u.cat || u.status || u.tag || u.pasta || u.fav || u.ref || u.arq); };
   function emptyHTML() {
     if (filtrando()) return `<div class="empty"><div class="big">🔎</div><h3>Nenhum item com estes filtros</h3><p>${M.ui.arq ? 'Você está vendo só os arquivados.' : 'Seus itens continuam guardados: é o filtro que está escondendo.'}</p><button class="btn" data-limpa style="margin-top:12px">✖ Limpar filtros</button></div>`;
     return `<div class="empty"><div class="big">🕳️</div><h3>Sua Biblioteca ainda está vazia</h3><p>Crie o primeiro item ou arraste um arquivo para a janela.</p><button class="btn" data-novo style="margin-top:12px">＋ Novo item</button></div>`;
@@ -140,7 +155,7 @@
     const s = M.ui.sort;
     return `<table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}">${n} ${s.k === k ? (s.d > 0 ? '▲' : '▼') : ''}</th>`).join('')}</tr></thead><tbody>${L.map((it) => {
       const t = M.type(it.type), c = M.cat(it.cat), st = M.statusDe(it.status);
-      return `<tr data-id="${it.id}" tabindex="0" role="button" class="${sel.has(it.id) ? 'sel' : ''}"><td>${M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span> ` : ''}${it.fav ? '⭐ ' : ''}<b>${esc(it.title || 'Sem título')}</b></td><td><span class="badge" style="--c:${t.color}">${t.em} ${t.name}</span></td><td>${c ? esc(c.icon + ' ' + c.name) : '<span class="tdate">—</span>'}</td><td><span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span></td><td>${it.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join(' ')}</td><td class="tdate">${M.fmtDate(it.date)}</td><td class="tdate">${new Date(it.updated).toLocaleDateString('pt-BR')}</td></tr>`;
+      return `<tr data-id="${esc(it.id)}" tabindex="0" role="button" class="${sel.has(it.id) ? 'sel' : ''}"><td>${M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span> ` : ''}${it.fav ? '⭐ ' : ''}<b>${esc(it.title || 'Sem título')}</b></td><td><span class="badge" style="--c:${t.color}">${t.em} ${t.name}</span></td><td>${c ? esc(c.icon + ' ' + c.name) : '<span class="tdate">—</span>'}</td><td><span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span></td><td>${it.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join(' ')}</td><td class="tdate">${M.fmtDate(it.date)}</td><td class="tdate">${new Date(it.updated).toLocaleDateString('pt-BR')}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
@@ -179,15 +194,16 @@
     const u = M.ui, s = M.db.settings;
     if (!u._ordLida) { u._ordLida = true; if (s.libOrdem && s.libOrdem.k) u.sort = { k: String(s.libOrdem.k), d: s.libOrdem.d === 1 ? 1 : -1 }; } // a ordem escolhida volta ao abrir o MyLoot
     const v = $('#view');
+    if (u.pasta && u.pasta !== '_sem' && M.pasta && !M.pasta(u.pasta)) u.pasta = '';
     const vivos = M.db.items.filter((i) => !!i.arq === !!u.arq), nArq = M.db.items.filter((i) => i.arq).length;
     if (u.arq && !nArq) u.arq = false;
     const count = (id) => vivos.filter((i) => i.type === id).length;
-    const nFilt = [u.cat, u.status, u.tag, u.fav, u.ref, u.arq, u.selModo].filter(Boolean).length; // no celular, o botão Filtros mostra quantos estão ligados
+    const nFilt = [u.cat, u.status, u.tag, u.pasta, u.fav, u.ref, u.arq, u.selModo].filter(Boolean).length; // no celular, o botão Filtros mostra quantos estão ligados
     v.innerHTML = `
       <p class="pg-sub">Seus materiais guardados: prompts, PDFs, instruções, links e notas. Clique num cartão para abrir.</p>
       <div class="lib-topo"><div class="hotbar" id="hotbar" data-lab="Tipo">
         <div class="slot ${!u.type ? 'on' : ''}" data-type="" tabindex="0" role="button">${M.uiIc('lib', '📦')} Tudo <span class="n">${vivos.length}</span></div>
-        ${M.TYPES.map((t) => `<div class="slot ${u.type === t.id ? 'on' : ''}" data-type="${t.id}" style="--c:${t.color}" tabindex="0" role="button">${t.em} ${t.name} <span class="n">${count(t.id)}</span></div>`).join('')}
+        ${M.TYPES.map((t) => `<div class="slot ${u.type === t.id ? 'on' : ''}" data-type="${esc(t.id)}" style="--c:${t.color}" tabindex="0" role="button">${t.em} ${t.name} <span class="n">${count(t.id)}</span></div>`).join('')}
       ${M.opcBtn('itemTypes')}</div>
         <div class="lib-ver">${s.view === 'board' ? `<select id="fby" title="Colunas do quadro"><option value="status" ${s.boardBy === 'status' ? 'selected' : ''}>Colunas: status</option><option value="cat" ${s.boardBy === 'cat' ? 'selected' : ''}>Colunas: categoria</option><option value="type" ${s.boardBy === 'type' ? 'selected' : ''}>Colunas: tipo</option></select>` : ''}
         <select id="fso" title="Ordem dos itens" aria-label="Ordem dos itens">${[['updated:-1', '🕘 Mexidos por último'], ['created:-1', '🆕 Mais novos'], ['created:1', '📜 Mais antigos'], ['title:1', '🔤 Nome (A–Z)'], ['ord:1', '✋ Minha ordem']].map(([v, n]) => `<option value="${v}" ${v === u.sort.k + ':' + u.sort.d ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -196,9 +212,10 @@
       <div class="toolbar barra ${u.filtAberto ? '' : 'fechado'}" data-lab="Filtrar">
         <input class="search" id="fq" type="search" placeholder="Filtrar esta lista…" value="${esc(u.q)}">
         <button type="button" class="btn ghost sm" id="filtBt" aria-expanded="${!!u.filtAberto}" title="Mostrar ou esconder categoria, status, etiqueta e favoritos">${M.uiIc('filtro', '⚙️')} Filtros${nFilt ? ` <span class="n">${nFilt}</span>` : ''}</button>
-        <select id="fcat"><option value="">Todas as categorias</option>${M.db.categories.map((c) => `<option value="${c.id}" ${u.cat === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select>
+        <select id="fcat"><option value="">Todas as categorias</option>${M.db.categories.map((c) => `<option value="${esc(c.id)}" ${u.cat === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select>
         <select id="fst"><option value="">Qualquer status</option>${M.STATUS.map((x) => `<option value="${esc(x.id)}" ${u.status === x.id ? 'selected' : ''}>${esc(x.em)} ${esc(x.name)}</option>`).join('')}</select>${M.opcBtn('itemStatus')}
         <select id="ftag"><option value="">Todas as etiquetas</option>${M.allTags().map((x) => `<option ${u.tag === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+        ${(M.db.pastas || []).length || u.pasta ? `<select id="fpasta" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option><option value="_sem" ${u.pasta === '_sem' ? 'selected' : ''}>📦 Fora de pastas</option>${M.pastaOpcoes(u.pasta)}</select>` : ''}
         ${M.sw('ffav', u.fav, M.uiIc('estrela-cheia', '⭐') + ' Favoritos', 'Mostra só os itens marcados com estrela.')}
         ${M.db.items.some((i) => i.origem) ? M.sw('fref', u.ref, M.uiIc('baixar', '📥') + ' Recebidos', 'Mostra só o que chegou de outro programa pelas Conexões.') : ''}
         ${nArq ? M.sw('farq', u.arq, `${M.uiIc('arquivar', '📦')} Arquivados <span class="n">${nArq}</span>`, 'Itens que você arquivou: saem da lista do dia a dia, mas continuam guardados. Clique com o botão direito (ou no ⋯) para desarquivar.') : ''}
@@ -214,7 +231,7 @@
     $('#hotbar').onclick = (e) => { const x = e.target.closest('.slot'); if (!x) return; u.type = x.dataset.type; u.libMax = 0; SFX.play('click'); M.render(); };
     const rr = () => {
       u.libMax = 0; M.renderResults();
-      const n = [u.cat, u.status, u.tag, u.fav, u.ref, u.arq, u.selModo].filter(Boolean).length;
+      const n = [u.cat, u.status, u.tag, u.pasta, u.fav, u.ref, u.arq, u.selModo].filter(Boolean).length;
       if ($('#filtBt')) $('#filtBt').innerHTML = M.uiIc('filtro', '⚙️') + ' Filtros' + (n ? ` <span class="n">${n}</span>` : '');
     };
     let tq = 0; // filtro por texto espera uma pausa curta na digitação
@@ -222,6 +239,7 @@
     $('#fcat').onchange = (e) => { u.cat = e.target.value; rr(); };
     $('#fst').onchange = (e) => { u.status = e.target.value; rr(); };
     $('#ftag').onchange = (e) => { u.tag = e.target.value; rr(); };
+    if ($('#fpasta')) $('#fpasta').onchange = (e) => { u.pasta = e.target.value; rr(); };
     $('#ffav').onchange = (e) => { u.fav = e.target.checked; rr(); };
     if ($('#fref')) $('#fref').onchange = (e) => { u.ref = e.target.checked; rr(); };
     if ($('#farq')) $('#farq').onchange = (e) => { u.arq = e.target.checked; sel.clear(); M.render(); };
@@ -238,9 +256,11 @@
     const res = $('#libres');
     res.onclick = (e) => {
       if (s.view === 'pastas' && M.pastasClique(e)) return;
-      if (e.target.closest('[data-limpa]')) { Object.assign(u, { q: '', type: '', cat: '', status: '', tag: '', fav: false, ref: false, arq: false }); return M.render(); }
+      if (e.target.closest('[data-limpa]')) { Object.assign(u, { q: '', type: '', cat: '', status: '', tag: '', pasta: '', fav: false, ref: false, arq: false }); return M.render(); }
       if (e.target.closest('[data-novo]')) return M.novoComModelo();
       if (e.target.closest('[data-libmais]')) { u.libMax = (u.libMax || POR_VEZ) + POR_VEZ; return M.renderResults(); }
+      const irP = e.target.closest('[data-irpasta]');
+      if (irP) { e.stopPropagation(); M.irParaPasta(irP.dataset.irpasta, irP.dataset.itemid); return; }
       const fav = e.target.closest('[data-fav]');
       if (fav) { e.stopPropagation(); M.toggleFav(fav.dataset.fav); return; }
       const mais = e.target.closest('[data-mais]');
@@ -293,7 +313,7 @@
     const n = sel.size, L = M.filtered();
     b.innerHTML = `<b>${n ? n + (n === 1 ? ' selecionado' : ' selecionados') : 'Clique nos itens para marcar'}</b>
       <button class="btn ghost sm" data-s="todos">${n === L.length && n ? 'Desmarcar todos' : 'Marcar todos (' + L.length + ')'}</button>
-      <select data-sv="cat" ${n ? '' : 'disabled'} aria-label="Mover os selecionados para uma categoria"><option value="-">📂 Mover para…</option><option value="">📦 Sem categoria</option>${M.db.categories.map((c) => `<option value="${c.id}">${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select>
+      <select data-sv="cat" ${n ? '' : 'disabled'} aria-label="Mover os selecionados para uma categoria"><option value="-">📂 Mover para…</option><option value="">📦 Sem categoria</option>${M.db.categories.map((c) => `<option value="${esc(c.id)}">${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select>
       <select data-sv="status" ${n ? '' : 'disabled'} aria-label="Mudar o status dos selecionados"><option value="-">🏷️ Status…</option>${M.STATUS.map((x) => `<option value="${esc(x.id)}">${esc(x.em)} ${esc(x.name)}</option>`).join('')}</select>
       <select data-sv="pasta" ${n ? '' : 'disabled'} aria-label="Mover os selecionados para uma pasta"><option value="-">📁 Pasta…</option><option value="">📦 Fora de pastas</option>${M.pastaOpcoes('')}</select>
       <button class="btn ghost sm" data-s="tag" ${n ? '' : 'disabled'}>＃ Etiquetar</button>
@@ -376,8 +396,11 @@
     const ordem = M.ui.sort.k === 'ord' && M.ui.page === 'lib' ? (() => { const L = M.filtered(), i = L.indexOf(it); return [...(i > 0 ? [{ icone: 'subir', em: '⬆', t: 'Subir na minha ordem', fn: () => M.ordemMover(it.id, L[i - 1].id, false) }, { icone: 'topo', em: '⏫', t: 'Para o começo', fn: () => M.ordemMover(it.id, '_ini') }] : []), ...(i >= 0 && i < L.length - 1 ? [{ icone: 'descer', em: '⬇', t: 'Descer na minha ordem', fn: () => M.ordemMover(it.id, L[i + 1].id, true) }] : [])]; })() : [];
     const cats = M.db.categories.filter((c) => c.id !== it.cat).map((c) => ({ em: c.icon, t: c.name, fn: () => { it.cat = c.id; it.updated = Date.now(); M.save(); SFX.play('drop'); M.render(); } }));
     if (it.cat) cats.unshift({ icone: 'lib', em: '📦', t: 'Sem categoria', fn: () => { it.cat = ''; it.updated = Date.now(); M.save(); M.render(); } });
+    const pastaAtual = M.pastaDoItem ? M.pastaDoItem(it) : '';
     M.ctxMenu(e, [
       { icone: 'pasta-aberta', em: '📂', t: 'Abrir', fn: () => M.openItem(it.id) },
+      ...(pastaAtual ? [{ icone: 'pasta', em: '📍', t: 'Localizar na pasta', fn: () => M.irParaPasta(pastaAtual, it.id) }] : []),
+      { icone: 'ia', em: '💬', t: 'Anexar à conversa de IA', fn: () => M.iaAnexarContexto && M.iaAnexarContexto(it) },
       ...ordem,
       { icone: 'copiar', em: '📋', t: 'Copiar conteúdo', fn: () => M.copyItem(it) },
       { icone: 'estrela', em: '⭐', t: it.fav ? 'Tirar dos favoritos' : 'Favoritar', fn: () => M.toggleFav(it.id) },

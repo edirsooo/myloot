@@ -1,14 +1,27 @@
 {
-  "versao": "2.30.0",
-  "data": "2026-11-29",
+  "versao": "3.0.0",
+  "data": "2026-11-30",
   "novidades": [
+    "💬 Aba IA: converse com o Claude Code, o Codex e o Antigravity instalados no seu computador, com pastas, arquivar e apagar, vários agentes e a escolha de acesso, modelo e esforço",
+    "👥 O MyLoot procura sozinho outras contas do Claude e do Codex neste computador e avisa quando há mais de uma",
+    "🎬 Edição de vídeo: escolha um quadro do Trello ou uma pasta, veja os quadros enquanto o vídeo é feito e peça correções durante e depois",
+    "📱 Pelo celular (com o Tailscale): acompanhe e mande pedidos com o computador ligado. Começa desligado",
+    "📓 Notion com rolagem lateral, blocos e pastas",
+    "🐾 Mascotes com versões feminina e masculina e personalização",
+    "🤝 CRM com oportunidades e 💰 Financeiro com importação de CSV e filtros salvos",
+    "📚 Biblioteca, Tarefas, Calendário (.ics) e modo foco ampliados",
+    "🔀 Trazer do outro computador: junta o backup de outro PC com o daqui sem trocar nem apagar o que você tem",
+    "🛟 Atualização mais segura: a versão nova vai para uma pasta separada e dá para voltar",
+    "☁️ A sincronização entre computadores saiu. Quem usava: clique em “Trazer todos os anexos” e confira antes de desligar ou apagar a pasta antiga"
+  ],
+  "historico": {
+    "2.30.0": [
     "🎨 Novo estilo Moderno: escolha em Configurações → Aparência → Estilo. O Voxel continua disponível.",
     "🌗 Os dois estilos têm tema claro, escuro ou automático.",
     "📱 Botões, ícones e disposição das telas ajustados para janelas de vários tamanhos.",
     "🛠️ Correção: um PDF dos Guias que você editou e salvou não é mais trocado pelo original quando o app abre.",
     "☁️ Aviso: a sincronização entre computadores vai sair numa próxima versão. Nada muda agora. Em cada computador, faça um Backup completo (com anexos) em Configurações → Dados e backup e guarde o arquivo."
-  ],
-  "historico": {
+    ],
     "2.29.0": [
       "📘 Guia 06 novo nos Guias de IA: todas as ferramentas da aba Ferramentas com os créditos do plano grátis de cada uma e a conta de quanto rende com várias contas (ex.: 5 Gmails + 10 e-mails)",
       "🧰 Ferramentas com os limites grátis de hoje: Veo 3.1 agora aponta para o Flow (50 créditos por dia), Grok Imagine, Pika, Luma e Udio passaram para Pago, e os cartões mostram quanto rende e o que mudou (ex.: o Suno grátis não baixa mais as músicas)",

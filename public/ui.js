@@ -68,18 +68,37 @@
   // Fechar sem salvar deixa o cartão com a versão antiga e guarda o rascunho; ao reabrir, ele volta para ela decidir.
   // Enquanto a ficha está aberta: os campos têm a versão em edição e `_salvo` guarda a versão salva.
   // Com a ficha fechada: os campos têm a versão salva e `rascunho` guarda a versão em edição.
-  const FORA = ['_salvo', 'rascunho', '_new', '_novo', '_xp', 'updated', 'id'];
+  const FORA = M.RESERVADOS = ['_salvo', 'rascunho', 'rascunhosIlegiveis', '_new', '_novo', '_xp', 'updated', 'id', '__proto__'];
   // chaves em ordem alfabética: a comparação não depende da ordem em que os campos foram criados
   const foto = (o) => { const c = {}; for (const k of Object.keys(o).sort()) if (!FORA.includes(k)) c[k] = o[k]; return JSON.stringify(c); };
-  const aplica = (o, json) => { const d = JSON.parse(json); for (const k of Object.keys(o)) if (!FORA.includes(k) && !(k in d)) delete o[k]; Object.assign(o, d); };
+  // rascunho e versão salva podem ter vindo de um backup de fora: só valem os campos da ficha. Os reservados (id, marcas internas) nunca são trocados
+  const fichaDe = (json) => { const d = JSON.parse(json); if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('não é uma ficha'); return d; };
+  const LISTAS_F = ['tags', 'checklist', 'links', 'attachments'], TEXTOS_F = ['title', 'desc', 'content', 'nome', 'empresa', 'email', 'whats', 'insta', 'site', 'trello', 'pasta', 'notas'];
+  const aplica = (o, json) => {
+    const d = fichaDe(json), antes = Object.assign({}, o);
+    for (const k of Object.keys(o)) if (!FORA.includes(k) && !Object.hasOwn(d, k)) delete o[k];
+    for (const k of Object.keys(d)) if (!FORA.includes(k)) o[k] = d[k];
+    // rascunho incompleto (veio de fora): o que as telas contam que existe fica vazio em vez de faltar
+    for (const k of LISTAS_F) if (k in antes && !Array.isArray(o[k])) { if (o[k] != null) guardaIlegivel(o, json); o[k] = []; }
+    for (const k of TEXTOS_F) if (k in antes && o[k] == null) o[k] = '';
+  };
+  // o que não dá para aplicar (texto estragado, ou rascunho dentro de rascunho) não é jogado fora: fica guardado na ficha e aparece nela
+  const guardaIlegivel = (o, txt) => { const s = typeof txt === 'string' ? txt : JSON.stringify(txt); const L = Array.isArray(o.rascunhosIlegiveis) ? o.rascunhosIlegiveis : []; if (s && !L.includes(s)) o.rascunhosIlegiveis = [...L, s]; };
+  const confere = (o, json) => { try { const d = fichaDe(json); if (['_salvo', 'rascunho', 'rascunhosIlegiveis', '__proto__'].some((k) => Object.hasOwn(d, k))) guardaIlegivel(o, json); return true; } catch (_) { guardaIlegivel(o, json); return false; } };
   M.rasc = {
-    foto,
-    abrir(o) { if (o.rascunho) { const r = o.rascunho; delete o.rascunho; if (!o._salvo) o._salvo = foto(o); try { aplica(o, r); } catch (_) {} } return foto(o); },
+    foto, confere,
+    abrir(o) {
+      if (o._salvo && !confere(o, o._salvo)) delete o._salvo; // versão salva estragada: vale o que está na ficha
+      if (o.rascunho) { const r = o.rascunho; delete o.rascunho; if (confere(o, r)) { if (!o._salvo) o._salvo = foto(o); aplica(o, r); } else M.toast('📝 O rascunho desta ficha não abriu. O texto dele continua guardado nela.'); }
+      return foto(o);
+    },
+    html: (o) => (Array.isArray(o.rascunhosIlegiveis) && o.rascunhosIlegiveis.length ? `<details class="fld"><summary>📝 Rascunho que não abriu (texto guardado)</summary>${o.rascunhosIlegiveis.map((t) => `<pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto">${esc(t)}</pre>`).join('')}</details>` : ''),
     tocar(o, base) { if (!o._salvo) o._salvo = base; },
     pendente: (o) => !!o._salvo && o._salvo !== foto(o),
     salvar(o) { delete o._salvo; delete o.rascunho; },
-    reverter(o) { if (o._salvo) { try { aplica(o, o._salvo); } catch (_) {} } delete o._salvo; delete o.rascunho; },
+    reverter(o) { if (o._salvo && confere(o, o._salvo)) { try { aplica(o, o._salvo); } catch (_) {} } delete o._salvo; delete o.rascunho; },
     guardar(o) {
+      if (o._salvo && !confere(o, o._salvo)) { delete o._salvo; return false; } // não há versão salva para voltar: o que está na ficha fica nela
       if (M.rasc.pendente(o)) { const r = foto(o); try { aplica(o, o._salvo); } catch (_) {} o.rascunho = r; delete o._salvo; return true; }
       delete o._salvo; return false;
     },
@@ -125,6 +144,8 @@
   const dock = document.createElement('div'); dock.id = 'dock'; dock.hidden = true; dock.setAttribute('role', 'toolbar'); dock.setAttribute('aria-label', 'Fichas abertas');
   document.body.appendChild(dock);
   M.fichaEstaAberta = (id) => fichas.has(id);
+  // o banco inteiro foi trocado (restaurar): a ficha minimizada mostra o registro que saiu, e escrever nela não chegaria a lugar nenhum
+  M.fichasSoltar = () => { fichas.clear(); atualId = null; if (M.fichasAbertas) M.fichasAbertas.clear(); M.fichasPinta(); };
   M.fichasPinta = () => {
     const L = [...fichas.values()];
     dock.hidden = !L.some((f) => f.el); // sem ficha guardada, não tem barra
@@ -197,7 +218,7 @@
   });
   // ----- versões das fichas (item e cliente) -----
   // Guarda uma versão ao abrir a ficha (o jeito que estava) e ao salvar. O servidor fica com as 10 últimas e ignora repetidas.
-  const SEM = ['_salvo', 'rascunho', '_new', '_novo', '_xp', 'updated'];
+  const SEM = ['_salvo', 'rascunho', 'rascunhosIlegiveis', '_new', '_novo', '_xp', 'updated'];
   const limpa = (o) => { const c = {}; for (const k of Object.keys(o).sort()) if (!SEM.includes(k)) c[k] = o[k]; return c; };
   M.versaoGuardar = (tipo, o) => { if (!o || !o.id || o._new || o._novo) return; let d = limpa(o); if (o._salvo) try { d = limpa(JSON.parse(o._salvo)); d.id = o.id; } catch (_) {} M.api('/api/versoes', { method: 'POST', body: JSON.stringify({ tipo, id: o.id, dados: d }) }).catch(() => {}); };
   M.versoesAbrir = async (tipo, id) => {
@@ -209,8 +230,8 @@
     const dif = (d) => Object.keys(Object.assign({}, d, limpa(o))).filter((k) => k !== 'id' && J0(d[k]) !== J0(o[k])).map((k) => NOMES[k] || k);
     const quando = (t) => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' às ' + new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('historico', '🕘')} Versões de “${esc((o.title || o.nome || 'Sem título').slice(0, 40))}”</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div>
-      <div class="modal-b"><p class="opc-dica">As últimas versões salvas desta ficha, neste computador. “Voltar a esta” troca a ficha pela versão escolhida (e dá para desfazer).</p>
-        ${L.length ? L.map((v, i) => `<div class="ver-row"><div class="ver-tx"><b>${quando(v.em)}</b><small>Diferente de agora: ${esc(dif(v.dados).join(', ') || 'nada')}</small><div class="ver-pre" id="vp${i}" hidden>${esc(String(v.dados.content || v.dados.notas || v.dados.desc || '').slice(0, 600)) || '<i>(sem texto)</i>'}</div></div>
+      <div class="modal-b"><p class="opc-dica">As últimas versões salvas desta ficha, e as que vieram de um backup. “Voltar a esta” troca a ficha pela versão escolhida (e dá para desfazer).</p>
+        ${L.length ? L.map((v, i) => `<div class="ver-row"><div class="ver-tx"><b>${quando(v.em)}${v.trazido ? ' · veio de um backup' : ''}</b><small>Diferente de agora: ${esc(dif(v.dados).join(', ') || 'nada')}</small><div class="ver-pre" id="vp${i}" hidden>${esc(String(v.dados.content || v.dados.notas || v.dados.desc || '').slice(0, 600)) || '<i>(sem texto)</i>'}</div></div>
           <button type="button" class="btn ghost sm" data-ver="${i}">👁 Ver</button><button type="button" class="btn sm" data-volta="${i}">↩ Voltar a esta</button></div>`).join('') : '<div class="empty" style="padding:22px"><div class="big">🕘</div><h3>Ainda não há versões antigas</h3><p>Cada vez que você salvar a ficha, a versão anterior fica guardada aqui.</p></div>'}
         <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="vOk" style="flex:none">Voltar para a ficha</button></div></div>`, { small: true });
     $('#x', m).onclick = $('#vOk', m).onclick = () => { M.closeModal(); reabre(); };
@@ -402,11 +423,16 @@
           if (acha(it.title)) where = 'título';
           else if (acha(it.title, it.tags.join(' '))) where = 'etiqueta';
           else if (acha(it.title, it.attachments.map((a) => a.name).join(' '))) where = 'anexo';
-          else if (acha(it.title, it.tags.join(' '), it.desc, it.content, it.checklist.map((c) => c.t).join(' '), it.links.map((l) => l.url + ' ' + (l.label || '')).join(' '))) where = 'texto';
+          else if (acha(it.title, M.caminhoPasta(M.pastaDoItem(it)))) where = 'pasta';
+          else if (acha(it.title, it.tags.join(' '), it.desc, it.content, it.checklist.map((c) => (c && c.t) || '').join(' '), it.links.map((l) => ((l && l.url) || '') + ' ' + ((l && l.label) || '')).join(' '))) where = 'texto';
           if (where) list.push({ kind: 'item', it, where, score: where === 'título' ? 0 : 1 });
         });
         M.db.tasks.forEach((t) => { if (acha(t.text)) list.push({ kind: 'task', t, where: 'tarefa', score: 2 }); });
         (M.db.clients || []).forEach((c) => { if (acha(c.nome, c.empresa, c.email, c.insta, c.whats, (c.tags || []).join(' '))) list.push({ kind: 'cli', c, score: 0.5 }); });
+        (M.db.opps || []).forEach((o) => {
+          const cliente = M.client(o.client)?.nome, estagio = M.oppEstagioNome(o.estagio);
+          if (acha(o.titulo, cliente, estagio)) list.push({ kind: 'opp', o, cliente, estagio, score: 0.7 });
+        });
         (M.db.fin || []).forEach((f) => { const cli = f.client && M.client ? M.client(f.client) : null; if (acha(f.desc, f.cat, f.obs, cli ? cli.nome : '')) list.push({ kind: 'fin', f, score: 2.2 }); });
         (M.db.habits || []).forEach((h) => { if (acha(h.nome)) list.push({ kind: 'hab', h, score: 2.4 }); });
         (M.db.goals || []).forEach((g) => { if (acha(g.nome)) list.push({ kind: 'meta', g, score: 2.4 }); });
@@ -424,6 +450,8 @@
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.type(r.it.type).em}</span><span>${hi(r.it.title || 'Sem título', q)}</span><small>${r.where}</small></div>`
         : r.kind === 'cli'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('cliente', '👤')}</span><span>${hi(r.c.nome || 'Sem nome', q)}${r.c.empresa ? ' · ' + esc(r.c.empresa) : ''}</span><small>cliente</small></div>`
+        : r.kind === 'opp'
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>💼</span><span>${hi(r.o.titulo || 'Oportunidade', q)}${r.cliente ? ' · ' + esc(r.cliente) : ''}</span><small>${esc(r.estagio)}</small></div>`
         : r.kind === 'fin'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${r.f.tipo === 'saida' ? '🔻' : '💰'}</span><span>${hi(r.f.desc || 'Lançamento', q)} · ${esc(M.reais(r.f.valor))}</span><small>${r.f.pago ? (r.f.tipo === 'saida' ? 'pago' : 'recebido') : 'em aberto'} · ${esc(M.fmtDate ? M.fmtDate(r.f.data) : r.f.data)}</small></div>`
         : r.kind === 'hab' || r.kind === 'meta'
@@ -436,9 +464,10 @@
       const r = list[i]; if (!r) return;
       M.closeModal();
       if (r.kind === 'cmd') r.c[3](); else if (r.kind === 'item') M.openItem(r.it.id); else if (r.kind === 'cli') { M.go('clients'); M.openClient(r.c.id); }
+      else if (r.kind === 'opp') { M.go('clients'); M.editarOpp(r.o); }
       else if (r.kind === 'fin') { M.go('fin'); M.finEditar(r.f); }
       else if (r.kind === 'hab' || r.kind === 'meta') M.go('rot');
-      else if (r.kind === 'tool') { M.go('tools'); if (r.t.u) setTimeout(() => window.open(r.t.u, '_blank', 'noopener'), 50); }
+      else if (r.kind === 'tool') { M.go('tools'); const uOk = M.urlAbre(r.t.u); if (uOk) setTimeout(() => window.open(uOk, '_blank', 'noopener'), 50); }
       else M.abrirTarefa(r.t.id);
     }
     input.oninput = run;

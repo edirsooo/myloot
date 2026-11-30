@@ -11,11 +11,46 @@
   const pad = (n) => String(n).padStart(2, '0');
   M.ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   M.today = () => M.ymd(new Date());
-  M.addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return M.ymd(d); };
-  M.fmtDate = (s) => { if (!s) return ''; const [y, m, d] = s.split('-'); return `${d}/${m}/${y.slice(2)}`; };
-  // endereço vindo de fora (Trello, Notion): só http(s) vira link ou imagem; o resto fica inerte
-  M.urlOk = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '');
+  M.addDays = (s, n) => { const d = new Date((M.dia(s) || M.today()) + 'T12:00:00'); d.setDate(d.getDate() + n); return M.ymd(d); };
   M.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // datas e horas guardadas de outro jeito ("2026-11-01T10:00", "9:00") continuam como a pessoa salvou; estas duas só leem o valor:
+  // o dia como aaaa-mm-dd e a hora como hh:mm, ou '' quando não dá para entender
+  M.dia = (v) => {
+    const m = /^(\d{4})-(\d\d)-(\d\d)(?=$|[T ])/.exec(String(v == null ? '' : v).trim()); if (!m) return '';
+    const d = new Date(+m[1], +m[2] - 1, +m[3], 12); return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? m[0] : '';
+  };
+  M.hhmm = (v) => { const m = /^(\d{1,2}):(\d\d)(?::\d\d(?:\.\d+)?)?$/.exec(String(v == null ? '' : v).trim()); return m && +m[1] < 24 && +m[2] < 60 ? pad(+m[1]) + ':' + m[2] : ''; };
+  M.diaOrd = (v) => M.dia(v) || String(v == null ? '' : v); // para comparar e ordenar
+  // texto da data, já escapado (vai direto no HTML): 01/11/26, 01/11/26 10:00 ou, se não der para entender, o que está guardado
+  M.fmtDate = (s) => {
+    const t = String(s == null ? '' : s).trim(), k = M.dia(t);
+    if (!k) return M.esc(t);
+    const [y, m, d] = k.split('-'), h = /^[T ](\d\d:\d\d)/.exec(t.slice(10));
+    return d + '/' + m + '/' + y.slice(2) + (h ? ' ' + h[1] : '');
+  };
+  // campos de data e hora das janelas: mostram o que dá para entender, e salvar sem mexer no campo devolve o valor original
+  M.cru = (v, lido) => { const t = String(v == null ? '' : v); return !t || t === lido ? '' : '<small class="val-cru">Guardado: <b>' + M.esc(t) + '</b> <button type="button" class="xbtn" data-cru-x title="Apagar este valor" aria-label="Apagar o valor guardado">✕</button></small>'; };
+  M.mantem = (el, orig) => (!el.dataset.limpar && el.value === (el.getAttribute('value') || '') ? (orig == null ? '' : orig) : el.value);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-cru-x]'); if (!b) return;
+    const n = b.closest('.val-cru'), el = n.parentElement.querySelector('input[type=date],input[type=time]'); n.remove();
+    if (el) { el.dataset.limpar = '1'; el.value = ''; ['input', 'change'].forEach((t) => el.dispatchEvent(new Event(t, { bubbles: true }))); }
+  });
+  // endereço vindo de fora (Trello, Notion): só http(s) (ou mailto:/tel: quando pedido) vira link clicável; o resto fica inerte
+  M.urlOk = (u, extra) => {
+    const s = String(u == null ? '' : u).replace(/[\x00-\x1f\x7f]/g, '').trim();
+    if (!s) return '';
+    return (extra ? /^(https?:\/\/|mailto:|tel:)\S/i : /^https?:\/\/\S/i).test(s) ? s : '';
+  };
+  // endereço que a pessoa guardou (links, ferramentas, clientes): devolve o que pode ser aberto, ou ''. Além da internet, só programas
+  // conhecidos por abrirem notas e conversas (lista fechada). O que não está aqui continua guardado e aparece escrito, sem clique.
+  const URL_APPS = /^(obsidian|notion|logseq|evernote|onenote|joplin|zotero|things|todoist|bear|craftdocs|trello|figma|slack|discord|msteams|zoommtg|zoomus|whatsapp|tg|spotify|webcal|geo|sms):\S/i;
+  M.URL_RUIM = /^(javascript|data|vbscript|blob|file):/i;
+  M.urlAbre = (u) => {
+    const s = String(u == null ? '' : u).replace(/[\x00-\x1f\x7f]/g, '').trim();
+    if (M.urlOk(s, true) || URL_APPS.test(s)) return s;
+    return /^([\w-]+\.)+[a-z\d-]{2,}(:\d+)?([/?#]\S*)?$/i.test(s) || /^localhost(:\d+)?([/?#]\S*)?$/i.test(s) ? M.urlOk('https://' + s) : '';
+  };
   M.norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   M.$ = (s, r) => (r || document).querySelector(s);
   M.$$ = (s, r) => Array.from((r || document).querySelectorAll(s));
@@ -52,17 +87,38 @@
   const chave = (k, o) => (k === 'trash' ? o && o.data && (o.kind + ':' + o.data.id + ':' + o.at) : o && o.id);
   const ehLista = (k, a) => Array.isArray(a) && a.length > 0 && a.every((o) => o && typeof o === 'object' && chave(k, o));
   const troca = (alvo, novo) => { for (const x of Object.keys(alvo)) if (!(x in novo)) delete alvo[x]; Object.assign(alvo, novo); };
+  // mudou nos dois aparelhos: o texto do mesmo campo fica com a versão daqui, mas anexo não se troca. O que um deles juntou à ficha continua nela, também
+  // dentro do rascunho e da versão salva (senão salvar ou descartar o rascunho tiraria o anexo do outro)
+  function somarAnexos(lo, antes, bo, so) {
+    const abre = (t) => { try { const o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch (_) { return null; } };
+    const camadas = (o) => (o ? [o, ...['_salvo', 'rascunho'].map((f) => (typeof o[f] === 'string' ? abre(o[f]) : null))] : []).filter((x) => x && Array.isArray(x.attachments));
+    const anexos = (o) => camadas(o).flatMap((x) => x.attachments).filter((a) => a && a.file);
+    const naBase = new Set(anexos(bo).map((a) => a.file)), novos = (o) => anexos(o).filter((a) => !naBase.has(a.file));
+    const soma = (L, de) => { let n = 0; for (const a of novos(de)) if (!L.some((x) => x && x.file === a.file)) { const c = JSON.parse(J(a)); while (L.some((x) => x && x.id === c.id)) c.id += '-2'; L.push(c); n++; } return n; };
+    const doOutro = (f) => (J(lo[f]) === J(antes[f]) ? so : antes);
+    // anexo que este aparelho não tocou fica como o outro salvou (ex.: o nome trocado lá)
+    if (bo && Array.isArray(lo.attachments)) for (const a of lo.attachments) {
+      const acha = (o) => a && (o && Array.isArray(o.attachments) ? o.attachments : []).find((x) => x && x.file === a.file);
+      const b = acha(bo), s = acha(so);
+      if (b && s && J(a) === J(b) && J(s) !== J(b)) troca(a, JSON.parse(J(s)));
+    }
+    if (Array.isArray(lo.attachments)) soma(lo.attachments, doOutro('attachments'));
+    for (const f of ['_salvo', 'rascunho']) { const d = typeof lo[f] === 'string' ? abre(lo[f]) : null; if (d && Array.isArray(d.attachments) && soma(d.attachments, doOutro(f))) lo[f] = J(d); }
+  }
   function juntarLista(k, b, l, s) {
     const bm = new Map((b || []).map((o) => [chave(k, o), o])), lm = new Map((l || []).map((o) => [chave(k, o), o])), sm = new Set();
     const out = [];
     for (const so of s || []) {
       const id = chave(k, so); sm.add(id);
       const lo = lm.get(id), bo = bm.get(id);
-      if (lo) { // mantém o mesmo objeto (a janela aberta continua apontando para ele)
+      if (lo) {
+        const antes = k !== 'trash' && J(so) !== J(bo) && (!bo || J(lo) !== J(bo)) && J(lo) !== J(so) ? JSON.parse(J(lo)) : null;
+        // mantém o mesmo objeto (a janela aberta continua apontando para ele)
         if (bo && J(lo) === J(bo)) troca(lo, so);
         // mudou nos dois aparelhos: junta campo a campo (o título mudado lá e a descrição mudada aqui ficam os dois);
         // se foi o mesmo campo, vale o daqui
         else if (bo && k !== 'trash' && J(so) !== J(bo)) { for (const x of new Set([...Object.keys(so), ...Object.keys(lo)])) if (J(lo[x]) === J(bo[x]) && J(so[x]) !== J(bo[x])) { if (x in so) lo[x] = so[x]; else delete lo[x]; } }
+        if (antes) somarAnexos(lo, antes, bo, so);
         out.push(lo);
       }
       else if (!bo) out.push(so); // novo no outro aparelho
@@ -88,7 +144,10 @@
       else if (lv && sv && typeof lv === 'object' && typeof sv === 'object' && !Array.isArray(lv)) {
         for (const x of new Set([...Object.keys(sv), ...Object.keys(lv)])) {
           const bb = (bv || {})[x];
-          if (J(lv[x]) === J(bb) && x in sv) lv[x] = sv[x];
+          if (k === 'settings' && x === 'finFiltros' &&
+            [bb, lv[x], sv[x]].every((a) => a == null || Array.isArray(a))) {
+            lv[x] = juntarLista(x, bb, lv[x], sv[x]);
+          } else if (J(lv[x]) === J(bb) && x in sv) lv[x] = sv[x];
         }
       }
     }
@@ -96,10 +155,22 @@
   async function lerServidor() {
     const r = await fetch('/api/db', { headers: H, cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.erro || 'erro ' + r.status);
+    if (!r.ok) throw Object.assign(new Error(j.erro || 'erro ' + r.status), { status: r.status });
     return { db: j, rev: r.headers.get('X-Rev') || '' };
   }
-  M.load = async () => { const r = await lerServidor(); M.db = r.db; M.rev = r.rev; base = JSON.parse(J(r.db)); };
+  // tem mudança nesta tela que o servidor ainda não confirmou?
+  M.naoSalvo = () => !!M.db && !!base && J(M.db) !== J(base);
+  // lê o banco do servidor. Mudança daqui que ainda não foi gravada nunca é trocada pelo que estava lá: as duas são juntadas e a daqui vai ser salva.
+  // `junta`: mantém os objetos desta tela mesmo sem mudança (ficha minimizada continua apontando para o registro certo)
+  M.load = async (junta) => {
+    const r = await lerServidor();
+    if (M.db && base && (junta || M.naoSalvo())) {
+      for (const k of Object.keys(M.db)) if (!(k in r.db) && J(M.db[k]) === J(base[k])) delete M.db[k];
+      const doServidor = J(r.db);
+      juntar(base, M.db, r.db); base = JSON.parse(doServidor); M.rev = r.rev;
+      if (J(M.db) !== doServidor) M.save(true);
+    } else { M.db = r.db; M.rev = r.rev; base = JSON.parse(J(r.db)); }
+  };
   // busca o que mudou no servidor e junta com o que está aqui; devolve true se trouxe novidade
   let sincronizando = null;
   M.sincronizar = () => sincronizando || (sincronizando = (async () => {
@@ -123,6 +194,27 @@
     M.rev = j.rev || M.rev; base = JSON.parse(corpo);
   }
   M.salvando = () => !!saveT || enviando || !!retryT;
+  // grava agora e só responde true quando o servidor confirmou TUDO o que está nesta tela (até 15 s, com as novas tentativas no meio). Quem vai
+  // recarregar ou trocar o banco (Juntar, Substituir, restaurar, atualizar, desligar) só segue com true; com false nada pode ser recarregado
+  M.gravado = async () => {
+    M.$$('[data-nota][data-sujo]').forEach((t) => t.onblur && t.onblur()); // bloco de notas ainda esperando a pessoa parar de digitar
+    if (M.anexando && M.anexando()) return false;
+    const t0 = Date.now(); M.save(true);
+    for (;;) {
+      await new Promise((ok) => setTimeout(ok, 60));
+      if (!M.salvando() && !sincronizando) { if (!falhas && !M.naoSalvo()) return true; M.save(true); }
+      if (Date.now() - t0 > 15000) return false;
+    }
+  };
+  // recusa por não ter salvado aparece numa janela (a faixa de «não salvo» cobre os avisos que somem); o resto, no aviso de sempre
+  M.mostraErro = (e) => { SFX.play('error'); if (e.naoSalvo) M.escolha(e.message, [{ k: 'ok', t: 'Entendi' }], '⚠️ Ainda não salvei'); else M.toast('⚠️ ' + e.message); };
+  M.exigeSalvo = async (feito) => {
+    const av = setTimeout(() => M.toast('💾 Salvando as últimas mudanças antes de continuar…'), 700);
+    try { if (await M.gravado()) return; } finally { clearTimeout(av); }
+    const erro = (t) => Object.assign(new Error(t), { naoSalvo: true });
+    if (M.anexando && M.anexando()) throw erro('Um anexo ainda está chegando, então ' + feito + '. Espere terminar e tente de novo.');
+    throw erro('As últimas mudanças ainda não foram salvas, então ' + feito + '. Elas continuam aqui' + (semCopia ? '' : ' e numa cópia neste navegador') + ', e o MyLoot segue tentando salvar. Tente de novo em instantes.');
+  };
   // olha o servidor a cada 4 s (só com a aba visível e sem janela aberta) e na volta para a aba
   let mudouFora = false;
   const ocupado = () => M.modalOpen() || (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') && document.activeElement.value);
@@ -157,15 +249,24 @@
     b.hidden = !erro;
     if (erro) b.innerHTML = `<span>⚠️ As últimas mudanças ainda não foram salvas${quando ? `. Nova tentativa em ${quando} s` : ''}.${semCopia ? ' Os dados são grandes demais para guardar uma cópia neste navegador: não feche o MyLoot até salvar.' : ''}</span><button type="button" class="btn sm" id="saveAgora">Tentar agora</button>`;
   }
-  // cópia neste navegador: com a base (junta melhor) ou, se não couber, só o banco; se nem assim couber, a faixa avisa
-  let semCopia = false;
+  // cópia neste navegador: com a base (junta melhor) ou, se não couber, só o banco; se nem assim couber, a faixa avisa.
+  // Ela é de uma aba e de um banco (aba, dono): só sai quando o servidor confirma ESTE banco, com aquela mudança dentro. A cópia de outra aba, ou a
+  // que ficou da última vez e a pessoa ainda não respondeu, muda de nome em vez de ser trocada.
+  let semCopia = false, dono = null;
+  const ABA = M.uid(), lePend = (k) => { try { const p = JSON.parse(localStorage.getItem(k) || 'null'); return p && p.db ? p : null; } catch (_) { return null; } };
   const guardaLocal = () => {
+    const velho = localStorage.getItem(PEND), p = velho ? lePend(PEND) : null;
+    if (p && (p.aba !== ABA || (dono && dono !== M.db))) {
+      localStorage.removeItem(PEND); // troca de nome (tirar antes: as duas juntas podem não caber)
+      try { localStorage.setItem(PEND + ':' + (p.aba || '') + ':' + p.at, velho); } catch (_) { try { localStorage.setItem(PEND, velho); } catch (_) {} semCopia = true; return; }
+    }
     semCopia = false;
-    try { localStorage.setItem(PEND, J({ at: Date.now(), base, db: M.db })); return; } catch (_) {}
-    try { localStorage.removeItem(PEND); localStorage.setItem(PEND, J({ at: Date.now(), db: M.db })); return; } catch (_) {}
-    try { localStorage.removeItem(PEND); } catch (_) {}
-    semCopia = true;
+    const o = { at: Date.now(), aba: ABA, db: M.db };
+    try { localStorage.setItem(PEND, J(Object.assign({ base }, o))); dono = M.db; return; } catch (_) {}
+    try { localStorage.setItem(PEND, J(o)); dono = M.db; return; } catch (_) {}
+    semCopia = true; // a cópia anterior (menor) continua guardada
   };
+  const largaLocal = () => { if (!dono || dono !== M.db) return; const p = lePend(PEND); if (p && p.aba === ABA) localStorage.removeItem(PEND); dono = null; };
   M.save = (quick) => {
     clearTimeout(saveT); clearTimeout(retryT); retryT = 0;
     saveT = setTimeout(async () => {
@@ -175,7 +276,8 @@
       try {
         await enviar();
         const dot = M.$('#savedot'); if (dot) { dot.classList.add('on'); setTimeout(() => dot.classList.remove('on'), 900); }
-        if (falhas) { M.toast('✅ Tudo salvo de novo'); try { localStorage.removeItem(PEND); } catch (_) {} }
+        largaLocal();
+        if (falhas) M.toast('✅ Tudo salvo de novo');
         falhas = 0; faixaSalvar(false);
         const d = M.db.settings.drive;
         if (d && d.on && d.path) { clearTimeout(driveT); driveT = setTimeout(() => M.api('/api/drive/sync', { method: 'POST' }).catch(() => {}), 4000); }
@@ -192,19 +294,27 @@
   };
   document.addEventListener('click', (e) => { if (e.target.id === 'saveAgora') { faixaSalvar(true); M.save(true); } });
   // fechar ou recarregar com mudança ainda não gravada: o navegador pergunta antes
-  addEventListener('beforeunload', (e) => { if (M.estadoSalvar === 'erro' || saveT || enviando) { e.preventDefault(); e.returnValue = ''; } });
+  addEventListener('pagehide', () => { if ((M.estadoSalvar === 'erro' || saveT || enviando) && M.naoSalvo()) guardaLocal(); }); // saindo mesmo assim: a cópia leva a última mudança
+  addEventListener('beforeunload', (e) => { if (M.estadoSalvar === 'erro' || saveT || enviando || (M.anexando && M.anexando())) { e.preventDefault(); e.returnValue = ''; } });
   // ao abrir: se da última vez ficou mudança sem salvar guardada neste navegador, oferece juntar com o que está no servidor
+  const ordem = (v) => (Array.isArray(v) ? v.map(ordem) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordem(v[k])])) : v);
   M.recuperarNaoSalvo = async () => {
-    let p = null; try { p = JSON.parse(localStorage.getItem(PEND) || 'null'); } catch (_) {}
-    if (!p || !p.db) return false;
-    const larga = () => { try { localStorage.removeItem(PEND); } catch (_) {} };
-    if (J(p.db) === J(M.db)) { larga(); return false; }
-    const quando = new Date(p.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const r = await M.escolha(`Da última vez (${quando}) algumas mudanças não chegaram a ser salvas. Elas ficaram guardadas neste navegador.`, [{ k: 'sim', t: '↩ Recuperar essas mudanças' }, { k: 'nao', t: 'Descartar', fraco: true }], 'Mudanças não salvas');
-    // sem a base (cópia guardada só com o banco): junta pela união, valendo o daqui em cada ficha e sem perder o que veio de outro aparelho
-    if (r === 'sim') { const meu = p.db; juntar(p.base || {}, meu, M.db); troca(M.db, meu); larga(); M.save(true); M.render(); M.toast('✅ Mudanças recuperadas'); return true; }
-    if (r === 'nao') larga();
-    return false;
+    let recuperou = false;
+    for (const ch of Object.keys(localStorage).filter((k) => k === PEND || k.startsWith(PEND + ':'))) {
+      const p = lePend(ch); if (!p || p.aba === ABA) continue;
+      const larga = () => { const q = lePend(ch); if (q && q.at === p.at && q.aba === p.aba) localStorage.removeItem(ch); };
+      // sem a base (cópia guardada só com o banco): junta pela união, valendo o daqui em cada ficha e sem perder o que veio de outro aparelho
+      const une = () => { const meu = JSON.parse(J(p.db)); juntar(p.base || {}, meu, M.db); return meu; };
+      if (J(ordem(une())) === J(ordem(M.db))) { larga(); continue; } // tudo o que está nela já foi gravado
+      const quando = new Date(p.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+      const r = await M.escolha(`Da última vez (${quando}) algumas mudanças não chegaram a ser salvas. Elas ficaram guardadas neste navegador.`, [{ k: 'sim', t: '↩ Recuperar essas mudanças' }, { k: 'nao', t: 'Descartar', fraco: true }], 'Mudanças não salvas');
+      if (r === 'nao') larga();
+      if (r !== 'sim') continue;
+      troca(M.db, une()); M.save(true); M.render(); recuperou = true;
+      // a cópia só sai depois que o servidor confirmar; se não confirmar, ela continua guardada e é oferecida de novo
+      if (await M.gravado()) { larga(); M.toast('✅ Mudanças recuperadas'); } else M.toast('⚠️ As mudanças voltaram para a tela, mas ainda não foram salvas. A cópia continua guardada neste navegador.');
+    }
+    return recuperou;
   };
   M.upload = async (file) => {
     const r = await fetch('/api/attach?name=' + encodeURIComponent(file.name), { method: 'POST', headers: Object.assign({ 'Content-Type': file.type || 'application/octet-stream' }, H), body: file });
@@ -212,6 +322,10 @@
     if (!r.ok) throw new Error(j.erro);
     return { id: M.uid(), name: j.name, file: j.file, size: j.size, mime: j.mime };
   };
+
+  // o botão Abrir só aparece para estes tipos (quem decide de verdade é o servidor: ABRE_DIRETO em server.js); o resto só se mostra na pasta
+  const ABRE = new Set('pdf png jpg jpeg jfif gif webp bmp tif tiff heic heif avif ico mp3 wav ogg oga opus m4a aac flac aif aiff wma mp4 m4v webm mov mkv avi mpg mpeg 3gp wmv txt md markdown log srt vtt csv tsv docx xlsx pptx ppsx'.split(' '));
+  M.abreDireto = (a) => ABRE.has((/\.([a-z0-9]+)$/i.exec(String((a && a.file) || '')) || ['', ''])[1].toLowerCase());
 
   // ----- gamificação -----
   const LEVELS = ['Novato Pixel', 'Aprendiz de Bloco', 'Coletor de Cubos', 'Minerador', 'Artesão', 'Construtor', 'Explorador de Cavernas', 'Engenheiro Redstone', 'Mestre dos Blocos', 'Arquiteto Voxel', 'Domador de Creepers', 'Lenda do Loot'];
@@ -361,7 +475,12 @@
 
   // ----- ações sobre itens/tarefas (com lixeira) -----
   // tipos que a Lixeira guarda e a lista do banco de onde cada um saiu
-  M.LIXO = { item: 'items', task: 'tasks', client: 'clients', fin: 'fin', habit: 'habits', goal: 'goals', tool: 'tools' };
+  // o mesmo registro em duas versões (versoes.js): os ids que entram nas contas, e se este entra
+  M.valem = (k) => VERSOES.valem(M.db[k]);
+  M.conta = (k, o) => M.valem(k).has(o.id);
+  // já deu pontos em outro computador (db.pontuadas vem do «Juntar»)? Vale também para as outras versões do mesmo registro
+  M.pontuada = (k, id) => (M.db.pontuadas && Object.prototype.hasOwnProperty.call(M.db.pontuadas, k + ':' + id) ? M.db.pontuadas[k + ':' + id] : 0);
+  M.LIXO = { item: 'items', task: 'tasks', client: 'clients', opp: 'opps', fin: 'fin', habit: 'habits', goal: 'goals', tool: 'tools' };
   // tira o objeto da sua lista e põe na Lixeira (quem chama salva, avisa e redesenha)
   M.paraLixeira = (kind, o) => { const k = M.LIXO[kind]; M.db[k] = (M.db[k] || []).filter((x) => x.id !== o.id); M.db.trash.unshift({ kind, data: o, at: Date.now() }); };
   M.newItem = (o) => {
@@ -382,11 +501,20 @@
     M.toast('🗑️ Tarefa para a lixeira', () => M.restoreFromTrash(t.id, true));
     M.render();
   };
-  M.restoreFromTrash = (id, silent) => {
-    const i = M.db.trash.findIndex((x) => x.data.id === id);
+  // ficha que volta da Lixeira (pode ter vindo de um backup de fora): completa o que falta para as telas não quebrarem; não tira nada
+  M.arruma = (kind, o) => {
+    const lista = (k) => { if (!Array.isArray(o[k])) o[k] = []; };
+    if (kind === 'item') ['tags', 'checklist', 'links', 'attachments'].forEach(lista);
+    else if (kind === 'client') { lista('tags'); lista('contatos'); ['nome', 'empresa', 'email', 'whats', 'insta', 'site', 'trello', 'pasta', 'notas'].forEach((k) => { if (o[k] == null) o[k] = ''; }); }
+    else if (kind === 'opp') { o.valor = Number(o.valor) || 0; o.titulo = o.titulo || ''; o.obs = o.obs || ''; }
+    else if (kind === 'fin') { if (M.dia(o.data) !== o.data) o.data = M.dia(o.data) || M.today(); o.tipo = o.tipo === 'saida' ? 'saida' : 'entrada'; o.valor = Number(o.valor) || 0; }
+  };
+  M.restoreFromTrash = (alvo, silent) => {
+    const i = M.db.trash.findIndex((x) => x === alvo || x.data.id === alvo);
     if (i < 0) return;
     const [e] = M.db.trash.splice(i, 1);
     const k = M.LIXO[e.kind] || 'tasks'; (M.db[k] || (M.db[k] = [])).push(e.data);
+    M.arruma(e.kind, e.data);
     M.save(); SFX.play('undo'); M.render();
     if (!silent) M.toast('↩️ Restaurado');
   };

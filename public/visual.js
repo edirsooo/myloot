@@ -13,7 +13,7 @@
   const themeOf = (s) => (s.themeAuto ? systemLight.matches : s.theme === 'light') ? 'light' : 'dark';
   const modern = () => html.dataset.visual === 'modern';
   const navIcons = {
-    home: 'home', lib: 'lib', tasks: 'tasks', rot: 'rot',
+    home: 'home', ia: 'conversa', lib: 'lib', tasks: 'tasks', rot: 'rot',
     cal: 'cal', clients: 'clients', fin: 'fin', trello: 'trello',
     notion: 'notion', tools: 'tools', ach: 'ach', trash: 'trash',
     cfg: 'cfg', novo: 'novo', mais: 'menu',

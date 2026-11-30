@@ -1,15 +1,20 @@
 // Mascote: um bichinho voxel que mora na tela, reage ao que você faz e pode ser pego, balançado e solto em cima dos quadros.
-// Tudo é desenhado por código (caixas em projeção oblíqua), sem imagens. Ajustes em settings.pet = { on, tipo, nome, tam } (vem ligado).
+// Tudo é desenhado por código (caixas em projeção oblíqua), sem imagens. Ajustes em settings.pet = { on, tipo, nome, tam, gen, cor }.
 // A abertura de boas-vindas toca na primeira vez e uma vez depois de cada atualização (settings.petAbertura); a escolha do mascote abre só na primeira vez (settings.petVisto).
 (function () {
   const q = (s) => document.querySelector(s);
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // [chave, nome, gênero]: as três pessoinhas são meninas; pinguim, coruja e slime são meninos. As falas se flexionam por aqui.
+  // [chave, nome, gênero original] mantém a aparência das preferências antigas.
   const TIPOS = [['claude', 'Claude', 'f'], ['gpt', 'GPT', 'f'], ['gemini', 'Gemini', 'f'], ['pinguim', 'Pinguim', 'm'], ['coruja', 'Coruja', 'm'], ['slime', 'Slime', 'm']];
-  const menina = (k) => (TIPOS.find((t) => t[0] === k) || [])[2] === 'f';
+  const generoOriginal = (k) => TIPOS.find((t) => t[0] === k)?.[2] || 'f';
+  const CORES = [['', 'Do personagem'], ['#ff806c', 'Coral'], ['#37cfa8', 'Verde-água'], ['#aa8cff', 'Lavanda'], ['#ffd45e', 'Dourado']];
+  const cfg = () => {
+    const c = Object.assign({ on: true, tipo: 'claude', nome: '', tam: 1 }, (M.db && M.db.settings.pet) || {});
+    if (c.gen !== 'f' && c.gen !== 'm') c.gen = generoOriginal(c.tipo);
+    return c;
+  };
   // nas falas: {o} vira "o" ou "a"; {ele|ela} escolhe a palavra inteira
-  const flex = (txt, k) => String(txt).replace(/\{([^|}]*)\|([^}]*)\}/g, (_, m, f) => (menina(k) ? f : m)).replace(/\{o\}/g, menina(k) ? 'a' : 'o');
-  const cfg = () => Object.assign({ on: true, tipo: 'claude', nome: '', tam: 1 }, (M.db && M.db.settings.pet) || {});
+  const flex = (txt, gen) => String(txt).replace(/\{([^|}]*)\|([^}]*)\}/g, (_, m, f) => (gen === 'f' ? f : m)).replace(/\{o\}/g, gen === 'f' ? 'a' : 'o');
   const rnd = (a, b) => a + Math.random() * (b - a);
   const um = (L) => L[(Math.random() * L.length) | 0];
   const lim = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -183,10 +188,15 @@
       b(-5.5, 12, 1, 2.4, 2, 3, A); b(3.1, 12, 1, 2.4, 2, 3, A);
     },
   };
-  function slime(p, t) {
+  function slime(p, t, broto) {
     const b = mk(), G = '#35d68a', s = lim(p.amassa, -1, 1), w = 1 + s * 0.16, h = 1 - s * 0.2;
     b(-6 * w, 0, 0, 12 * w, 5 * h, 8, G); b(-5 * w, 5 * h, 0.6, 10 * w, 3 * h, 6.8, G); b(-3.4 * w, 8 * h, 1.4, 6.8 * w, 1.5 * h, 5.2, G);
     b(-4.4 * w, 5.7 * h, 0.4, 1.5, 1, 0.2, '#d6ffe8');
+    if (broto) {
+      b(0.8 * w, 8.4 * h, 1.15, .8, 1.4 * h, .6, '#257854');
+      b(-1.1 * w, 9.3 * h, .65, 1.9, .55 * h, 1.25, '#f37f9d');
+      b(1.55 * w, 9.05 * h, .75, 1.65, .55 * h, 1.05, '#ffb3bf');
+    }
     b.em(0, (h - 1) * 2.2, 0);
     olhos(b, p, 2.5 * w, 2.2, 0, 1.8, '#113322'); boca(b, p, 1.2, 0, '#113322');
     b(-4.9 * w, 1.5, -0.15, 1.2, 0.7, 0.15, '#ff9ab0'); b(3.7 * w, 1.5, -0.15, 1.2, 0.7, 0.15, '#ff9ab0');
@@ -195,6 +205,69 @@
     return b.L;
   }
   const MOD = { claude: (p, t) => humano(p, t, CLAUDE), gpt: (p, t) => humano(p, t, GPT), gemini: (p, t) => humano(p, t, GEMINI), pinguim: (p, t) => ave(p, t, PINGUIM), coruja: (p, t) => ave(p, t, CORUJA), slime };
+  // Variações desenhadas sobre os mesmos rigs e dentro do espaço ocupado pelos modelos originais.
+  function cabeloCurto(b, base, sombra) {
+    b(-5.3, 15.2, -.9, 10.6, 1.7, 7.3, base);
+    b(-5.15, 12.4, 5.75, 10.3, 2.8, .65, sombra);
+    b(-5.3, 12.9, 1.15, .45, 2.3, 4.6, sombra);
+    b(4.85, 12.9, 1.15, .45, 2.3, 4.6, sombra);
+  }
+  const CLAUDE_M = { ...CLAUDE, rosa: '', detalhe: '#ffc494', roupa: '#d65a2d', cabelo(b) {
+    cabeloCurto(b, '#b64b21', '#973518');
+    b(-4.6, 16.9, -.4, 3.2, 1.05, 2.5, '#e66d31');
+    b(-1.6, 16.9, .55, 3.2, 1.35, 2.8, '#ed7840');
+    b(1.55, 16.9, 1.2, 3.1, .85, 3.5, '#d76026');
+    b(-4.7, 14.25, -1.05, 2.9, .95, .45, '#ca5428');
+    b(-.9, 14.8, -1.05, 2.45, .4, .45, '#e66d31');
+  } };
+  const GPT_M = { ...GPT, rosa: '', roupa: '#e8e2d7', cabelo(b) {
+    cabeloCurto(b, '#eee5d1', '#bcb5a5');
+    b(-4.5, 16.9, .2, 6.9, .9, 3.4, '#fff1db');
+    b(-3.4, 17.8, 1.2, 4.8, .5, 2.6, '#fff1db');
+    b(1.8, 14.45, -1.1, 2.95, .75, .55, '#2fc9a0');
+    b(3.25, 13.7, -1.1, 1.5, .75, .55, '#2fc9a0');
+    b(5.25, 9.7, 1.2, .7, 2.5, 2.5, '#1f5b4a');
+    b(3.0, 9.8, -.9, 2.9, .35, .3, '#1f5b4a');
+  } };
+  const GEMINI_M = { ...GEMINI, rosa: '', roupa: '#5143a5', cabelo(b) {
+    cabeloCurto(b, '#6045bb', '#452f86');
+    b(-3.8, 16.9, .3, 6.7, 1.1, 3, '#a38cff');
+    b(-3.8, 14.4, -1, 2.3, .8, .4, '#8d70e7');
+    b(-1.5, 14, -1, 1.9, 1.2, .4, '#a38cff');
+    b(2.55, 13.4, -.95, 1.8, .4, .35, '#e2d8ff');
+    b(3.25, 12.7, -.95, .4, 1.8, .35, '#e2d8ff');
+  } };
+  const PINGUIM_F = { ...PINGUIM, corpo(b, p) {
+    PINGUIM.corpo(b, p);
+    b(-4.05, 6.6, -.7, 8.1, .85, .5, '#fa867e');
+    b(1.7, 4.75, -.75, 1.35, 1.85, .45, '#f8a390');
+    b(2.5, 12.15, -.2, 2.2, .6, .45, '#fa867e');
+    b(3.6, 12.75, -.2, .65, .48, .45, '#ffe8c0');
+  } };
+  const CORUJA_F = { ...CORUJA, corpo(b, p) {
+    CORUJA.corpo(b, p);
+    b(-2, 1.1, -.45, 4, 2.5, .15, '#f0c6ac');
+    b(-.38, 12, -.4, .76, 1.55, .4, '#ea8b9a');
+    b(-1.25, 12.4, -.4, 2.5, .75, .4, '#ea8b9a');
+    b(-.38, 12.45, -.65, .76, .65, .25, '#ffd87e');
+  } };
+  const VARIANTE = {
+    claude: (p, t) => humano(p, t, CLAUDE_M), gpt: (p, t) => humano(p, t, GPT_M),
+    gemini: (p, t) => humano(p, t, GEMINI_M), pinguim: (p, t) => ave(p, t, PINGUIM_F),
+    coruja: (p, t) => ave(p, t, CORUJA_F), slime: (p, t) => slime(p, t, true),
+  };
+  const ACENTO = {
+    claude: ['#f08a4a', '#ffc494'], gpt: ['#2fc9a0', '#2fc9a0'], gemini: ['#e2d8ff', '#e2d8ff'],
+    pinguim: ['#ffb3c0', '#fa867e'], coruja: ['#b98a5e', '#ea8b9a'], slime: ['#ff9ab0', '#f37f9d'],
+  };
+  function modelo(k, gen, cor, p, t) {
+    const novo = gen !== generoOriginal(k), L = (novo ? VARIANTE : MOD)[k](p, t);
+    if (cor && CORES.some(([v]) => v === cor)) {
+      const alvo = ACENTO[k][+novo];
+      for (const b of L) if (b[6] === alvo) b[6] = cor;
+    }
+    return L;
+  }
   const TOPO = { claude: 19.4, gpt: 19.6, gemini: 18.4, pinguim: 14, coruja: 14, slime: 9.6 };
   const LARG = { claude: 13.5, gpt: 13.5, gemini: 13.5, pinguim: 12.5, coruja: 13.5, slime: 13 };
 
@@ -202,6 +275,7 @@
   const P = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, modo: 'cai', surf: null, tm: 1, alvo: 0, salto: 0, esp: 0, ang: 0, av: 0, tonto: 0, tontoPend: false, festa: 0, solto: false, quiques: 0, corre: false, ultPulo: 0, pulo: null };
   const mouse = { x: 0, y: 0, vx: 0, down: false, t0: 0, hist: [] }, olhar = { x: 0, y: 0 };
   let el, cv, c2, hit, balao, U = 3, CW = 0, CH = 0, BASE = 0, dpr = 1, K = 1, tipo = 'claude', ligado = false, raf = 0, ult = 0, par = false;
+  let gen = 'f', acento = '';
   let seg = null, ultTecla = -1e9, ultAcao = performance.now(), iaPend = 0, lista = [], listaT = 0, tocava = false, focava = false;
   const alt = () => TOPO[tipo] * U * K, meia = () => LARG[tipo] * U * K / 2;
   const foco = () => { const f = q('#focus'); return !!(f && f.classList.contains('run')); };
@@ -216,6 +290,7 @@
   }
   function mede() {
     const c = cfg(); tipo = MOD[c.tipo] ? c.tipo : 'claude';
+    gen = c.gen; acento = c.cor || '';
     U = 3 * (+c.tam || 1) * (innerWidth < 700 ? 0.85 : 1);
     CW = Math.ceil(30 * U); CH = Math.ceil(32 * U); BASE = Math.ceil(5 * U);
     dpr = Math.min(devicePixelRatio || 1, 2);
@@ -231,7 +306,7 @@
 
   function diz(txt, ms) {
     if (!el || !ligado) return;
-    balao.textContent = flex(txt, tipo); balao.hidden = false;
+    balao.textContent = flex(txt, gen); balao.hidden = false;
     const lado = !!P.surf || P.y - (TOPO[tipo] * U + 46) * K < 4;      // sem espaço em cima: o balão vai para o lado
     balao.classList.toggle('lado', lado);
     if (lado) { balao.style.bottom = (TOPO[tipo] * U * 0.45) + 'px'; balao.style.marginLeft = ((P.x > innerWidth / 2 ? -1 : 1) * (LARG[tipo] * U / 2 + balao.offsetWidth / 2 + 10)) + 'px'; }
@@ -471,7 +546,7 @@
     return p;
   }
   function desenha(a, t) {
-    const p = pose(a, t), L = ordena(MOD[tipo](p, t)), chao = CH - BASE, oy = chao + apoio(L) * U, ox = CW / 2 - 3.5 * KX * U, pend = seg && seg.ativo;
+    const p = pose(a, t), L = ordena(modelo(tipo, gen, acento, p, t)), chao = CH - BASE, oy = chao + apoio(L) * U, ox = CW / 2 - 3.5 * KX * U, pend = seg && seg.ativo;
     c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.clearRect(0, 0, CW, CH);
     if (P.surf && !P.salto) { c2.fillStyle = 'rgba(0,0,0,.3)'; c2.beginPath(); c2.ellipse(CW / 2, chao - U * 0.15, LARG[tipo] * U * 0.5, U * 0.55, 0, 0, 6.3); c2.fill(); } // sombra de contato
     for (const b of L) caixa(c2, b, U, ox, oy);
@@ -521,33 +596,51 @@
     }
   }
   function muda(patch) { M.db.settings.pet = Object.assign(cfg(), patch); M.save(); aplica(); }
-  function retrato(c, k, a, t) {
+  function retrato(c, k, a, t, g = generoOriginal(k), cor = '') {
     const x = c.getContext('2d'), u = c.width / 28, p = pose(a || 'parado', t || 1); p.lx = p.ly = 0; if (!a) p.olho = 'aberto';
     x.clearRect(0, 0, c.width, c.height);
-    const L = ordena(MOD[k](p, t || 1));
+    const L = ordena(modelo(k, g, cor, p, t || 1));
     for (const b of L) caixa(x, b, u, c.width / 2 - 3.5 * KX * u, c.height - u * 3.6 + apoio(L) * u);
   }
   function cfgHTML(semAbertura) {
     const c = cfg();
+    const grupos = TIPOS.map(([k, n]) => `<div class="pet-grupo" role="group" aria-label="${n}"><b>${n}</b><div class="pet-par">
+      ${[['f', 'Feminino'], ['m', 'Masculino']].map(([g, rotulo]) => {
+        const on = c.tipo === k && c.gen === g;
+        return `<button type="button" role="radio" aria-checked="${on}" aria-label="${n}, ${rotulo}" tabindex="${on ? 0 : -1}" data-pet="${k}" data-gen="${g}" class="${on ? 'on' : ''}"><canvas width="104" height="104" aria-hidden="true"></canvas><span>${rotulo}</span></button>`;
+      }).join('')}</div></div>`).join('');
     return `<div class="cfg-row"><span class="l">Mascote ${M.hint('Um bichinho que mora na tela: escreve junto quando você digita e comemora quando você conclui uma tarefa. Dá para pegar, balançar e soltar em cima dos quadros.')}</span>${M.sw('cPet', c.on)}</div>
         <div class="pet-cfg" id="petCfg"${c.on ? '' : ' hidden'}>
-          <div class="pet-esc" id="petEsc" role="radiogroup" aria-label="Escolha o mascote">${TIPOS.map(([k, n]) => `<button type="button" role="radio" aria-checked="${c.tipo === k}" data-pet="${k}" class="${c.tipo === k ? 'on' : ''}"><canvas width="104" height="104"></canvas><span>${n}</span></button>`).join('')}</div>
-          <div class="cfg-row"><span class="l">Nome do mascote</span><input type="text" id="petNome" maxlength="16" placeholder="Dê um nome" value="${M.esc(c.nome)}" style="width:150px"></div>
+          <div class="pet-esc pet-grupos" id="petEsc" role="radiogroup" aria-label="Escolha o mascote">${grupos}</div>
+          <div class="cfg-row"><label class="l" for="petNome">Nome do mascote</label><input type="text" id="petNome" maxlength="16" placeholder="Dê um nome" value="${M.esc(c.nome)}"></div>
           <div class="cfg-row"><span class="l">Tamanho</span><div class="seg" id="petTam">${[[0.8, 'P'], [1, 'M'], [1.35, 'G']].map(([v, n]) => `<button data-t="${v}" class="${(+c.tam || 1) === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+          <div class="cfg-row"><label class="l" for="petCor">Cor do detalhe</label><select id="petCor">${CORES.map(([v, n]) => `<option value="${v}"${c.cor === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
           <small class="pet-dica">Clique nele para fazer carinho. Segure para levantar, balance e solte em cima de uma tarefa ou de um quadro. Segure o botão do mouse em outro lugar e ele corre atrás. Com o botão direito você troca ou guarda.</small>
           ${semAbertura ? '' : '<button type="button" class="btn ghost sm" id="petOla" style="margin-top:10px">▶ Ver a abertura dos mascotes</button>'}
         </div>`;
   }
   function cfgBind() {
     const sw = q('#cPet'); if (!sw) return;
-    document.querySelectorAll('#petEsc canvas').forEach((c) => retrato(c, c.parentNode.dataset.pet));
+    const esc = q('#petEsc'), botoes = [...esc.querySelectorAll('[data-pet]')];
+    const pinta = () => {
+      const { cor } = cfg();
+      for (const b of botoes) retrato(b.querySelector('canvas'), b.dataset.pet, null, null, b.dataset.gen, cor);
+    };
+    pinta();
     sw.onchange = (e) => { muda({ on: e.target.checked }); q('#petCfg').hidden = !e.target.checked; if (window.SFX) SFX.play('coin'); };
-    q('#petEsc').onclick = (e) => {
+    esc.onclick = (e) => {
       const b = e.target.closest('[data-pet]'); if (!b) return;
-      muda({ tipo: b.dataset.pet });
-      document.querySelectorAll('#petEsc [data-pet]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+      muda({ tipo: b.dataset.pet, gen: b.dataset.gen });
+      for (const x of botoes) { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }
       festa(1); diz(um(F.escolhido));
     };
+    esc.onkeydown = (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], i = botoes.indexOf(e.target);
+      if (!d || i < 0) return;
+      e.preventDefault();
+      const b = botoes[(i + d + botoes.length) % botoes.length]; b.focus(); b.click();
+    };
+    q('#petCor').onchange = (e) => { muda({ cor: e.target.value }); pinta(); };
     q('#petNome').onchange = (e) => { muda({ nome: e.target.value.trim().slice(0, 16) }); if (cfg().nome) diz(cfg().nome + '? Gostei!'); };
     const ola = q('#petOla'); if (ola) ola.onclick = () => abertura();
     q('#petTam').onclick = (e) => { const b = e.target.closest('[data-t]'); if (!b) return; muda({ tam: +b.dataset.t }); [...b.parentNode.children].forEach((x) => x.classList.toggle('on', x === b)); };

@@ -319,7 +319,7 @@
       ...dados.listas.filter((l) => l.id !== c.lista).map((l) => ({ em: '➡️', t: l.nome, fn: () => moverCartao(id, l.id, null) })),
       '-',
       { em: '📥', t: 'Guardar no MyLoot', fn: () => guardarNoMyLoot(id) },
-      ...(c.url ? [{ em: '↗', t: 'Abrir no Trello', fn: () => open(c.url, '_blank', 'noopener') }] : []),
+      ...(M.urlOk(c.url) ? [{ em: '↗', t: 'Abrir no Trello', fn: () => open(M.urlOk(c.url), '_blank', 'noopener') }] : []),
       { em: '📦', t: 'Arquivar o cartão', fn: () => arquivar(id) },
     ]);
   }

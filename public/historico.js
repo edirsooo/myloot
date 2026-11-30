@@ -6,12 +6,12 @@
 (function () {
   const { esc, $ } = M;
   // lista do banco: [singular, plural, gênero]
-  const COL = { items: ['item', 'itens', 'o'], tasks: ['tarefa', 'tarefas', 'a'], clients: ['cliente', 'clientes', 'o'], fin: ['lançamento', 'lançamentos', 'o'], habits: ['hábito', 'hábitos', 'o'], goals: ['meta', 'metas', 'a'], categories: ['coleção', 'coleções', 'a'], tools: ['ferramenta', 'ferramentas', 'a'], cliCols: ['coluna do funil', 'colunas do funil', 'a'], pastas: ['pasta', 'pastas', 'a'],
+  const COL = { items: ['item', 'itens', 'o'], tasks: ['tarefa', 'tarefas', 'a'], clients: ['cliente', 'clientes', 'o'], opps: ['oportunidade', 'oportunidades', 'a'], fin: ['lançamento', 'lançamentos', 'o'], habits: ['hábito', 'hábitos', 'o'], goals: ['meta', 'metas', 'a'], categories: ['coleção', 'coleções', 'a'], tools: ['ferramenta', 'ferramentas', 'a'], cliCols: ['coluna do funil', 'colunas do funil', 'a'], pastas: ['pasta', 'pastas', 'a'],
     itemStatus: ['status de item', 'status de item', 'o'], taskPrios: ['prioridade', 'prioridades', 'a'], finCats: ['categoria do financeiro', 'categorias do financeiro', 'a'],
     finFormas: ['forma de pagamento', 'formas de pagamento', 'a'], toolGroups: ['grupo de ferramentas', 'grupos de ferramentas', 'o'], homeWidgets: ['widget do Início', 'widgets do Início', 'o'], itemTypes: ['tipo de item', 'tipos de item', 'o'], taskLists: ['lista de tarefas', 'listas de tarefas', 'a'], cliCampos: ['campo do cliente', 'campos do cliente', 'o'], trash: ['', '', 'o'] };
-  const EM = { cliCols: '▥', pastas: '📁', itemStatus: '🏷️', taskPrios: '🚦', finCats: '🧾', finFormas: '💳', toolGroups: '🧰', homeWidgets: '🧩', itemTypes: '🧱', taskLists: '🗂️', cliCampos: '🪪', items: '📦', tasks: '✅', clients: '👥', fin: '💰', habits: '🎯', goals: '🏆', categories: '🗂️', tools: '🧰' };
-  const LIX = { items: 'item', tasks: 'task', clients: 'client', fin: 'fin', habits: 'habit', goals: 'goal', tools: 'tool' }; // o que a Lixeira sabe guardar
-  const FORA = ['_salvo', 'rascunho', '_new', '_novo', '_xp', 'updated', 'id'];
+  const EM = { cliCols: '▥', pastas: '📁', itemStatus: '🏷️', taskPrios: '🚦', finCats: '🧾', finFormas: '💳', toolGroups: '🧰', homeWidgets: '🧩', itemTypes: '🧱', taskLists: '🗂️', cliCampos: '🪪', items: '📦', tasks: '✅', clients: '👥', opps: '💼', fin: '💰', habits: '🎯', goals: '🏆', categories: '🗂️', tools: '🧰' };
+  const LIX = { items: 'item', tasks: 'task', clients: 'client', opps: 'opp', fin: 'fin', habits: 'habit', goals: 'goal', tools: 'tool' }; // o que a Lixeira sabe guardar
+  const FORA = ['_salvo', 'rascunho', 'rascunhosIlegiveis', '__proto__', '_new', '_novo', '_xp', 'updated', 'id'];
   const MAX = 200, CHAVE = 'myloot-historico-v2', DIAS = 30; // v2.21.0: fica no navegador por 30 dias (antes: só a aba aberta)
   const FICA = ['xpd']; // campos que o desfazer não mexe (o XP já ganho não volta, então a marca de "já pontuou" também fica)
   const J = JSON.stringify;
@@ -19,7 +19,7 @@
   // versão "que vale": ficha aberta em edição (rascunho) conta como a versão salva; ficha nova só entra quando é salva
   const vale = (k, o) => {
     if (k === 'trash') return J(o);
-    if (o._salvo) return o._salvo;
+    if (o._salvo) try { const d = JSON.parse(o._salvo); if (d && typeof d === 'object' && !Array.isArray(d)) return o._salvo; } catch (_) {} // estragada: vale o que está na ficha
     const c = {}; for (const x of Object.keys(o).sort()) if (!FORA.includes(x)) c[x] = o[x];
     return J(c);
   };
@@ -50,7 +50,13 @@
     foto = nova;
     return recs;
   }
-  const nome = (k, o) => { o = k === 'trash' ? o.data || {} : o; const s = String(o.title || o.text || o.nome || o.name || o.n || o.desc || '').trim(); return s ? ' “' + (s.length > 40 ? s.slice(0, 38) + '…' : s) + '”' : ''; };
+  function conversao(recs) {
+    if (recs.length !== 2) return null;
+    const fin = recs.find((r) => r.k === 'fin' && r.t === 'add');
+    const opp = fin && recs.find((r) => r.k === 'opps' && r.t === 'mud' && JSON.parse(r.d).finId === fin.id);
+    return opp ? { fin, opp } : null;
+  }
+  const nome = (k, o) => { o = k === 'trash' ? o.data || {} : o; const s = String(o.title || o.titulo || o.text || o.nome || o.name || o.n || o.desc || '').trim(); return s ? ' “' + (s.length > 40 ? s.slice(0, 38) + '…' : s) + '”' : ''; };
   function rotulo(recs) {
     const lx = recs.filter((r) => r.k === 'trash'), rs = recs.filter((r) => r.k !== 'trash');
     const P = (r) => JSON.parse(r.obj || r.d);
@@ -65,6 +71,8 @@
     const feita = rs.length === 2 && rs.find((r) => r.k === 'tasks' && r.t === 'mud' && JSON.parse(r.d).done && !JSON.parse(r.a).done);
     if (feita && rs.some((r) => r.k === 'tasks' && r.t === 'add')) return ['✅', 'Tarefa concluída:' + nome('tasks', JSON.parse(feita.d)) + ' (criou a próxima repetição)'];
     if (rs.length > 1) {
+      const par = conversao(rs);
+      if (par) return ['💰', 'Lançamento gerado da oportunidade:' + nome('opps', P(par.opp))];
       if (ks.length > 1) return ['✏️', `${rs.length} mudanças de uma vez`];
       const [, mu, g] = COL[ks[0]];
       const t = rs.every((r) => r.t === 'add') ? (lx.some((x) => x.t === 'del') ? `restaurad${g}s da lixeira` : `criad${g}s`) : rs.every((r) => r.t === 'del') ? (lx.some((x) => x.t === 'add') ? 'para a lixeira' : `removid${g}s`) : `alterad${g}s`;
@@ -150,7 +158,7 @@
           const de = JSON.parse(volta ? r.d : r.a), para = JSON.parse(volta ? r.a : r.d), o = L[i];
           let mexeu = 0;
           for (const c of new Set([...Object.keys(de), ...Object.keys(para)])) {
-            if (J(de[c]) === J(para[c]) || FICA.includes(c)) continue;
+            if (J(de[c]) === J(para[c]) || FICA.includes(c) || FORA.includes(c)) continue;
             if (J(o[c]) !== J(de[c])) { pulou++; continue; }
             if (c in para) o[c] = para[c]; else delete o[c];
             mexeu++;
@@ -165,6 +173,18 @@
   function troca(id, volta, quieto) {
     const e = H.find((x) => x.id === id);
     if (!e || !!e.desfeito === volta) return false;
+    const par = conversao(e.recs);
+    if (par) {
+      const o = (M.db.opps || []).find((x) => x.id === par.opp.id), f = M.db.fin.find((x) => x.id === par.fin.id);
+      const de = JSON.parse(volta ? par.opp.d : par.opp.a), para = JSON.parse(volta ? par.opp.a : par.opp.d);
+      const mudouOpp = !o || Object.keys({ ...de, ...para }).some((k) => J(de[k]) !== J(para[k]) && J(o[k]) !== J(de[k]));
+      const mudouFin = volta ? !f || vale('fin', f) !== vale('fin', JSON.parse(par.fin.obj))
+        : M.db.fin.some((x) => x.id === par.fin.id || x.oppId === par.opp.id);
+      if (mudouOpp || mudouFin) {
+        toast0.call(M, 'A oportunidade ou o lançamento mudou depois. Revise os dois para alterar a conversão.');
+        return false;
+      }
+    }
     const [n, pulou] = aplica(e, volta);
     if (!n) { toast0.call(M, '🤷 Não deu: isso já foi mudado ou apagado de outro jeito.'); return false; }
     e.desfeito = volta; e.seq = Date.now(); guarda();
@@ -225,7 +245,7 @@
     $('#hLix', m).onclick = () => { M.closeModal(); M.go('trash'); };
     m.onclick = (ev) => { const b = ev.target.closest('[data-h]'); if (!b) return; const e = H.find((x) => x.id === b.dataset.h); if (e) (e.desfeito ? refazer : desfazer)(e.id); };
   }
-  M.hist = { abrir, desfazer, refazer, silencio, lista: () => H, ultimo: () => H.find((e) => !e.desfeito) };
+  M.hist = { abrir, desfazer, refazer, silencio, registrarAgora: registra, lista: () => H, ultimo: () => H.find((e) => !e.desfeito) };
 
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#histBtn,[data-hist]')) abrir(); });
   // Ctrl+Z desfaz a última ação; Ctrl+Y (ou Ctrl+Shift+Z) refaz. Dentro de um campo de texto vale o desfazer do próprio campo.

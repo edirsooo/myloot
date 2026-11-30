@@ -23,8 +23,8 @@
   };
   M.quests = () => {
     const n = (M.dayLog().n) || {}, a = alvosMissoes();
-    const L = MISSOES.filter(([k]) => a[k] > 0).map(([k, em, t]) => ({ em, t: t(a[k]), v: n[k] || 0, max: a[k] }));
-    return L.length ? L : [{ em: '⚔️', t: 'Concluir 2 tarefas', v: n.task || 0, max: 2 }];
+    const L = MISSOES.filter(([k]) => a[k] > 0).map(([k, em, t]) => ({ em, t: t(a[k]), v: Number(n[k]) || 0, max: a[k] }));
+    return L.length ? L : [{ em: '⚔️', t: 'Concluir 2 tarefas', v: Number(n.task) || 0, max: 2 }];
   };
   M.checkQuests = () => {
     const log = M.dayLog();
@@ -37,7 +37,7 @@
 
   function rowItem(it) {
     const t = M.type(it.type);
-    return `<div class="rowi" data-id="${it.id}" style="--c:${t.color}"><span class="ic">${t.em}</span><b>${esc(it.title || 'Sem título')}</b><small>${new Date(it.updated).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></div>`;
+    return `<div class="rowi" data-id="${esc(it.id)}" style="--c:${t.color}"><span class="ic">${t.em}</span><b>${esc(it.title || 'Sem título')}</b><small>${new Date(it.updated).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></div>`;
   }
   const vazio = (t) => `<small style="color:var(--faint)">${t}</small>`;
   const num = (v, pad, min, max) => { const n = Math.round(+v); return Number.isFinite(n) && n >= min && n <= max ? n : pad; };
@@ -61,7 +61,7 @@
           <div class="grow"><h1>${esc(c.hi.slice(0, c.hi.lastIndexOf(" ") + 1))}<span class="hero-sauda-fim">${esc(c.hi.slice(c.hi.lastIndexOf(" ") + 1))}! <span class="hero-aceno" aria-hidden="true">👋</span></span></h1><p class="hero-data">${c.date}</p><p>${c.sum}${c.sumFin}${c.sumBk}</p>
             <div class="mini" style="margin-top:12px">${s.gamify ? `<div>Nv ${M.levelOf(g.xp)}<small>${esc(M.levelName(M.levelOf(g.xp)))}</small></div><div>${M.uiIc('streak', '🔥')} ${$('#hudStreak b') ? $('#hudStreak b').textContent : 0}<small>dias seguidos</small></div>` : ''}<div>${M.db.items.length}<small>itens no loot</small></div><div>${c.open.length}<small>tarefas abertas</small></div></div>
           </div>
-          ${s.gamify ? `<div class="ring" style="--p:${c.pct}" title="Meta de hoje: ${c.dayXp} / ${s.dailyGoal} XP"><span>${c.pct}%<small>META</small></span></div>` : ''}
+          ${s.gamify ? `<div class="ring" style="--p:${c.pct}" title="Meta de hoje: ${c.dayXp} / ${Number(s.dailyGoal) || 50} XP"><span>${c.pct}%<small>META</small></span></div>` : ''}
         </div>`;
       } },
     // v2.23.1: quem testou no celular não entendeu para que serve cada tela; este quadro explica e some com "Entendi"
@@ -127,16 +127,16 @@
     agenda: { em: '📅', nome: 'Próximos compromissos', desc: 'Compromissos e tarefas com hora dos próximos dias.', un: 1, tam: 'm', aj: [['dias', 'n', 'Quantos dias', 7]],
       html(w, c) {
         const ate = M.addDays(c.today, num(w.cfg.dias, 7, 1, 60));
-        const L = M.db.tasks.filter((t) => !t.done && t.date && t.date >= c.today && t.date <= ate && (t.ev || t.hora) && !M.evPassou(t)).sort((a, b) => a.date.localeCompare(b.date) || (a.hora || '').localeCompare(b.hora || '')).slice(0, 12);
-        return `<div class="panel"><h4>${titIcone(w, 'cal', '📅', 'Próximos compromissos')} <a data-go="cal">calendário →</a></h4>${L.map((t) => `<div class="w-ag" data-tk="${t.id}"><span class="w-ag-d">${t.date === c.today ? 'Hoje' : M.fmtDate(t.date)}</span><b>${esc(t.text)}</b><small>${esc(t.ev ? M.faixaHora(t) : '⏰ ' + t.hora)}</small></div>`).join('') || vazio('Nada marcado com hora nos próximos dias.')}</div>`;
+        const L = M.db.tasks.filter((t) => !t.done && t.date && M.diaOrd(t.date) >= c.today && M.diaOrd(t.date) <= ate && (t.ev || t.hora) && !M.evPassou(t)).sort((a, b) => a.date.localeCompare(b.date) || (a.hora || '').localeCompare(b.hora || '')).slice(0, 12);
+        return `<div class="panel"><h4>${titIcone(w, 'cal', '📅', 'Próximos compromissos')} <a data-go="cal">calendário →</a></h4>${L.map((t) => `<div class="w-ag" data-tk="${esc(t.id)}"><span class="w-ag-d">${t.date === c.today ? 'Hoje' : M.fmtDate(t.date)}</span><b>${esc(t.text)}</b><small>${esc(t.ev ? M.faixaHora(t) : '⏰ ' + t.hora)}</small></div>`).join('') || vazio('Nada marcado com hora nos próximos dias.')}</div>`;
       } },
     contas: { em: '💰', nome: 'Contas', desc: 'Contas atrasadas e dos próximos dias, e o saldo do mês.', un: 1, tam: 'm', aj: [['dias', 'n', 'Mostrar até quantos dias à frente', 7]],
       html(w, c) {
-        const F = M.db.fin || [], ate = M.addDays(c.today, num(w.cfg.dias, 7, 0, 60)), mes = c.today.slice(0, 7);
+        const valeF = M.valem('fin'), F = (M.db.fin || []).filter((f) => valeF.has(f.id)), ate = M.addDays(c.today, num(w.cfg.dias, 7, 0, 60)), mes = c.today.slice(0, 7);
         const L = F.filter((f) => !f.pago && f.data <= ate).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 10);
         const R = M.finResumo ? M.finResumo(F.filter((f) => (f.data || '').slice(0, 7) === mes)) : null;
         return `<div class="panel"><h4>${titIcone(w, 'fin', '💰', 'Contas')} <a data-go="fin">financeiro →</a></h4>${R ? `<div class="w-saldo"><span>Saldo do mês</span><b class="${R.saldo >= 0 ? 'pos' : 'neg'}">${M.reais(R.saldo)}</b><small>previsão ${M.reais(R.prev)}</small></div>` : ''}
-          ${L.map((f) => `<div class="w-ct ${f.data < c.today ? 'late' : ''}" data-fin="${f.id}"><span>${f.data === c.today ? 'Hoje' : f.data.slice(8) + '/' + f.data.slice(5, 7)}</span><b>${esc(f.desc || (f.tipo === 'entrada' ? 'Entrada' : 'Saída'))}</b><em class="${f.tipo === 'entrada' ? 'pos' : 'neg'}">${f.tipo === 'entrada' ? '+' : '−'} ${M.reais(f.valor)}</em></div>`).join('') || vazio('Nenhuma conta em aberto nesses dias. 🎉')}</div>`;
+          ${L.map((f) => `<div class="w-ct ${f.data < c.today ? 'late' : ''}" data-fin="${esc(f.id)}"><span>${f.data === c.today ? 'Hoje' : f.data.slice(8) + '/' + f.data.slice(5, 7)}</span><b>${esc(f.desc || (f.tipo === 'entrada' ? 'Entrada' : 'Saída'))}</b><em class="${f.tipo === 'entrada' ? 'pos' : 'neg'}">${f.tipo === 'entrada' ? '+' : '−'} ${M.reais(f.valor)}</em></div>`).join('') || vazio('Nenhuma conta em aberto nesses dias. 🎉')}</div>`;
       } },
     metas: { em: '🏆', nome: 'Metas', desc: 'Barras das suas metas em aberto.', un: 1, tam: 'p',
       html(w) {
@@ -201,8 +201,8 @@
     const v = $('#view'), g = M.db.game, s = M.db.settings, today = M.today();
     const h = new Date().getHours(), hi = h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
     const open = M.db.tasks.filter(M.tarefaPendente); // compromisso que já passou não conta como pendente
-    const late = open.filter((t) => t.date && t.date < today), now = open.filter((t) => t.date === today);
-    const dayXp = (g.log[today] || { xp: 0 }).xp, pct = Math.min(100, Math.round((dayXp / (s.dailyGoal || 50)) * 100));
+    const late = open.filter((t) => t.date && M.diaOrd(t.date) < today), now = open.filter((t) => M.dia(t.date) === today);
+    const dayXp = Number((g.log[today] || { xp: 0 }).xp) || 0, pct = Math.min(100, Math.round((dayXp / (s.dailyGoal || 50)) * 100));
     const sum = late.length || now.length ? `${now.length} tarefa${now.length === 1 ? '' : 's'} para hoje${late.length ? ` · <b style="color:var(--red)">${late.length} atrasada${late.length === 1 ? '' : 's'}</b>` : ''}` : 'Nada marcado para hoje. Dia livre! 🎉';
     const contas = M.finHoje ? M.finHoje() : [];
     const sumFin = contas.length ? ` · <a data-go="fin" style="color:var(--amber);cursor:pointer">${M.uiIc('fin', '💰')} ${contas.length} conta${contas.length > 1 ? 's' : ''} para hoje ou atrasada${contas.length > 1 ? 's' : ''}</a>` : '';
@@ -370,7 +370,7 @@
       if (tp === 'n') return `<div class="fld"><label for="aj-${k}">${rot}</label><input type="number" id="aj-${k}" min="1" max="60" value="${esc(cf[k] != null ? cf[k] : pad)}"></div>`;
       if (tp === 'sim') return `<div class="cfg-row" style="border:0;padding:0"><span class="l">${rot}</span>${M.sw('aj-' + k, cf[k] != null ? !!cf[k] : pad !== false)}</div>`;
       if (tp === 'status') return `<div class="fld"><label for="aj-${k}">${rot}</label><select id="aj-${k}">${M.STATUS.map((s) => `<option value="${esc(s.id)}" ${s.id === M.statusDe(cf[k] || 'and').id ? 'selected' : ''}>${esc(s.em)} ${esc(s.name)}</option>`).join('')}</select></div>`;
-      if (tp === 'tipo') return `<div class="fld"><label for="aj-${k}">${rot}</label><select id="aj-${k}"><option value="">Todos os tipos</option>${M.TYPES.map((t) => `<option value="${t.id}" ${t.id === cf[k] ? 'selected' : ''}>${t.em} ${t.name}</option>`).join('')}</select></div>`;
+      if (tp === 'tipo') return `<div class="fld"><label for="aj-${k}">${rot}</label><select id="aj-${k}"><option value="">Todos os tipos</option>${M.TYPES.map((t) => `<option value="${esc(t.id)}" ${t.id === cf[k] ? 'selected' : ''}>${t.em} ${t.name}</option>`).join('')}</select></div>`;
       if (tp === 'modos') { const on = Array.isArray(cf[k]) && cf[k].length ? cf[k] : MODOS.map((x) => x[0]); return `<div class="fld"><label>${rot}</label><div class="w-chk">${MODOS.map(([id, n, , ic, em]) => `<label><input type="checkbox" data-mod="${id}" ${on.includes(id) ? 'checked' : ''}> ${M.uiIc(ic, em)} ${n}</label>`).join('')}</div></div>`; }
       if (tp === 'abas') { const on = Array.isArray(cf[k]) ? cf[k] : ['tasks', 'fin', 'clients']; return `<div class="fld"><label>${rot}</label><div class="w-chk">${PAGINAS.map(([id, em, n]) => `<label><input type="checkbox" data-aba="${id}" ${on.includes(id) ? 'checked' : ''}> ${em} ${n}</label>`).join('')}</div></div>`; }
       if (tp === 'missoes') { const a = alvosMissoes(); return `<div class="fld"><label>${rot}</label><div class="w-mis">${MISSOES.map(([id, em, t]) => `<label><span>${em} ${esc(t(2).replace(/\d+/, 'N'))}</span><input type="number" min="0" max="50" data-mis="${id}" value="${a[id]}"></label>`).join('')}</div></div>`; }
@@ -456,15 +456,21 @@
 
   // ----- timer de foco (25 min) -----
   // O relógio fica no servidor: fechar a aba não para o foco, e o computador avisa quando acabar.
-  let end = 0, min = 25, pref = 0, tick = 0, claiming = false; // pref: tempo escolhido com a rodinha do mouse, ainda não iniciado
+  let end = 0, min = 25, pref = 0, tick = 0, claiming = false, starting = false, stopping = false;
+  let serverId = null, operacao = 0; // pref: tempo escolhido com a rodinha do mouse, ainda não iniciado
   const passo = (v, d) => Math.max(5, Math.min(180, d > 0 ? Math.floor(v / 5) * 5 + 5 : Math.ceil(v / 5) * 5 - 5));
   const fmt = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   async function claim() {
     if (claiming) return; claiming = true;
     try {
-      const r = await M.api('/api/focus/claim', { method: 'POST' });
-      for (let i = 0; i < r.n; i++) M.award('focus');
-      if (r.n) { SFX.play('goal'); FX.burst(null, null, 90, 11); M.toast(r.n > 1 ? `⏱ ${r.n} focos concluídos! XP na conta.` : '⏱ Foco concluído! Respire um pouco. 🌿'); if (M.ui.page === 'home') M.render(); }
+      const r = await M.api('/api/focus/claim', { method: 'POST', body: JSON.stringify({ v: 2 }) });
+      if (r.n) {
+        SFX.play('goal'); FX.burst(null, null, 90, 11);
+        M.toast(r.n > 1 ? `⏱ ${r.n} focos concluídos!` : '⏱ Foco concluído! Respire um pouco. 🌿');
+        await M.sincronizar();
+        M.checkQuests(); M.checkAch(); M.renderHud(); M.save();
+        if (M.ui.page === 'home') M.render();
+      }
     } catch (_) {}
     claiming = false;
   }
@@ -475,26 +481,58 @@
     if (left <= 0) { end = 0; paint(); setTimeout(claim, 1200); return; }
     el.classList.add('run'); $('#focusT').textContent = fmt(left); document.title = fmt(left) + ' · MyLoot';
   }
+  function estadoFoco(r) {
+    serverId = r.id || '';
+    end = r.end ? Date.now() + (r.end - r.agora) : 0;
+    min = r.min || 25;
+    paint();
+  }
   async function sync() {
+    if (starting || stopping) return;
+    const versao = ++operacao;
     try {
       const r = await M.api('/api/focus');
-      end = r.end ? Date.now() + (r.end - r.agora) : 0; min = r.min || 25;
-      paint();
+      if (versao !== operacao) return;
+      estadoFoco(r);
       if (r.pendentes && M.db) claim();
     } catch (_) {}
   }
   M.focusStart = async (m) => {
+    if (starting || stopping) return;
+    starting = true;
+    operacao++;
     try {
       const r = await M.api('/api/focus/start', { method: 'POST', body: JSON.stringify({ min: m || 25 }) });
-      end = Date.now() + (r.end - r.agora); min = r.min; pref = 0; SFX.play('star'); paint();
-      M.toast(`⏱ Foco de ${min} min começou. Pode fechar a aba: o computador avisa no fim.`);
-    } catch (e) { M.toast('⚠️ ' + e.message); }
+      pref = 0; estadoFoco(r);
+      if (r.iniciou === false) M.toast('⏱ Já há um foco em andamento.');
+      else { SFX.play('star'); M.toast(`⏱ Foco de ${min} min começou. Pode fechar a aba: o computador avisa no fim.`); }
+    } catch (e) {
+      SFX.play('error'); M.toast('⚠️ ' + e.message);
+      // A resposta pode ter se perdido depois que o servidor aceitou o início.
+      starting = false; await sync();
+    } finally { starting = false; }
   };
   M.focusToggle = async () => {
+    if (starting || stopping) return;
     if (end) {
-      if (!(await M.confirm('Parar o foco agora? Esse tempo não vale XP.', 'Parar'))) return;
-      await M.api('/api/focus/stop', { method: 'POST' }).catch(() => {});
-      end = 0; SFX.play('click'); paint(); return;
+      const alvo = serverId;
+      stopping = true;
+      operacao++;
+      let conferir = false;
+      try {
+        if (!(await M.confirm('Parar o foco agora? Esse tempo não vale XP.', 'Parar'))) return;
+        const r = await M.api('/api/focus/stop', { method: 'POST', body: JSON.stringify({ id: alvo }) });
+        estadoFoco(r);
+        if (r.parou) SFX.play('click');
+        else if (r.end) M.toast('⏱ Outro foco já está em andamento.');
+        if (r.pendentes && M.db) claim();
+      } catch (e) {
+        SFX.play('error');
+        M.toast('⚠️ Não foi possível confirmar a parada do foco: ' + e.message);
+        conferir = true;
+      } finally { stopping = false; }
+      if (conferir) await sync();
+      return;
     }
     let v = pref || min || 25;
     const m = M.modal(`<div class="modal-h"><h2>${M.uiIc("foco", "⏱")} Modo foco</h2><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
@@ -510,7 +548,9 @@
     const muda = (d) => { v = passo(v, d); pref = v; SFX.play('click'); pinta(); paint(); };
     const comeca = () => { M.closeModal(); M.focusStart(v); };
     $('#x', m).onclick = M.closeModal;
-    $('#nt', m).onclick = () => M.api('/api/notify-test', { method: 'POST' }).then(() => M.toast('Aviso enviado. Olhe o canto da tela.'));
+    $('#nt', m).onclick = () => M.api('/api/notify-test', { method: 'POST' })
+      .then(() => M.toast('Aviso enviado. Olhe o canto da tela.'))
+      .catch((e) => { SFX.play('error'); M.toast('⚠️ ' + e.message); });
     $('#fMenos', m).onclick = () => muda(-1); $('#fMais', m).onclick = () => muda(1); $('#fGo', m).onclick = comeca;
     // clicar num tempo escolhe; clicar de novo no mesmo (ou em Começar) inicia
     m.querySelector('.foco-grid').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const n = +b.dataset.m; if (n === v) return comeca(); v = n; pref = v; SFX.play('click'); pinta(); paint(); };
