@@ -30,12 +30,12 @@ async function esperar(fn, limite = 12000) {
   } while (Date.now() - inicio < limite);
   throw erro || new Error('Tempo de teste esgotado');
 }
-function fixtures(f, materiais) {
+function fixtures(f, materiais, app, seletor) {
   // As interações externas da rodada terminam nas respostas abaixo.
   const fakes = {
     '/1/members/me/boards': [{ id: quadroId, name: 'Quadro de teste' }],
     ['/1/boards/' + quadroId]: { id: quadroId, name: 'Quadro de teste', lists: [{ id: listaId, name: 'Para editar' }], cards: [{ id: cartaoId, name: 'Cartão de teste', idList: listaId, desc: TEXTO, badges: { attachments: 1, checkItems: 1 } }] },
-    ['/1/cards/' + cartaoId]: { id: cartaoId, name: 'Cartão de teste', desc: TEXTO + '\n' + pathToFileURL(materiais).href, idBoard: quadroId, idList: listaId, attachments: [{ id: audioId, name: 'narração.mp3', isUpload: true, bytes: 20, mimeType: 'audio/mpeg' }, { id: 'link-local', name: 'Link local', url: 'http://127.0.0.1/arquivo.mp3' }], checklists: [{ name: 'Checklist', checkItems: [{ name: 'Revisar abertura' }] }] },
+    ['/1/cards/' + cartaoId]: { id: cartaoId, name: 'Cartão de teste', desc: TEXTO + '\n' + pathToFileURL(materiais).href.replaceAll("'", '%27'), idBoard: quadroId, idList: listaId, attachments: [{ id: audioId, name: 'narração.mp3', isUpload: true, bytes: 20, mimeType: 'audio/mpeg' }, { id: 'link-local', name: 'Link local', url: 'http://127.0.0.1/arquivo.mp3' }], checklists: [{ name: 'Checklist', checkItems: [{ name: 'Revisar abertura' }] }] },
     '/v1/search': { results: [{ id: baseId, object: 'database', title: [{ plain_text: 'Base de teste' }] }, { id: notionId, object: 'page', properties: { title: { type: 'title', title: [{ plain_text: 'Página solta' }] } } }] },
     ['/v1/pages/' + notionId]: { id: notionId, properties: { Nome: { type: 'title', title: [{ plain_text: 'Página de teste' }] }, Logo: { id: 'logo', type: 'files', files: [{ type: 'file', name: 'logo.png', file: { url: 'https://mock.invalid/logo.png', expiry_time: '2099-01-01T00:00:00.000Z' } }] }, Outros: { id: 'outros', type: 'files', files: ['texto.md', 'legenda.srt', 'legenda.vtt', 'filme.mkv', 'doc.docx', 'vazio.md'].map((name) => ({ type: 'file', name, file: { url: 'https://mock.invalid/' + name } })) } } },
     ['/v1/databases/' + baseId]: { id: baseId, title: [{ plain_text: 'Base de teste' }], properties: {} },
@@ -46,6 +46,12 @@ function fixtures(f, materiais) {
   fs.writeFileSync(f, `
     const https = require('https'), http = require('http'), fs = require('fs');
     const { EventEmitter } = require('events'), { Readable } = require('stream'), { randomUUID } = require('crypto');
+    const { promisify } = require('util'), { execFile } = require('child_process');
+    const selecao = require(${JSON.stringify(path.join(app, 'video', 'pasta.js'))}), criar = selecao.criarSeletor;
+    selecao.criarSeletor = () => criar({ plataforma: 'win32', executarComando(bin, args, opts) {
+      if (bin !== 'powershell.exe' || args.some((a) => a.includes(opts.env.MYLOOT_PICK_TITLE)) || opts.timeout !== 600000 || !opts.signal) throw new Error('protocolo de seletor');
+      return promisify(execFile)(process.execPath, [${JSON.stringify(seletor)}], opts);
+    } });
     const fakes = ${JSON.stringify(fakes)};
     https.request = (o, cb) => Object.assign(new EventEmitter(), { end() {
       const d = fakes[o.path?.split('?')[0]];
@@ -66,7 +72,7 @@ function fixtures(f, materiais) {
       });
       return q;
     };
-    const original = http.createServer, sessoes = new Map();
+    const original = http.createServer, sessoes = new Map(), anexo = randomUUID();
     const perfil = randomUUID(), participante = randomUUID(), projeto = randomUUID();
     let pasta, token = 0, renovar = true;
     http.createServer = (fn) => original(async (req, res) => {
@@ -79,15 +85,35 @@ function fixtures(f, materiais) {
       if (p[1] === 'bootstrap') d = { token: 'teste-' + (++token) };
       else if (p[1] === 'providers' && renovar) { renovar = false; return erro(401, 'unauthorized', 'A conversa precisa reconectar.'); }
       else if (req.headers['x-myloot-chat-token'] !== 'teste-' + token) return erro(401, 'unauthorized', 'A conversa precisa reconectar.');
-      if (p[1] === 'providers') d = p.length === 2 ? { providers: [{ id: 'mock', label: 'IA simulada', profiles: [{ id: perfil, label: 'Perfil de teste', status: 'ready' }, { id: randomUUID(), label: 'Sem login', status: 'login_required' }] }] } :
+      if (p[1] === 'providers') d = p.length === 2 ? { providers: [{ id: 'codex', label: 'IA simulada', profiles: [{ id: perfil, label: 'Perfil de teste', status: 'ready' }, { id: randomUUID(), label: 'Sem login', status: 'login_required' }] }] } :
         { models: [{ id: 'mock-v1', label: 'Modelo simulado', efforts: ['medium'], defaultEffort: 'medium' }], inherited: { efforts: [] }, modes: [] };
+      if (p[1] === 'folders') {
+        const caminho = new URL(req.url, 'http://localhost').searchParams.get('path');
+        d = { path: caminho || '', parent: caminho ? '' : null, items: caminho ? [] : [{ name: 'Materiais de teste', path: ${JSON.stringify(materiais)} }], nextCursor: null };
+      }
+      if (p[1] === 'attachments') {
+        const partes = []; for await (const c of req) partes.push(c);
+        d = { id: anexo, name: new URL(req.url, 'http://localhost').searchParams.get('name'), size: Buffer.concat(partes).length, type: 'text/plain' };
+      }
       if (p[1] === 'projects') { pasta = (await corpo()).cwd; d = { id: projeto }; }
       if (p[1] === 'sessions' && !p[2]) {
-        d = { id: randomUUID(), participants: [{ id: participante, cwd: pasta }] };
+        const x = await corpo();
+        d = { id: randomUUID(), revision: 1, participants: [{ ...x.participants[0], id: participante, cwd: pasta, provider: 'codex' }] };
         sessoes.set(d.id, { meta: d, events: [], active: [], trusted: false });
       }
-      if (s && !p[3]) d = { session: s.meta, activeRuns: s.active };
-      if (s && p[3] === 'trust') { s.trusted = true; d = {}; }
+      if (s && !p[3] && req.method === 'PATCH') {
+        const x = await corpo();
+        if (x.revision !== s.meta.revision) return erro(409, 'revision_conflict', 'A conversa mudou.');
+        s.meta.revision++;
+        Object.assign(s.meta.participants[0], x.participants[0]);
+        d = s.meta;
+      }
+      if (s && !p[3] && req.method === 'GET') d = { session: s.meta, activeRuns: s.active };
+      if (s && p[3] === 'trust') {
+        const x = await corpo();
+        if (JSON.stringify(x.extraDirs || []) !== JSON.stringify(s.meta.participants[0].extraDirs || [])) return erro(409, 'trust_mismatch', 'Confirme as pastas da conversa.');
+        s.trusted = true; d = {};
+      }
       if (s && p[3] === 'messages') {
         const x = await corpo();
         if (!s.trusted) return erro(409, 'folder_untrusted', 'Confirme a pasta desta conversa.', participante);
@@ -109,7 +135,7 @@ function fixtures(f, materiais) {
         s.active = []; d = { runs };
       }
       if (!d) return erro(404, 'not_found', 'Rota de teste indisponível.');
-      res.writeHead(p[3] === 'messages' || p[3] === 'cancel' ? 202 : 200, { 'Content-Type': 'application/json' });
+      res.writeHead(p[1] === 'attachments' ? 201 : p[3] === 'messages' || p[3] === 'cancel' ? 202 : 200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(d));
     });
   `);
@@ -218,6 +244,164 @@ async function regressoesServidor(tmp, materiais, app) {
     assert.equal(resultado.arquivos, 1);
     assert.equal((await api('/api/video/pasta/validar', { caminho: path.parse(tmp).root })).existe, false);
   });
+  await caso('Aspas, barras, espaços, acentos e motivos de validação', async () => {
+    const p = '/api/video/pasta/validar';
+    for (const caminho of ['  "' + materiais + path.sep + '"  ', " '" + pathToFileURL(materiais).href + "' ", ' ' + materiais + ' ']) {
+      assert.equal((await api(p, { caminho })).caminho, materiais);
+    }
+    const razoes = new Map([[path.parse(tmp).root, 'disco'], [path.join(tmp, 'inexistente'), 'inexistente'],
+      [path.join(materiais, 'contar.txt'), 'arquivo'], ['file://servidor/%2f', 'caminho'], ['.\meu-video', 'caminho']]);
+    for (const [caminho, codigo] of razoes) {
+      const r = await api(p, { caminho });
+      assert.equal(r.codigo, codigo);
+      assert(r.mensagem);
+    }
+  });
+  await caso('Inventário por tipo, metadados, profundidade e atalho descartado', async () => {
+    const base = path.join(tmp, 'inventário'), prof = path.join(base, ...'1234567');
+    fs.mkdirSync(prof, { recursive: true });
+    fs.writeFileSync(path.join(prof, 'oculto.mp4'), 'fora da profundidade');
+    for (const nome of ['som.wav', 'cena.mov', 'capa.png', 'roteiro.md', 'outro.bin']) fs.writeFileSync(path.join(base, nome), 'dado');
+    fs.symlinkSync(materiais, path.join(base, 'atalho'), process.platform === 'win32' ? 'junction' : 'dir');
+    const d = await api('/api/video/pasta/arquivos', { caminho: base });
+    assert.deepEqual(new Set(d.arquivos.map((a) => a.tipo)), new Set(['audio', 'video', 'imagem', 'texto', 'outro']));
+    assert.equal(d.arquivos.length, 5);
+    assert.deepEqual(d.arquivos.filter((a) => !a.marcado).map((a) => a.nome), ['outro.bin']);
+    assert(d.arquivos.every((a) => a.nome === a.relativo && a.tamanho === 4 && !Number.isNaN(Date.parse(a.data))));
+    assert.deepEqual(d.cortes, ['profundidade']);
+    assert.equal((await api('/api/video/pasta/validar', { caminho: path.join(base, 'atalho') })).codigo, 'atalho');
+  });
+  await caso('Limite de quantidade e mensagem para escolher a pasta do vídeo', async () => {
+    const grande = path.join(tmp, 'estudio-grande');
+    fs.mkdirSync(grande);
+    for (let i = 0; i < 1001; i++) fs.writeFileSync(path.join(grande, 'gravação de teste número ' + i + '.mp4'), '');
+    const d = await api('/api/video/pasta/arquivos', { caminho: grande });
+    assert.equal(d.arquivos.length, d.limites.arquivos);
+    assert(d.cortes.includes('quantidade'));
+    assert.equal(d.arquivos.length, 1000);
+    const { job } = await api('/api/video/jobs', { direcao: 'Editar', pastaVideo: grande, arquivosSelecionados: d.arquivos.map((a) => a.caminho) });
+    assert.equal(job.arquivosSelecionados.length, 1000);
+    const { promptInicial } = await api('/api/video/jobs/' + job.id + '/iniciar', {});
+    assert(promptInicial.includes('arquivos.json') && promptInicial.length < 60000, 'A lista longa vai num arquivo, não na mensagem.');
+    assert(fs.readFileSync(path.join(tmp, 'dados', 'video-jobs', job.id, 'arquivos.json'), 'utf8').includes(d.arquivos.at(-1).nome));
+    await api('/api/video/jobs/' + job.id + '/cancelar', { rev: 1 });
+    await assert.rejects(api('/api/video/jobs', { direcao: 'Editar', pastaVideo: '' }), /Esse caminho está incompleto/);
+  });
+  await caso('Pasta do estúdio, seleção persistida, pasta extra e entrega sem sobrescrever', async () => {
+    const estudio = path.join(tmp, 'estúdio'), pastaVideo = path.join(tmp, 'projeto novo');
+    const skill = path.join(estudio, 'skills-fonte', 'simulada');
+    fs.mkdirSync(skill, { recursive: true });
+    fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: skill-do-estudio\n---\nSkill de teste.');
+    fs.mkdirSync(pastaVideo);
+    const trecho = path.join(pastaVideo, 'apresentação.mp4'), avulso = path.join(materiais, "música d'água & trilha.wav");
+    for (const f of [trecho, avulso, path.join(pastaVideo, 'não incluir.md')]) fs.writeFileSync(f, 'dado');
+    const d = (await api('/api/video/skills?estudio=' + encodeURIComponent(estudio))).skills.find((s) => s.nome === 'skill-do-estudio');
+    assert.equal(d.origem, 'Estúdio');
+    const r = await api('/api/video/arquivos/validar', { caminhos: [avulso], pasta: pastaVideo });
+    assert.equal(r.arquivos[0].externo, true);
+    const anexo = crypto.randomUUID();
+    const { job } = await api('/api/video/jobs', { direcao: 'Edição com seleção', pastaVideo, pastaEstudio: estudio,
+      arquivosSelecionados: [trecho, avulso, trecho], anexosChat: [anexo], ajustes: { formato: '9:16' }, skillId: d.id });
+    assert.deepEqual(job.pastasExtras, [estudio, materiais]);
+    assert.deepEqual(job.anexosChat, [anexo]);
+    assert.equal(job.pastaMateriais, pastaVideo);
+    const prefixo = '/api/video/jobs/' + job.id;
+    assert.deepEqual((await api(prefixo)).job.arquivosSelecionados.map((a) => a.caminho), [trecho, avulso]);
+    const v = await api(prefixo + '/iniciar', {});
+    assert(v.promptInicial.includes('apresentação.mp4') && v.promptInicial.includes(JSON.stringify(avulso)));
+    assert(!v.promptInicial.includes('não incluir.md'));
+    assert.match(v.promptInicial, /a menos que a pessoa peça/);
+    assert.match(v.promptInicial, /9:16/);
+    const mp4 = Buffer.from('0000ftypTEST');
+    fs.writeFileSync(path.join(v.pastaRevisao, 'saida.mp4'), mp4);
+    fs.writeFileSync(path.join(v.pastaRevisao, 'estado.json'), JSON.stringify({ rev: 1, estado: 'done' }));
+    const [entrega, mesma] = await Promise.all([api(prefixo + '/entregar', { rev: 1 }), api(prefixo + '/entregar', { rev: 1 })]);
+    assert.equal(path.dirname(entrega.caminho), pastaVideo);
+    assert.equal(entrega.caminho, mesma.caminho);
+    assert.deepEqual(fs.readFileSync(entrega.caminho), mp4);
+    await assert.rejects(api(prefixo + '/entregar', { rev: 2 }), /Revisão inválida/);
+  });
+  await caso('Caminho com aspas curvas, de rede, só a letra e disco desconectado', async () => {
+    const p = '/api/video/pasta/validar';
+    assert.equal((await api(p, { caminho: '“' + materiais + '”' })).caminho, materiais);
+    if (process.platform !== 'win32') return;
+    assert.equal((await api(p, { caminho: '\\\\servidor\\video' })).codigo, 'rede');
+    assert.equal((await api(p, { caminho: 'C:' })).codigo, 'disco');
+    const livre = [...'QRSTUVWXYZ'].find((l) => !fs.existsSync(l + ':\\'));
+    if (livre) assert.match((await api(p, { caminho: livre + ':\\video' })).mensagem, /não está conectado/);
+  });
+  await caso('Estúdio igual ou dentro da pasta do vídeo, MP4 do MyLoot e pastas de sistema', async () => {
+    const base = path.join(tmp, 'Mistura'), dentro = path.join(base, 'Estudio');
+    for (const f of ['bruto.mp4', 'MyLoot-' + 'a'.repeat(24) + '-v2.mp4', 'Estudio/logo.png', '.git/objeto.png', 'node_modules/x/icone.png']) {
+      fs.mkdirSync(path.dirname(path.join(base, f)), { recursive: true });
+      fs.writeFileSync(path.join(base, f), 'dado');
+    }
+    const com = await api('/api/video/pasta/arquivos', { caminho: base, fora: dentro });
+    assert.deepEqual(com.arquivos.map((a) => a.nome).sort(), ['MyLoot-' + 'a'.repeat(24) + '-v2.mp4', 'bruto.mp4']);
+    assert.deepEqual(com.arquivos.filter((a) => a.marcado).map((a) => a.nome), ['bruto.mp4']);
+    assert((await api('/api/video/pasta/arquivos', { caminho: base })).arquivos.some((a) => a.nome === 'logo.png'));
+    if (process.platform === 'win32') await assert.rejects(api('/api/video/jobs', { direcao: 'Editar', pastaVideo: base, pastaEstudio: base.toUpperCase() }), /pastas diferentes/);
+  });
+  await caso('Conversa sem vídeo, pasta que sumiu e pedido aplicado sem marcação', async () => {
+    const pastaVideo = path.join(tmp, 'vai sumir');
+    fs.mkdirSync(pastaVideo);
+    const { job } = await api('/api/video/jobs', { direcao: 'Só conversa', pastaVideo }), r = '/api/video/jobs/' + job.id;
+    await api(r + '/chat', { chatSessionId: crypto.randomUUID() });
+    const v = await api(r + '/iniciar', {}), runId = crypto.randomUUID();
+    await api(r + '/turno-chat', { rev: 1, runId });
+    await api(r + '/fim-chat', { rev: 1, runId, status: 'completed' });
+    assert.equal((await api(r)).estado.semVideo, 'completed');
+    const pronto = (dir, rev) => {
+      fs.writeFileSync(path.join(dir, 'saida.mp4'), '0000ftypTEST');
+      fs.writeFileSync(path.join(dir, 'estado.json'), JSON.stringify({ rev, estado: 'done' }));
+    };
+    pronto(v.pastaRevisao, 1);
+    const pedir = (texto) => api(r + '/corrigir', { texto, escopo: 'geral', rev: 1, modo: 'aplicar_agora' });
+    const primeiro = await pedir('Legenda maior');
+    pronto((await api(r + '/iniciar', { pedidoId: primeiro.id })).pastaRevisao, 2);
+    const segundo = await pedir('Outra cor');
+    await api(r + '/iniciar', { pedidoId: segundo.id });
+    const p = (await api(r)).pedidos.find((x) => x.id === primeiro.id);
+    assert.equal(p.status, 'feito'); assert.equal(p.revAplicada, 2);
+    await api(r + '/cancelar', { rev: 3, confirmado: true });
+    assert.equal((await api(r)).pastaExiste, true);
+    fs.renameSync(pastaVideo, pastaVideo + ' daqui');
+    assert.equal((await api(r)).pastaExiste, false);
+  });
+  await caso('Trabalho no formato 3.1 abre sem regravação e aceita iniciar', async () => {
+    const { job } = await api('/api/video/jobs', { direcao: 'Trabalho legado', pastaMateriais: materiais });
+    const arq = path.join(tmp, 'dados', 'video-jobs', job.id, 'job.json');
+    const antes = fs.readFileSync(arq, 'utf8');
+    const r = '/api/video/jobs/' + job.id;
+    const recebido = (await api(r)).job;
+    assert.equal(recebido.pastaVideo, undefined);
+    assert.equal(recebido.pastaTrabalho, materiais);
+    assert.equal(fs.readFileSync(arq, 'utf8'), antes);
+    assert.match((await api(r + '/iniciar', {})).promptInicial, /Trabalho legado/);
+    await api(r + '/cancelar', { rev: 1 });
+  });
+  await caso('Seletor falso em UTF-8 e título hostil passa só pelo ambiente', async () => {
+    const titulo = 'teste:imediato $([Math]::Sqrt(9)) & \'ação\'', inicio = '"' + materiais + '"';
+    const pasta = await api('/api/video/pasta/escolher', { id: crypto.randomUUID(), inicio, titulo });
+    assert.equal(pasta.caminho, materiais);
+    const r = await api('/api/video/arquivos/escolher', { id: crypto.randomUUID(), inicio, titulo });
+    assert.deepEqual(r.caminhos, [path.join(materiais, 'contar.txt'), path.join(materiais, "música d'água & trilha.wav")]);
+    const audio = await api('/api/video/arquivos/escolher', { id: crypto.randomUUID(), inicio, titulo, tipos: ['.wav'] });
+    assert.deepEqual(audio.caminhos, [path.join(materiais, "música d'água & trilha.wav")]);
+  });
+  await caso('Seletor falso demorado, concorrência, cancelamento normal e indisponibilidade', async () => {
+    const base = '/api/video/pasta/', id = crypto.randomUUID();
+    const p = api(base + 'escolher', { id, inicio: materiais, titulo: 'teste:demorado' });
+    await esperar(async () => (await api(base + 'escolher', { id: crypto.randomUUID(), titulo: 'teste:vazio' })).estado === 'ocupado');
+    await api(base + 'cancelar-seletor', { id });
+    assert.deepEqual(await p, { estado: 'cancelado', caminho: null, caminhos: [] });
+    const inicio = Date.now();
+    const tarde = await api(base + 'escolher', { id: crypto.randomUUID(), inicio: materiais, titulo: 'teste:demorado' });
+    assert.equal(tarde.caminho, materiais);
+    assert(Date.now() - inicio >= 500);
+    assert.equal((await api(base + 'escolher', { titulo: 'teste:vazio' })).estado, 'cancelado');
+    assert.equal((await api(base + 'escolher', { titulo: 'Indisponível' })).estado, 'indisponivel');
+  });
   await caso('GET preserva job sem diretório de revisões', async () => {
     const { job } = await api('/api/video/jobs', { direcao: 'Teste de revisão ausente' });
     const raiz = path.join(tmp, 'dados', 'video-jobs', job.id);
@@ -233,7 +417,9 @@ async function regressoesServidor(tmp, materiais, app) {
     const arq = path.join(tmp, 'dados', 'video-jobs', segunda.split('/').pop(), 'job.json');
     const antes = fs.readFileSync(arq, 'utf8');
     try {
-      assert.equal((await api(segunda + '/iniciar', {})).fila, 1);
+      const espera = await api(segunda + '/iniciar', {});
+      assert.equal(espera.fila, 1);
+      assert.deepEqual(espera.donos, [primeira.split('/').pop()]);
       assert.equal(fs.readFileSync(arq, 'utf8'), antes);
       assert.equal((await api(primeira + '/liberar', { clientMessageId: r.clientMessageId })).estado.estado, 'idle');
       const andamento = await api(segunda + '/iniciar', {});
@@ -279,15 +465,36 @@ async function main() {
   await livre(appPort);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'myloot-video-'));
   console.log('Rodada: ' + tmp);
-  const app = leve.app(repo);
+  const destino = path.join(process.cwd(), 'app');
+  assert(leve.noTemp(destino), 'Rode o teste a partir de uma pasta temporária.');
+  const app = leve.copiar(destino, repo);
+  const index = path.join(app, 'public', 'index.html');
+  if (process.env.MYLOOT_TEST_VIDEO_CAIXA === '1') {
+    assert(fs.existsSync(path.join(app, 'public', 'compositor.js')), 'A caixa compartilhada ainda não está disponível.');
+    const pagina = fs.readFileSync(index, 'utf8');
+    const scripts = ['logos-ia.js', 'compositor.js'].filter((f) => !pagina.includes('/' + f)).map((f) => '<script src="/' + f + '"></script>');
+    if (scripts.length) fs.writeFileSync(index, pagina.replace('<script src="/video.js">', scripts.join('\n') + '\n<script src="/video.js">'));
+  }
   leve.preparar(tmp, tmp);
   const data = path.join(tmp, 'dados'), turnos = path.join(tmp, 'turnos.jsonl'), pre = path.join(tmp, 'simulados.js');
-  const materiais = path.join(tmp, 'materiais'), skill = path.join(materiais, '.agents', 'skills', 'video-teste');
+  const materiais = path.join(tmp, "mídias d'água & (teste)"), skill = path.join(materiais, '.agents', 'skills', 'video-teste');
   fs.mkdirSync(skill, { recursive: true });
   fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: video-teste\ndescription: Vídeo simulado\n---\nUse cores de demonstração.');
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'segredos.json'), JSON.stringify({ trello: { key: 'teste', token: 'teste' }, notion: { token: 'teste' } }));
-  fixtures(pre, materiais);
+  const seletor = path.join(tmp, 'seletor-falso.js');
+  fs.writeFileSync(seletor, `
+    const path = require('path');
+    const { MYLOOT_PICK_TITLE: titulo, MYLOOT_PICK_START: inicio, MYLOOT_PICK_KIND: tipo } = process.env;
+    if (!titulo?.startsWith('teste:')) process.exit(2);
+    const imprimir = () => {
+      if (titulo.startsWith('teste:imediato') && !titulo.includes('$([Math]::Sqrt(9)) &')) process.exit(2);
+      const nomes = tipo === 'pasta' ? [inicio] : [path.join(inicio, 'contar.txt'), path.join(inicio, "música d'água & trilha.wav")];
+      console.log(JSON.stringify(titulo === 'teste:vazio' ? [] : nomes));
+    };
+    if (titulo === 'teste:demorado') setTimeout(imprimir, 600); else imprimir();
+  `);
+  fixtures(pre, materiais, app, seletor);
   const falharChat = path.join(tmp, 'falha-chat');
   const env = { ...process.env, MYLOOT_VIDEO_TEST_FALHAR: falharChat, OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '', MYLOOT_SEM_AVISO: '1', MYLOOT_PORT: String(appPort), MYLOOT_DATA: data, MYLOOT_VIDEO_TEST_TURNOS: turnos };
   filho(process.execPath, ['--require', pre, path.join(app, 'server.js')], { env, cwd: tmp, stdio: 'inherit' });
@@ -416,22 +623,100 @@ async function main() {
       await select('tipo', 'notion'); await esperar(() => tem('grupo', baseId));
       await select('grupo', baseId); await esperar(() => tem('item', notionId));
       await select('item', notionId); await esperar(() => partida('anexos', 'fala.wav'));
+      await set('pasta', path.join(tmp, 'caminho-faltando'));
+      await js("document.querySelector('[data-v=pasta]').dispatchEvent(new Event('change'))");
+      await esperar(() => partida('pastaResumo', 'não existe'));
+      await js("document.querySelector('[data-v=pasta]').dispatchEvent(new Event('input'))");
+      assert(!await partida('pastaResumo', 'não existe'));
+      await click('pastaEscolher');
+      await esperar(() => js("!!document.querySelector('.vd-navegador')"));
+      await js("Array.from(document.querySelectorAll('.vd-dialogo button')).find(b => b.textContent === 'Ver discos e pastas').click()");
+      await esperar(() => js("Array.from(document.querySelectorAll('.vd-navegador button')).some(b => b.textContent === 'Materiais de teste')"));
+      await js("Array.from(document.querySelectorAll('.vd-navegador button')).find(b => b.textContent === 'Materiais de teste').click()");
+      await esperar(() => js("Array.from(document.querySelectorAll('.vd-dialogo button')).some(b => b.textContent === 'Usar esta pasta' && !b.disabled)"));
+      await js("Array.from(document.querySelectorAll('.vd-dialogo button')).find(b => b.textContent === 'Usar esta pasta').click()");
+      await esperar(() => partida('contagem', 'vão para a IA'));
+      await js("document.querySelector('[data-v=arquivos]').open = true");
+      await click('desmarcarTudo');
+      assert(await partida('contagem', '0 de '));
+      await click('marcarTudo');
+      assert(!await js("document.querySelector('[data-v=contagem]').textContent.startsWith('0 de ')"));
+      await click('desmarcarTudo');
+      await click('addArquivos');
+      await esperar(() => js("!!document.querySelector('.vd-navegador')"));
+      await js(`(() => {
+        const campo = document.querySelector('.vd-dialogo input[aria-label="Caminho da pasta"]');
+        campo.value = ${JSON.stringify('"' + pathToFileURL(path.join(tmp, 'projeto novo')).href + '"')};
+        campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      })()`);
+      await esperar(() => js("Array.from(document.querySelectorAll('.vd-navegador label')).some(l => l.textContent === 'apresentação.mp4')"));
+      await js("Array.from(document.querySelectorAll('.vd-navegador label')).find(l => l.textContent === 'apresentação.mp4').querySelector('input').click()");
+      await js("Array.from(document.querySelectorAll('.vd-dialogo button')).find(b => b.textContent.startsWith('Usar arquivos selecionados')).click()");
+      await esperar(() => partida('contagem', '1 de '));
+      await js("document.querySelector('[data-v=arquivos]').open = false");
+      const videoEstudio = path.join(tmp, 'estúdio');
+      await set('estudio', '"' + pathToFileURL(videoEstudio).href + '"');
+      await js("document.querySelector('[data-v=estudio]').dispatchEvent(new Event('change'))");
+      await esperar(() => js("localStorage.getItem('ml-video-estudio') === " + JSON.stringify(videoEstudio)));
+      check('Chrome: correção de caminho, navegador de pastas e arquivos, seleção em lote e estúdio lembrado');
       await print('notion-contexto-1440');
-      await esperar(() => tem('modelo', 'mock-v1'));
-      assert(await partida('perfil', 'IA simulada · Perfil de teste'));
-      assert(!await partida('perfil', 'Sem login'));
-      await select('modelo', 'mock-v1');
-      await set('direcao', 'Iniciar pela narração.');
+      assert(await js("getComputedStyle(document.querySelector('.vd-rolo')).overflowY === 'auto' && document.querySelector('.ml-video').getBoundingClientRect().bottom <= innerHeight + 1"), 'O painel cabe na janela e rola por dentro.');
+      const compositor = await js("!!M.compositor");
+      if (process.env.MYLOOT_TEST_VIDEO_CAIXA === '1') assert(compositor, 'A caixa compartilhada deve carregar no Chrome.');
+      const enviarCaixa = async (texto) => {
+        if (compositor) {
+          await js(`(() => { const n = document.querySelector('[data-v=caixa] textarea'); n.value = ${JSON.stringify(texto)}; n.dispatchEvent(new Event('input', { bubbles:true })); })()`);
+          await esperar(() => js("Array.from(document.querySelectorAll('[data-v=caixa] button')).some(b => b.textContent.trim() === 'Pedir a edição' && !b.disabled)"));
+          await js("Array.from(document.querySelectorAll('[data-v=caixa] button')).find(b => b.textContent.trim() === 'Pedir a edição').click()");
+        } else {
+          await set('direcao', texto);
+          await click('comecar');
+        }
+      };
+      if (!compositor) {
+        await esperar(() => tem('modelo', 'mock-v1'));
+        assert(await partida('perfil', 'IA simulada · Perfil de teste'));
+        assert(!await partida('perfil', 'Sem login'));
+        await select('modelo', 'mock-v1');
+      } else {
+        await js(`(() => {
+          const input = document.querySelector('[data-v=caixa] input[type=file]');
+          const dados = new DataTransfer();
+          dados.items.add(new File(['roteiro simulado'], 'roteiro avulso.txt', { type: 'text/plain' }));
+          input.files = dados.files; input.dispatchEvent(new Event('change', { bubbles: true }));
+        })()`);
+        await esperar(() => partida('caixa', 'roteiro avulso.txt'));
+        await esperar(() => js("JSON.parse(localStorage.getItem('ml-video-rascunho') || '{}').novo?.anexos?.length === 1"));
+        await js("(() => { const n = document.querySelector('[data-v=caixa] textarea'); n.value = 'Texto que não pode sumir'; n.dispatchEvent(new Event('input', { bubbles: true })); })()");
+        await cmd('Page.reload');
+        await esperar(() => js("document.querySelector('[data-v=caixa] textarea')?.value === 'Texto que não pode sumir'"));
+        await esperar(() => partida('contagem', '1 de '));
+        assert(await partida('caixa', 'roteiro avulso.txt'));
+        await select('tipo', 'notion'); await esperar(() => tem('grupo', baseId));
+        await select('grupo', baseId); await esperar(() => tem('item', notionId));
+        await select('item', notionId); await esperar(() => partida('anexos', 'fala.wav'));
+        check('Chrome: texto, anexo, pasta e marcações voltam depois de recarregar');
+      }
       fs.writeFileSync(falharChat, 'falhar');
-      await click('comecar');
+      await enviarCaixa('Iniciar pela narração.');
       await esperar(() => partida('aviso', 'Modelo simulado indisponível'));
       const falhou = (await api('/api/video/jobs')).jobs.find((x) => x.titulo === 'Página de teste' && x.id !== d.job.id);
       await esperar(async () => (await api('/api/video/jobs/' + falhou.id)).estado.estado === 'idle');
       fs.renameSync(falharChat, falharChat + '-simulada');
-      await click('comecar');
+      // edição largada no meio da resposta (tela fechada): a próxima confere o chat e libera a vez
+      const orfa = '/api/video/jobs/' + (await api('/api/video/jobs', { direcao: 'Edição largada' })).job.id;
+      await api(orfa + '/chat', { chatSessionId: crypto.randomUUID() });
+      await api(orfa + '/iniciar', {});
+      await api(orfa + '/turno-chat', { rev: 1, runId: crypto.randomUUID() });
+      assert.equal((await api(orfa)).estado.estado, 'aguardando');
+      await enviarCaixa('Iniciar pela narração.');
       await esperar(() => fs.existsSync(turnos));
+      assert.equal((await api(orfa)).estado.semVideo, 'interrupted');
       const turno = JSON.parse(fs.readFileSync(turnos, 'utf8').trim());
       assert(turno.text.includes('Iniciar pela narração.') && turno.text.includes('manifesto.json'));
+      assert(turno.text.includes('apresentação.mp4') && turno.text.includes('estúdio'));
+      assert.equal(turno.participantIds.length, 1);
+      if (compositor) assert.equal(turno.attachments.length, 1);
       await esperar(() => partida('chat', 'Acompanhando o render simulado.'));
       const j = (await api('/api/video/jobs')).jobs.find((x) => x.titulo === 'Página de teste' && x.id !== d.job.id);
       const jrota = '/api/video/jobs/' + j.id;
@@ -456,14 +741,25 @@ async function main() {
       // Persiste o pedido de cancelamento antes do reload, como numa aba fechada durante a ação.
       assert.equal((await api(jrota + '/cancelar', { rev: 2 })).estado.estado, 'parando');
       await cmd('Page.reload');
-      await esperar(() => partida('estado', 'Render cancelado'));
-      await set('mensagem', 'Mensagem extra simulada');
-      await js("document.querySelector('[data-v=extra]').requestSubmit()");
-      await esperar(async () => (await api(jrota)).job.turnosExtras?.length === 1);
+      await esperar(() => partida('estado', 'Cancelado'));
+      if (compositor) await enviarCaixa('Mensagem extra simulada');
+      else {
+        await set('mensagem', 'Mensagem extra simulada');
+        await js("document.querySelector('[data-v=extra]').requestSubmit()");
+      }
+      // depois de a versão terminar, a mensagem vira uma versão nova
+      await esperar(async () => (await api(jrota)).job.execucao?.rev === 3 && (await api(jrota)).job.execucao.runId);
+      const linhas = fs.readFileSync(turnos, 'utf8').trim().split('\n');
+      assert.equal(linhas.length, 3);
+      assert(JSON.parse(linhas[2]).text.includes('Mensagem extra simulada') && JSON.parse(linhas[2]).text.includes('Revisão 3'));
+      await esperar(() => partida('chat', 'Mensagem extra simulada'));
+      assert(!await partida('chat', 'Edição de vídeo no MyLoot.'), 'As instruções internas não aparecem na conversa.');
+      await esperar(() => partida('estado', 'v3'));
       await click('cancel');
-      await esperar(async () => (await api(jrota)).job.turnosExtras[0]?.fim === 'cancelled');
-      check('Chrome: erro de confiança no formato real, rejeição libera a fila, cancelamento após reload e mensagem extra registrada');
-      await select('jobs', d.job.id);
+      await esperar(async () => (await api(jrota)).estado.estado === 'cancelled');
+      await esperar(() => partida('passo', 'Você parou a versão 3.'));
+      check('Chrome: erro de confiança no formato real, rejeição libera a fila, cancelamento após reload e mensagem que cria versão nova');
+      await js("document.querySelector('[data-job=\"" + d.job.id + "\"]').click()");
       await esperar(() => tem('saida', '2'));
       await select('saida', '2');
       await esperar(() => js("document.querySelector('[data-v=player]').readyState >= 2"));
@@ -475,7 +771,7 @@ async function main() {
       assert((await api(rota)).pedidos.find((p) => p.texto.startsWith('Ajustar')).snapshot);
       assert.equal((await api(jrota)).estado.estado, 'cancelled');
       await print('mp4-revisao-2-1440');
-      for (const width of [360, 1440]) {
+      for (const width of [360, 1440, 1920]) {
         await cmd('Emulation.setDeviceMetricsOverride', { width, height: width === 360 ? 920 : 1050, deviceScaleFactor: 1, mobile: false });
         for (const visual of ['voxel', 'modern']) {
           for (const theme of ['light', 'dark']) {
@@ -487,6 +783,7 @@ async function main() {
       }
       assert.deepEqual(b.erros, []);
       check('Chrome: Trello e Notion, chat simulado, prévia, congelar, parar e refazer, seek e correção pós-render. Zero exceções JS.');
+      check(compositor ? 'Chrome: envio pela caixa compartilhada' : 'Chrome: envio pelo formulário simples de reserva');
     } finally { await b.fechar(); }
   }
 }

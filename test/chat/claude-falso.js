@@ -32,6 +32,13 @@ if (ret && !fs.existsSync(arq)) fim(1, '', 'No conversation found with session I
 const diz = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const M = (value, displayName, extra) => Object.assign({ value, resolvedModel: value, displayName, description: displayName, supportedEffortLevels: ['low', 'medium', 'high', 'max'] }, extra);
 const modelos = [M('default', 'Default', { description: 'Opus 5.5 · padrão' }), M('opus', 'Opus 5.5', { resolvedModel: 'claude-opus-5-5' }), M('claude-fable-5-2', 'Fable 5.2'), M('sonnet', 'Sonnet 5.5', { resolvedModel: 'claude-sonnet-5-5' }), M('haiku', 'Haiku 4.5', { supportedEffortLevels: undefined })];
+if (cfg.semMedio) modelos[0].supportedEffortLevels = ['low', 'high'];
+if (cfg.catalogo32) {
+  modelos[0].supportsFastMode = modelos[1].supportsFastMode = true;
+  modelos[3].supportedEffortLevels = ['low', 'high'];
+  modelos[3].defaultEffort = 'high';
+  modelos[4].supportsUltracode = false;
+}
 const tecla = (n) => new Promise((ok) => setTimeout(ok, n));
 const espera = new Map(); let seq = 0, parar = null;
 const pedir = (tool_name, input, tool_use_id) => new Promise((ok) => { const r = 'req-' + ++seq; espera.set(r, ok); diz({ type: 'control_request', request_id: r, request: { subtype: 'can_use_tool', tool_name, input, tool_use_id } }); });
@@ -95,6 +102,14 @@ process.stdin.on('data', (c) => {
     const l = buf.slice(0, i); buf = buf.slice(i + 1);
     const o = JSON.parse(l);
     if (o.type === 'control_request' && o.request.subtype === 'initialize') { if (cfg.mudo) continue; diz({ type: 'control_response', response: { subtype: 'success', request_id: o.request_id, response: { models: modelos, current_permission_mode: modo } } }); }
+    else if (o.type === 'control_request' && o.request.subtype === 'get_settings') {
+      diz({ type: 'control_response', response: { subtype: 'success', request_id: o.request_id, response: { applied: { model: cfg.modeloHerdado } } } });
+    }
+    else if (o.type === 'control_request' && o.request.subtype === 'apply_flag_settings') {
+      const aceita = cfg.catalogo32 && cfg.ultra !== false && !(id && cfg.ultraNoTurno === false);
+      log({ ev: 'flags', id, settings: o.request.settings });
+      diz({ type: 'control_response', response: { subtype: aceita ? 'success' : 'error', request_id: o.request_id, ...(aceita ? { response: {} } : { error: 'Indisponível' }) } });
+    }
     else if (o.type === 'control_request' && o.request.subtype === 'interrupt') { log({ ev: 'interrupt' }); if (parar) parar(); for (const ok of espera.values()) ok({ behavior: 'deny' }); }
     else if (o.type === 'control_response') { const ok = espera.get(o.response.request_id); espera.delete(o.response.request_id); if (ok) ok(o.response.response); }
     else if (o.type === 'user') { const t = o.message.content[0].text; log({ ev: 'mensagem', t }); turno(t); }

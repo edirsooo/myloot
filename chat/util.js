@@ -17,6 +17,7 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const semControle = (s) => String(s == null ? '' : s).replace(/[\x00-\x1f\x7f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
 const linha = (s, n) => semControle(s).replace(/\s+/g, ' ').trim().slice(0, n);
 const bytes = (s) => Buffer.byteLength(s, 'utf8');
+const esforcoPadrao = (niveis, padrao) => niveis.includes('medium') ? 'medium' : niveis.includes(padrao) ? padrao : niveis[0] ?? null;
 
 // mensagens que vêm do programa de fora: sem o nome da pasta pessoal e sem nada que pareça chave
 function limpar(s, n = 300) {
@@ -39,13 +40,18 @@ function caminhoProibido(p) {
   if (WIN) return /^[\\/]{2}/.test(p) || /(^|[\\/])(con|prn|aux|nul|com\d|lpt\d)(\.[^\\/]*)?([\\/]|$)/i.test(p) || p.slice(2).includes(':');
   return /^\/(dev|proc|sys)(\/|$)/.test(p);
 }
+// caminho sem links; unidade de rede mapeada mantém a letra
+function caminhoReal(p) {
+  const r = fs.realpathSync.native(p);
+  return WIN && /^\\\\/.test(r) ? fs.realpathSync(p) : r;
+}
 // devolve o caminho real de uma pasta que existe; não lê conteúdo nenhum
 function pastaReal(v) {
   if (typeof v !== 'string' || !v.trim() || v.length > 2000 || v.includes('\0')) falha(400, 'invalid_path', 'Escolha uma pasta.');
   const p = v.trim().replace(/^"(.*)"$/, '$1');
   if (!path.isAbsolute(p) || (WIN && !/^[a-z]:[\\/]/i.test(p)) || caminhoProibido(p)) falha(400, 'invalid_path', WIN ? 'Use o caminho completo de uma pasta deste computador, como C:\\Projetos. Pasta de rede precisa virar uma unidade (letra) antes.' : 'Use o caminho completo de uma pasta deste computador.');
   let r;
-  try { r = fs.realpathSync.native(p); if (WIN && /^\\\\/.test(r)) r = fs.realpathSync(p); } // unidade de rede mapeada: mantém a letra
+  try { r = caminhoReal(p); }
   catch (_) { falha(422, 'folder_missing', 'Não achei essa pasta neste computador.'); }
   if (caminhoProibido(r)) falha(400, 'invalid_path', 'Essa pasta não pode ser usada.');
   let st; try { st = fs.statSync(r); } catch (_) { falha(422, 'folder_missing', 'Não consegui abrir essa pasta.'); }
@@ -65,4 +71,4 @@ const contem = (a, b) => a === b || b.startsWith(a.endsWith(path.sep) ? a : a + 
 const ESCONDIDO = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u034f\u115f\u1160\u17b4\u17b5\u3164\uffa0\u{e0100}-\u{e01ef}]/gu;
 const visivel = (t) => String(t).replace(/\r\n/g, '\n').replace(ESCONDIDO, (c) => (c === '\n' || c === '\t' ? c : '⟦U+' + c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0') + '⟧'));
 
-module.exports = { visivel, WIN, ChatError, falha, ehUuid, novoId, sha, linha, bytes, limpar, gravarAtomico, caminhoProibido, pastaReal, chaveCaminho, topo, contem };
+module.exports = { visivel, WIN, ChatError, falha, ehUuid, novoId, sha, linha, bytes, esforcoPadrao, limpar, gravarAtomico, caminhoProibido, caminhoReal, pastaReal, chaveCaminho, topo, contem };

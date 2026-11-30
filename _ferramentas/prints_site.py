@@ -1,6 +1,7 @@
 """Gera as capturas do MyLoot com dados fictícios e sem conexões externas.
 
 Dependências: Node.js, Pillow, Playwright e Chrome ou Chromium do Playwright.
+FFmpeg é opcional para capturar o player; sem ele, usa a prévia local.
 Uso: python _ferramentas/prints_site.py [pasta-de-saída] [--share]
 --share grava share.jpg ao lado de telas/ (ou dentro da pasta de saída personalizada).
 MYLOOT_TESTE_LEVE é o caminho opcional para o teste_leve.js de uma cópia de trabalho.
@@ -28,10 +29,12 @@ from playwright.async_api import async_playwright, Error as PlaywrightError
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / 'docs' / 'site'
-VERSAO = json.loads((ROOT / 'versao.json').read_text(encoding='utf-8'))['versao']
+RELEASE = json.loads((ROOT / 'versao.json').read_text(encoding='utf-8'))
+VERSAO = RELEASE['versao']
 FONT = SITE / 'fonts' / 'JetBrainsMono-Bold.ttf'
 TITLE = 'Campanha Café Aurora'
 CHAT = 'Roteiro de lançamento'
+PASTA_VIDEO = '/estudio/projetos/cafe-aurora'
 PRESETS = ('loot', 'lagoa', 'mata', 'ametista', 'pitanga', 'brasa', 'ouro', 'grafite')
 STYLES = {
     'inicio': ('voxel', 'dark', 'loot'),
@@ -43,8 +46,13 @@ STYLES = {
 }
 SESSION = {'id': 'conversa-demo', 'title': CHAT, 'projectId': 'estudio',
            'state': 'active', 'cwd': '/estudio/aurora', 'revision': 1}
-JOB = {'id': 'video-demo', 'titulo': TITLE, 'revisao': 2,
-       'direcao': 'Apresentação de 20 segundos. Use bastante respiro no texto e cortes no ritmo da trilha.'}
+JOB = {
+    'id': 'video-demo', 'titulo': TITLE, 'revisao': 2, 'chatSessionId': 'edicao-demo',
+    'pastaTrabalho': PASTA_VIDEO, 'pastaVideo': PASTA_VIDEO,
+    'pastaDoUsuario': True, 'pastaEstudio': '/estudio/materiais',
+    'direcao': 'Monte um vídeo de 20 segundos com as cenas do preparo. Use o som da moagem na abertura.',
+    'entregasLocais': {r: f'{PASTA_VIDEO}/entregas/aurora-v{r}.mp4' for r in (1, 2)},
+}
 PESSOAL = re.compile('|'.join(
     [r'[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}', r'\b[A-Z]:[\\/]']
     + [r'(?<!\w)' + re.escape(x) + r'(?!\w)' for x in
@@ -64,9 +72,9 @@ def arte(titulo, subtitulo, cores, tamanho):
     d = ImageDraw.Draw(im)
     d.ellipse((w * .57, -h * .43, w * 1.15, h * .4), fill=acento)
     d.ellipse((w * .72, h * .58, w * 1.13, h * 1.32), outline=acento, width=max(2, w // 160))
-    d.rounded_rectangle((w * .08, h * .19, w * .22, h * .205), radius=5, fill=acento)
-    d.text((w * .08, h * .37), titulo, font=fonte(w // 15), fill=claro)
-    d.text((w * .082, h * .67), subtitulo, font=fonte(w // 39), fill=claro)
+    d.rounded_rectangle((w * .15, h * .19, w * .29, h * .205), radius=5, fill=acento)
+    d.text((w * .15, h * .37), titulo, font=fonte(w // 15), fill=claro)
+    d.text((w * .152, h * .67), subtitulo, font=fonte(w // 39), fill=claro)
     return im
 
 
@@ -185,6 +193,10 @@ def preparar_db(data):
         arquivo = data / 'anexos' / nome
         im = arte(titulo, subtitulo, cores, (560, 320))
         im.save(arquivo, 'PDF' if ext == 'pdf' else 'PNG')
+        if ext == 'pdf':
+            miniaturas = data / 'miniaturas'
+            miniaturas.mkdir(exist_ok=True)
+            im.save(miniaturas / (nome + '.jpg'), quality=91)
         anexos[chave] = [{'id': nome, 'name': nome, 'file': nome, 'size': arquivo.stat().st_size}]
     db['items'] = [
         {'id': k, 'type': tipo, 'title': t, 'cat': cat, 'desc': desc, 'tags': tags,
@@ -250,39 +262,158 @@ def preparar_db(data):
     arq.write_text(json.dumps(db, ensure_ascii=False), encoding='utf-8')
 
 
-def simulador(url):
-    agora = int(time.time() * 1000)
-    projeto = {'id': 'estudio', 'name': 'Estúdio Aurora', 'cwd': '/estudio/aurora'}
-    modelo = {'id': 'modelo-demo', 'label': 'Modelo padrão', 'efforts': ['medium']}
-    modo = {'id': 'read-only', 'label': 'Somente leitura'}
-    opcoes = {'models': [modelo], 'modes': [modo], 'efforts': [], 'defaultModelId': modelo['id'],
-              'defaultModeId': modo['id'], 'inherited': {'label': '', 'efforts': []}}
+def catalogos():
+    def modelos(nomes, niveis, rapido=False, ultracode=False):
+        return [
+            {'id': nome.lower().replace(' ', '-'), 'label': nome, 'efforts': niveis,
+             'defaultEffort': 'medium', 'speeds': ['default', 'fast'] if rapido else ['default'],
+             'ultracode': ultracode, 'inherited': i == 0}
+            for i, nome in enumerate(nomes)
+        ]
+
+    def opcoes(lista, modos, padrao, status='ready'):
+        return {'models': lista, 'modes': modos, 'status': status,
+                'defaultModelId': lista[0]['id'] if lista else None, 'defaultModeId': padrao,
+                'inherited': lista[0] if lista else {'efforts': [], 'defaultEffort': None,
+                                                    'speeds': ['default'], 'ultracode': False}}
+
+    return {
+        'claude': opcoes(
+            modelos(('Opus 5.5', 'Sonnet 5.5', 'Fable 5.2', 'Haiku 5.5'),
+                    ['low', 'medium', 'high', 'xhigh', 'max'], ultracode=True),
+            [{'id': 'auto', 'label': 'Automático'}], 'auto'),
+        'codex': opcoes(
+            modelos(('GPT-6.2-Sol', 'GPT-6.2-Astra'),
+                    ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'], rapido=True),
+            [{'id': 'read-only', 'label': 'Somente leitura'},
+             {'id': 'workspace-write', 'label': 'Editar na pasta',
+              'hint': 'Pede permissão para sair da pasta.'},
+             {'id': 'danger-full-access', 'label': 'Acesso total sem perguntar', 'wide': True}],
+            'workspace-write'),
+        'antigravity': opcoes([], [], None, 'sessionRequired'),
+    }
+
+
+def quadro_aurora():
+    """Cria a arte fictícia usada no anexo e no vídeo."""
+    im = Image.new('RGB', (960, 540), '#442c24')
+    d = ImageDraw.Draw(im)
+    d.ellipse((580, -135, 1090, 395), fill='#603b2a')
+    d.ellipse((646, 124, 987, 465), outline='#995f42', width=2)
+    d.ellipse((663, 147, 955, 439), fill='#ad6140')
+    d.ellipse((692, 176, 925, 409), fill='#c98258')
+    d.ellipse((890, 269, 935, 324), outline='#f0bd83', width=12)
+    d.ellipse((712, 204, 900, 392), fill='#f0bd83')
+    d.ellipse((725, 217, 887, 379), fill='#4c2920')
+    d.ellipse((740, 234, 872, 366), outline='#af7144', width=3)
+    d.arc((758, 250, 853, 347), 200, 351, fill='#e0ae76', width=6)
+    d.arc((782, 271, 838, 330), 32, 240, fill='#e0ae76', width=5)
+    d.rounded_rectangle((70, 165, 122, 172), radius=3, fill='#e5a66f')
+    d.text((69, 205), 'CAFÉ AURORA', font=fonte(75), fill='#fff2dc')
+    d.text((75, 318), 'Um novo ritual para a sua manhã', font=fonte(23), fill='#f0cda9')
+    quadro = BytesIO()
+    im.save(quadro, 'PNG')
+    return quadro.getvalue()
+
+
+def clipe_demo(quadro, destino, ffmpeg):
+    # Vinte segundos da própria arte, em um MP4 leve que o player abre normalmente.
+    subprocess.run(
+        [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-loop', '1', '-f', 'image2pipe',
+         '-framerate', '12', '-i', 'pipe:0', '-t', '20', '-vf', 'scale=640:360',
+         '-c:v', 'libx264', '-threads', '1', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+         '-movflags', '+faststart', str(destino)],
+        input=quadro, check=True, timeout=20,
+    )
+    return destino.read_bytes()
+
+
+def simulador(url, base, ffmpeg):
+    instante = datetime.now().astimezone()
+    agora = int(instante.timestamp() * 1000)
+    projeto = {'id': 'estudio', 'name': 'Estúdio Aurora', 'cwd': SESSION['cwd']}
+    catalogo = catalogos()
+    nomes = {'claude': 'Claude Code', 'codex': 'Codex', 'antigravity': 'Antigravity'}
     providers = [
         {'id': k, 'label': n, 'status': 'ready', 'profiles': [
             {'id': k + '-demo', 'provider': k, 'label': 'Perfil de demonstração', 'status': 'ready'}
         ]}
-        for k, n in [('claude', 'Claude Code'), ('codex', 'Codex'), ('antigravity', 'Antigravity')]
+        for k, n in nomes.items()
     ]
-    participante = {'id': 'agente-demo', 'provider': 'codex', 'profileId': 'codex-demo',
-                    'label': 'Codex', 'cwd': projeto['cwd'], 'workspaceProjectId': projeto['id'],
-                    'modeId': modo['id'], 'modelId': modelo['id'], 'options': opcoes}
-    s = {**SESSION, 'updatedAt': agora, 'participants': [participante]}
-    eventos = [
-        ('message.user', {'participantIds': [participante['id']],
-                          'text': 'Monte um roteiro de 20 segundos para apresentar o Café Aurora. Quero mostrar o preparo e fechar com um convite.'}),
-        ('message.final', {'messageId': 'm2', 'text': (
-            '### Da torra à xícara\n\n'
-            '1. **0–4 s · Abertura** — close nos grãos e som da moagem. Texto: “Toda manhã começa com um ritual.”\n'
-            '2. **4–14 s · Preparo** — água, filtro e vapor em três cortes curtos. Deixe a trilha baixa para ouvir o café cair.\n'
-            '3. **14–20 s · Convite** — xícara na luz da janela. Texto: “Renove seu ritual. Conheça o Café Aurora.”')}),
+
+    def participante(ia, cwd, model_id=None):
+        o = catalogo[ia]
+        return {'id': ia + '-aurora', 'provider': ia, 'profileId': ia + '-demo',
+                'label': nomes[ia], 'cwd': cwd, 'workspaceProjectId': projeto['id'],
+                'modeId': o['defaultModeId'], 'modelId': model_id or o['defaultModelId'],
+                'effort': 'medium', 'speed': None, 'ultracode': False, 'extraDirs': [],
+                'started': True, 'inactive': False, 'options': o}
+
+    codex = participante('codex', projeto['cwd'])
+    claude = participante('claude', projeto['cwd'], 'sonnet-5.5')
+    editor = participante('claude', PASTA_VIDEO, 'sonnet-5.5')
+    sessao = {**SESSION, 'updatedAt': agora, 'participants': [codex, claude]}
+    edicao = {**SESSION, 'id': JOB['chatSessionId'], 'title': 'Vídeo · ' + TITLE,
+              'cwd': PASTA_VIDEO, 'updatedAt': agora, 'participants': [editor]}
+    quadro = quadro_aurora()
+    clipe = clipe_demo(quadro, base / 'aurora-demo.mp4', ffmpeg) if ffmpeg else None
+    anexo = {'id': 'ad2dfb39-0464-42ac-89ea-f15b9c96607d', 'name': 'cartaz-aurora.png',
+             'size': len(quadro), 'type': 'image/png'}
+
+    def mensagem(mid, texto, ids, **dados):
+        return ('message.user', None, {'messageId': mid, 'text': texto, 'participantIds': ids, **dados})
+
+    def resposta(mid, parte, texto):
+        return ('message.final', parte['id'], {'messageId': mid, 'text': texto})
+
+    def historico(eventos):
+        return [{'seq': i, 'ts': agora, 'type': tipo, 'data': dados,
+                 **({'participantId': autor} if autor else {})}
+                for i, (tipo, autor, dados) in enumerate(eventos, 1)]
+
+    comum = 'Vamos lançar o Café Aurora com a arte em anexo.'
+    roteiro = 'Monte um roteiro de 20 segundos focado no preparo do café.'
+    lettering = 'Revise o lettering da arte para o vídeo funcionar sem áudio.'
+    partes = [{'participantId': p['id'], 'text': f'{comum}\n{texto}'}
+              for p, texto in [(codex, roteiro), (claude, lettering)]]
+    conversa = historico([
+        mensagem('pedido-roteiro', f'{comum}\n@Codex {roteiro}\n@Claude Code {lettering}',
+                 [codex['id'], claude['id']], parts=partes, attachments=[anexo]),
+        resposta('roteiro', codex, (
+            '**0–4 s · Abertura.** Close nos grãos e som da moagem.\n\n'
+            '**4–14 s · Preparo.** Alterne o fio de água, o vapor e o café caindo no filtro.\n\n'
+            '**14–20 s · Fecho.** Xícara na luz da janela. Entra a assinatura Café Aurora.')),
+        resposta('lettering', claude, (
+            'Usaria **“Seu café começa aqui”** na abertura e deixaria **“Um novo ritual para a sua manhã”** '
+            'só no quadro final. O creme da arte já tem bom contraste no fundo marrom. '
+            'Deixe a assinatura na tela por uns três segundos para dar tempo de ler.')),
+    ])
+    pedido = {'id': 'ped-0123456789abcdef01234567', 'rev': 1, 'status': 'feito', 'revAplicada': 2,
+              't': 16.5, 'texto': 'Aumente o contraste da assinatura e segure o último quadro por mais meio segundo.'}
+    conversa_video = historico([
+        mensagem('video-v1', 'Edição de vídeo no MyLoot. Revisão 1.', [editor['id']]),
+        resposta('plano-video', editor, (
+            '**Plano de edição**\n\n'
+            'Abro com o som da moagem, corto para a água e o vapor e fecho com a xícara. '
+            'Na assinatura, uso o creme da referência e mantenho o fundo marrom.')),
+        mensagem('video-v2', f"Edição de vídeo no MyLoot. Revisão 2.\n\nPedido {pedido['id']}, "
+                 f"relativo à revisão 1: {pedido['texto']}", [editor['id']]),
+        resposta('ajuste-video', editor, (
+            'Ajustei o contraste da assinatura e estendi a pausa no final. '
+            'A versão 2 ficou com **20 segundos**, com a v1 guardada para comparar.')),
+    ])
+    rota_video = '/api/video/jobs/' + JOB['id']
+    arquivos = [
+        {'nome': nome, 'caminho': f'{PASTA_VIDEO}/{nome}', 'relativo': nome, 'tipo': 'video',
+         'tamanho': tamanho, 'data': instante.isoformat(), 'marcado': True, 'externo': False}
+        for nome, tamanho in [('moagem.mp4', 3200000), ('preparo.mp4', 5900000), ('xicara.mp4', 4100000)]
     ]
-    historico = [{'seq': i, 'ts': agora, 'type': t, 'data': d, 'participantId': participante['id']}
-                 for i, (t, d) in enumerate(eventos, 1)]
-    video = {'job': JOB, 'estado': {'estado': 'running', 'rev': 2, 'progresso': .62},
-             'entregas': [1], 'ultimo': {'url': '/print-frame.png', 'rev': 2, 't': 8.4},
-             'pedidos': [{'id': 'p1', 'rev': 1, 'status': 'feito', 'revAplicada': 2, 't': 8.4,
-                          'texto': 'Aumentar o contraste do lettering e segurar o quadro por mais meio segundo.'}],
-             'anexos': [], 'contexto': {'roteiroTexto': 'Grãos → preparo → convite.'}}
+    job = {**JOB, 'atualizadoEm': instante.isoformat(), 'arquivosSelecionados': arquivos}
+    video = {'job': job,
+             'estado': {'estado': 'done', 'rev': 2, 'saida': True, 'progresso': 1},
+             'entregas': [1, 2], 'ultimo': {'url': rota_video + '/quadro?rev=2&v=1', 'rev': 2, 'seq': 1, 't': 16.5},
+             'pedidos': [pedido], 'pastaExiste': True,
+             'anexos': [], 'contexto': {'roteiroTexto': 'Grãos, preparo e assinatura Café Aurora.'}}
     celular = {
         'token': 'token-demo', 'conta': 'Conta de demonstração', 'origem': 'https://estudio.exemplo.invalid',
         'porta': 7188, 'ligado': True, 'noAr': True, 'comando': 'tailscale serve 7188',
@@ -296,26 +427,27 @@ def simulador(url):
                                   'pasta': '/estudio/aurora', 'confia': True}]}],
     }
     pareando = False
-    quadro = BytesIO()
-    arte('CAFÉ AURORA', 'UM NOVO RITUAL PARA A SUA MANHÃ',
-         ('#3b2927', '#ffedd4', '#d0804d'), (640, 360)).save(quadro, 'PNG')
-
     respostas = {
         '/api/chat/bootstrap': {'token': 'chat-demo'},
         '/api/chat/providers': {'platform': 'win32', 'providers': providers},
         '/api/chat/projects': {'items': [projeto]},
-        '/api/chat/sessions': {'items': [s, {**s, 'id': 'briefing-demo', 'title': 'Briefing de apresentação'}]},
-        '/api/chat/sessions/conversa-demo': {'session': s},
-        '/api/chat/sessions/conversa-demo/history': {'items': historico, 'lastEventId': len(historico)},
-        '/api/video/jobs': {'jobs': [JOB]},
-        '/api/video/jobs/video-demo': video,
+        '/api/chat/sessions': {'items': [sessao, {**sessao, 'id': 'briefing-demo', 'title': 'Briefing de apresentação'}]},
+        '/api/video/jobs': {'jobs': [video['job']]},
+        rota_video: video,
         '/api/video/skills': {'skills': []},
         '/api/atualizacao': {'nova': False},
-        '/api/versao': {'versao': VERSAO},
+        '/api/versao': {'versao': VERSAO, 'novidades': RELEASE['novidades']},
         '/api/musicas': {'faixas': ['game-loop.mp3', 'bossa-em-16-bit.mp3', 'save-room-loop.mp3']},
-        '/api/ai/status': {},
+        '/api/ai/status': {'claude': {'ok': True}, 'codex': {'ok': True}},
         '/api/int/status': {'notion': False, 'trello': False},
         '/api/saida-nuvem': {'usava': False, 'visto': True},
+    }
+    for s, eventos in [(sessao, conversa), (edicao, conversa_video)]:
+        rota_sessao = '/api/chat/sessions/' + s['id']
+        respostas[rota_sessao] = {'session': s}
+        respostas[rota_sessao + '/history'] = {'items': eventos, 'lastEventId': len(eventos)}
+    opcoes_por_perfil = {
+        f'/api/chat/providers/{k}/profiles/{k}-demo/options': o for k, o in catalogo.items()
     }
     sse = (
         'event: job.estado\ndata: ' + json.dumps(video, ensure_ascii=False) + '\n\n'
@@ -331,10 +463,26 @@ def simulador(url):
         p, metodo = endereco.path, route.request.method
         if f'{endereco.scheme}://{endereco.netloc}' != url:
             await route.abort()
-        elif p == '/print-frame.png':
-            await route.fulfill(content_type='image/png', body=quadro.getvalue())
-        elif p in ('/api/chat/sessions/conversa-demo/events', '/api/video/jobs/video-demo/stream'):
-            await route.fulfill(content_type='text/event-stream', body=sse if '/video/' in p else ': demo\n\n')
+        elif metodo == 'GET' and p in (rota_video + '/quadro', '/api/chat/attachments/' + anexo['id']):
+            await route.fulfill(content_type='image/png', body=quadro)
+        elif metodo == 'GET' and p == rota_video + '/saida' and clipe:
+            headers = {'Accept-Ranges': 'bytes'}
+            pedido = re.fullmatch(r'bytes=(\d+)-(\d*)', route.request.headers.get('range', ''))
+            if pedido:
+                inicio = int(pedido[1])
+                fim = min(int(pedido[2] or len(clipe) - 1), len(clipe) - 1)
+                if inicio > fim:
+                    await route.fulfill(status=416, headers={'Content-Range': f'bytes */{len(clipe)}'})
+                    return
+                headers['Content-Range'] = f'bytes {inicio}-{fim}/{len(clipe)}'
+                await route.fulfill(status=206, content_type='video/mp4', headers=headers,
+                                    body=clipe[inicio:fim + 1])
+            else:
+                await route.fulfill(content_type='video/mp4', headers=headers, body=clipe)
+        elif p == rota_video + '/stream':
+            await route.fulfill(content_type='text/event-stream', body=sse)
+        elif p == '/api/chat/sessions/conversa-demo/events':
+            await route.fulfill(content_type='text/event-stream', body=': demo\n\n')
         elif p in ('/api/celular', '/api/celular/parear'):
             if p.endswith('/parear'):
                 pareando = True
@@ -342,8 +490,8 @@ def simulador(url):
             if p.endswith('/parear'):
                 estado['codigo'] = '48163752'
             await route.fulfill(json=estado)
-        elif metodo == 'GET' and p.startswith('/api/chat/providers/') and p.endswith('/options'):
-            await route.fulfill(json=opcoes)
+        elif metodo == 'GET' and p in opcoes_por_perfil:
+            await route.fulfill(json=opcoes_por_perfil[p])
         elif metodo == 'GET' and p in respostas:
             await route.fulfill(json=respostas[p])
         elif p.startswith('/api/') and p not in api_local:
@@ -354,7 +502,7 @@ def simulador(url):
     return rota
 
 
-async def capturar(url, saida):
+async def capturar(url, saida, base):
     async with async_playwright() as p:
         try:
             nav = await p.chromium.launch(channel='chrome')
@@ -363,7 +511,8 @@ async def capturar(url, saida):
         try:
             ctx = await nav.new_context(viewport={'width': 1600, 'height': 900},
                                         color_scheme='dark', reduced_motion='reduce', service_workers='block')
-            await ctx.route('**/*', simulador(url))
+            ffmpeg = shutil.which('ffmpeg')
+            await ctx.route('**/*', simulador(url, base, ffmpeg))
             await ctx.add_init_script(r'''(() => {
                 const realFetch = window.fetch.bind(window);
                 window.fetch = async (url, init) => {
@@ -384,9 +533,9 @@ async def capturar(url, saida):
             pg.on('pageerror', lambda erro: erros_js.append(str(erro)))
             await pg.goto(url, wait_until='domcontentloaded')
             await pg.wait_for_function("window.M?.inicioPronto === true")
-            await pg.add_style_tag(content='.pet-ola, #pet { display: none !important; }')
+            await pg.add_style_tag(content='.pet-ola, #pet, .mc-float, .fx-voxel-label { display: none !important; }')
 
-            async def foto(nome, trecho='', teste=None, manter_modal=False):
+            async def foto(nome, trecho='', teste=None, manter_modal=False, mostrar_toast=False):
                 await pg.evaluate(f"""async () => {{
                     if (!{str(manter_modal).lower()}) M.closeModal();
                     document.querySelectorAll('.toast').forEach(e => e.remove());
@@ -402,6 +551,8 @@ async def capturar(url, saida):
                       .map(img => img.decode().catch(() => {})));
                 }""")
                 await pg.wait_for_timeout(280)
+                if not mostrar_toast:
+                    await pg.evaluate("document.querySelectorAll('.toast').forEach(e => e.remove())")
                 texto = await pg.evaluate("""() => [
                     document.body.innerText,
                     ...[...document.querySelectorAll('input, textarea, [title]')]
@@ -437,6 +588,14 @@ async def capturar(url, saida):
                 M.applySettings();
             }""")
             await foto('biblioteca', "M.ui.cat = ''; M.ui.q = ''; M.db.settings.view = 'grid'; M.go('lib');", '#view .aprev')
+            await pg.locator('#selBt').click()
+            for id_item in ('brief', 'roteiro'):
+                await pg.locator(f'#libres [data-id="{id_item}"]').click()
+            await foto('biblioteca_sel', teste='#selBar')
+            await pg.locator('#selBt').click()
+            await pg.locator('#libres [data-id="roteiro"]').click(button='right')
+            await foto('enviar', teste='#ctx:not([hidden])')
+            await pg.keyboard.press('Escape')
             await foto('busca', "M.openSearch(); const i = document.activeElement; i.value = 'brief'; i.dispatchEvent(new Event('input', {bubbles: true}));", '#overlay input')
             await foto('ficha', "M.go('lib'); M.openItem('brief');", '#overlay .modal-h')
             for nome, tela in [('tarefas', 'tasks'), ('calendario', 'cal'), ('rotina', 'rot'),
@@ -449,18 +608,38 @@ async def capturar(url, saida):
             await foto('foco', "M.go('home'); M.focusToggle();")
             await pg.evaluate("M.go('ia')")
             await pg.locator('.ia-abre').filter(has_text=CHAT).click()
-            await foto('ia', '', '.ia-msg:not(.ia-sua)')
+            await pg.locator('.ia-msg:not(.ia-sua)').nth(1).wait_for(state='visible')
+            await pg.locator('.ia-an-mini img').wait_for(state='visible')
+            await pg.locator('.cx-pilula').filter(has_text='GPT-6.2-Sol').wait_for(state='visible')
+            await pg.locator('.cx-campo').fill('Agora junte o roteiro e o lettering numa versão para gravar.')
+            await foto('ia')
+            await pg.locator('.cx-pilula').click()
+            await pg.get_by_role('slider', name='Esforço').and_(pg.locator('[aria-valuetext="Médio"]')).wait_for()
+            await pg.get_by_role('radiogroup', name='Velocidade').wait_for()
+            await foto('ia-menu', teste='.cx-permissao')
+            await pg.keyboard.press('Escape')
             await pg.get_by_role('button', name='Retomar sessão e backup do chat').click()
             await pg.get_by_role('button', name='Contas e ferramentas', exact=True).click()
             await foto('contas', teste='.ia-perfil', manter_modal=True)
             await pg.evaluate('M.closeModal()')
             await pg.get_by_role('tab', name='Edição de vídeo').click()
-            await pg.locator('.vd-bar select[data-v=jobs]').select_option(JOB['id'])
-            quadro = '.vd-preview img:not([hidden])'
-            await pg.locator(quadro).wait_for(state='visible')
-            await foto('video', """document.querySelector('.vd-col details').open = true;
-                M.db.settings.fontScale = 0.9; M.applySettings();""", quadro)
-            await pg.evaluate("M.db.settings.fontScale = 1; M.applySettings();")
+            await pg.locator('.vd-lado .ia-abre').filter(has_text=TITLE).click()
+            await pg.locator('.vd-log .ia-msg:not(.ia-sua)').nth(1).wait_for(state='visible')
+            if ffmpeg:
+                player = pg.locator('.vd-preview video:not([hidden])')
+                await player.wait_for()
+                await pg.wait_for_function("document.querySelector('.vd-preview video')?.readyState >= 4")
+                await player.evaluate("(v) => { v.currentTime = 16.5; }")
+                await pg.wait_for_function("""() => {
+                    const v = document.querySelector('.vd-preview video');
+                    return v?.readyState >= 4 && !v.seeking && v.currentTime === 16.5;
+                }""")
+            else:
+                await pg.get_by_role('button', name='Voltar à prévia').click()
+                await pg.locator('.vd-preview img:not([hidden])').wait_for()
+            await pg.locator('.vd-aviso').wait_for(state='hidden')
+            await pg.locator('.vd-compor .cx-pilula').filter(has_text='Sonnet 5.5').wait_for()
+            await foto('video', teste='.vd-cartao.bom')
             await cfg('Acesso pelo celular')
             await pg.get_by_role('button', name='Parear aparelho').click()
             await foto('celular', '', '.cel-qr svg')
@@ -469,14 +648,27 @@ async def capturar(url, saida):
             await foto('musica', "M.go('home'); document.querySelector('#musBtn').click();")
             await foto('desfazer', """M.go('tasks');
                 const t = [...document.querySelectorAll('#view [data-id]')].find(x => x.textContent.includes('Revisar roteiro do Café Aurora'));
-                t?.querySelector('[data-a=check], .chk, input[type=checkbox]')?.click();""", '.toast')
+                t?.querySelector('[data-a=check], .chk, input[type=checkbox]')?.click();""", '.toast', mostrar_toast=True)
             await foto('historico', "M.hist.abrir();", '#overlay .modal-h')
             await foto('lixeira', """for (const it of M.db.items.filter(x => ['ref', 'check'].includes(x.id))) M.paraLixeira('item', it);
-                M.save(); M.go('trash');""", '#view')
+                M.save(); M.go('trash');""", '#view', mostrar_toast=True)
+            await foto('cliente', "M.go('clients'); M.openClient('c2');", '#overlay .modal-h')
+            await foto('ferramentas_minhas', '''M.db.tools = M.FERRAMENTAS.slice(0, 4)
+                .map((f, i) => ({ ...f, id: 'tool-demo-' + i, de: 'rec' })); M.go('tools');''', '.card.tool')
+            await pg.get_by_role('tab', name='Recomendadas').click()
+            await foto('ferramentas_rec', teste='.card.tool[data-i]')
+            await cfg('IA (Claude, Codex e Gemini)')
+            await pg.get_by_text('● encontrado', exact=True).first.wait_for()
+            await foto('ia_cfg', teste='#iaRedo')
+            await cfg('Google Drive')
+            await pg.locator('#cPath').fill('/estudio/exportacoes')
+            await foto('drive', teste='#cSync')
             await cfg('Dados e backup')
             await foto('backup', '', '#cBakInfo')
             await cfg('Versão')
             await foto('versao', '', '#verChk')
+            await foto('novidades', "M.db.settings.versaoVista = '3.1.0'; await M.mostrarNovidades();",
+                       '#overlay .nov')
             if erros_js:
                 raise RuntimeError('Erros do navegador: ' + '\n'.join(erros_js))
         finally:
@@ -510,7 +702,7 @@ def main():
     saida.mkdir(parents=True, exist_ok=True)
     base = rodada()
     with servidor(base) as url:
-        asyncio.run(capturar(url, saida))
+        asyncio.run(capturar(url, saida, base))
     if opcoes.share:
         compartilhar(saida, (saida.parent if saida.name == 'telas' else saida) / 'share.jpg')
 

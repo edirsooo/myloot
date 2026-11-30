@@ -14,13 +14,22 @@ function compactar(events) {
 }
 // marca do conteúdo: chaves em ordem, para comparar a daqui com a do arquivo
 const estavel = (v) => (Array.isArray(v) ? '[' + v.map(estavel).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + estavel(v[k])).join(',') + '}' : JSON.stringify(v));
-const marca = (events) => sha(compactar(events).map((e) => estavel([e.seq, e.ts, e.type, e.runId || '', e.data])).join('\n'));
+const marca = (events) => sha(compactar(events).map((e) => estavel([e.seq, e.ts, e.type, e.runId || '', dadosPortateis(e)])).join('\n'));
+const extrasDoParticipante = (p) => ({
+  ...(p.speed === null || p.speed === 'fast' ? { speed: p.speed } : {}),
+  ...(typeof p.ultracode === 'boolean' ? { ultracode: p.ultracode } : {}),
+  ...(Array.isArray(p.extraDirs) && p.extraDirs.length <= 8 && p.extraDirs.every((dir) =>
+    typeof dir === 'string' && dir.length <= 2000 && !dir.includes('\0') && (path.posix.isAbsolute(dir) || path.win32.isAbsolute(dir))) ? { extraDirs: p.extraDirs } : {}),
+});
 
 const conversaDe = (store, m) => ({
   meta: { id: m.id, projectId: m.projectId, cwd: m.cwd, title: m.title, state: m.state, createdAt: m.createdAt, updatedAt: m.updatedAt, revision: m.revision,
     // sem conta, sem perfil e sem nada de login: só o que serve para religar a conversa na mesma máquina
-    participants: m.participants.map((p) => ({ id: p.id, label: p.label, provider: p.provider, workspaceProjectId: p.workspaceProjectId, cwd: p.cwd, nativeSessionId: p.nativeSessionId, nativeStarted: !!p.nativeStarted, modelId: p.modelId, effort: p.effort, modeId: p.modeId || p.effectiveModeId, inactive: !!p.inactive })) },
-  events: compactar(store.conversa(m.id).events),
+    participants: m.participants.map((p) => ({ id: p.id, label: p.label, provider: p.provider, workspaceProjectId: p.workspaceProjectId, cwd: p.cwd, nativeSessionId: p.nativeSessionId, nativeStarted: !!p.nativeStarted, modelId: p.modelId, effort: p.effort, modeId: p.modeId || p.effectiveModeId, inactive: !!p.inactive, ...extrasDoParticipante(p) })) },
+  events: compactar(store.conversa(m.id).events).map((e) => {
+    const data = dadosPortateis(e);
+    return data === e.data ? e : { ...e, data };
+  }),
 });
 // cadastro da pasta ilegível não deixa a conversa de fora: vai o caminho que a própria conversa guarda
 const projetoDe = (store, id, m) => { const p = store.projetos.get(id) || { id, name: path.basename(m.cwd) || m.cwd, cwd: m.cwd, createdAt: m.createdAt }; return { id: p.id, name: p.name, cwd: p.cwd, createdAt: p.createdAt, archivedAt: p.archivedAt || null }; };
@@ -74,7 +83,16 @@ function limparParticipante(x) {
   // Um backup antigo pode não registrar o padrão que a ferramenta usava.
   const mode = op(x.modeId, safeOption) || (x.provider === 'codex' ? 'read-only' : 'plan');
   return { id: x.id, label: linha(x.label, 60) || 'IA', provider: x.provider, profileId: null, workspaceProjectId: x.workspaceProjectId, cwd: x.cwd, nativeSessionId: x.nativeSessionId, nativeStarted: !!x.nativeStarted,
-    modelId: op(x.modelId, safeOption), effort: op(x.effort, safeOption), modeId: mode, needsModeConfirmation: !!mode, inactive: !!x.inactive, accountRef: null };
+    modelId: op(x.modelId, safeOption), effort: op(x.effort, safeOption), modeId: mode, needsModeConfirmation: !!mode, inactive: !!x.inactive, accountRef: null, ...extrasDoParticipante(x) };
+}
+function dadosPortateis(e) {
+  if (e.type !== 'message.user' || !('attachments' in e.data)) return e.data;
+  const { attachments, ...dados } = e.data;
+  if (Array.isArray(attachments) && attachments.length <= 20) {
+    dados.attachments = attachments.filter((a) => a && ehUuid(a.id) && txt(a.name, 200) && Number.isSafeInteger(a.size) &&
+      a.size >= 0 && a.size <= 100 * 1024 * 1024 && txt(a.type, 100)).map(({ id, name, size, type }) => ({ id, name, size, type }));
+  }
+  return dados;
 }
 function limparEventos(L, id) {
   if (!Array.isArray(L) || L.length > 500000) return null;
@@ -85,7 +103,7 @@ function limparEventos(L, id) {
     for (const k of ['text', 'delta', 'name', 'summary', 'status', 'title', 'description', 'message', 'code', 'reason', 'kind']) if (e.data[k] != null && typeof e.data[k] !== 'string') return null;
     if (e.runId != null && !ehUuid(e.runId) || e.participantId != null && !ehUuid(e.participantId)) return null;
     seq = e.seq;
-    out.push(Object.assign({ v: 1, seq, ts: data(e.ts), sessionId: id }, e.runId ? { runId: e.runId } : {}, e.participantId ? { participantId: e.participantId } : {}, { type: e.type, data: e.data }));
+    out.push(Object.assign({ v: 1, seq, ts: data(e.ts), sessionId: id }, e.runId ? { runId: e.runId } : {}, e.participantId ? { participantId: e.participantId } : {}, { type: e.type, data: dadosPortateis(e) }));
   }
   return out;
 }

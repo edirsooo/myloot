@@ -1,13 +1,21 @@
 {
-  "versao": "3.1.0",
+  "versao": "3.2.0",
   "data": "2026-11-30",
   "novidades": [
+    "💬 Chat com uma caixa só: anexos, microfone e um botão com a IA, o modelo e o esforço. O menu tem busca, favoritos, velocidade e permissão",
+    "🏷️ Use @ para pedir coisas diferentes ao Claude, ao Codex e ao Antigravity na mesma mensagem",
+    "🎙️ Voz ao vivo: fale, ouça a resposta e continue a conversa. O áudio é transcrito no seu computador",
+    "🎬 Edição de vídeo em três passos e em formato de conversa: escolha a pasta pelo explorador, veja os arquivos achados e marque quais a IA usa. A pasta do estúdio fica separada",
+    "🔆 O contraste agora muda de verdade, sem trocar as cores do tema, e o mascote não pisca mais ao mexer nele",
+    "🛟 Rascunhos, anexos e escolhas do chat e do vídeo voltam depois de recarregar. Fila de vídeo que travava corrigida"
+  ],
+  "historico": {
+    "3.1.0": [
     "🎨 Cor do tema nos dois visuais: 8 temas prontos, com uma cor para o modo claro e outra para o escuro (Configurações → Aparência)",
     "🖌️ Crie até 12 temas seus, ajuste o contraste e escolha a fonte da interface",
     "🧭 Moderno refeito: cada área tem a sua cor, o botão principal se destaca e os textos têm níveis diferentes",
     "🧊 O laranja e o cubo do MyLoot voltaram ao Moderno. O Voxel com o tema Loot continua igual"
-  ],
-  "historico": {
+    ],
     "3.0.0": [
     "💬 Aba IA: converse com o Claude Code, o Codex e o Antigravity instalados no seu computador, com pastas, arquivar e apagar, vários agentes e a escolha de acesso, modelo e esforço",
     "👥 O MyLoot procura sozinho outras contas do Claude e do Codex neste computador e avisa quando há mais de uma",

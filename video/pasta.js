@@ -1,40 +1,98 @@
 'use strict';
+const path = require('path');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
-const { pastaReal } = require('./skills');
+const { verificar, soltos } = require('./materiais');
 
 const executar = promisify(execFile);
-const comandos = {
-  win32: [['powershell.exe', ['-NoProfile', '-STA', '-Command', [
-    'Add-Type -AssemblyName System.Windows.Forms',
-    '$p = New-Object System.Windows.Forms.FolderBrowserDialog',
-    "$p.Description = 'Escolha a pasta de materiais do MyLoot'",
-    "if ($p.ShowDialog() -eq 'OK') { [Console]::OutputEncoding = [Text.Encoding]::UTF8; [Console]::WriteLine($p.SelectedPath) }",
-  ].join('; ')]]],
-  darwin: [['osascript', ['-e', 'POSIX path of (choose folder with prompt "Escolha a pasta de materiais do MyLoot")']]],
-  linux: [
-    ['zenity', ['--file-selection', '--directory', '--title=Escolha a pasta de materiais do MyLoot']],
-    ['kdialog', ['--getexistingdirectory']],
-  ],
-};
-let aberto = false;
-async function escolherPasta() {
-  if (aberto) return { caminho: null, aviso: 'O seletor de pastas já está aberto.' };
-  aberto = true;
-  try {
-    for (const [bin, args] of comandos[process.platform] || []) {
-      try {
-        const { stdout } = await executar(bin, args, { windowsHide: true, timeout: 120000, maxBuffer: 8192 });
-        const escolhido = stdout.replace(/\r?\n$/, '');
-        const caminho = pastaReal(escolhido);
-        if (!escolhido) return { caminho: null };
-        return caminho ? { caminho } : { caminho: null, aviso: 'Escolha uma pasta existente abaixo da raiz do disco.' };
-      } catch (e) {
-        if (/User canceled|\(-128\)/i.test(e.stderr || '') || (e.code === 1 && !e.stderr)) return { caminho: null };
-      }
-    }
-    return { caminho: null, aviso: 'Seletor indisponível. Digite ou cole o caminho da pasta.' };
-  } finally { aberto = false; }
+const PRAZO = 10 * 60 * 1000;
+const delim = '\x1f';
+const comandosMac = [
+  'on run argv',
+  'set titulo to item 1 of argv',
+  'set inicio to item 2 of argv',
+  'set diretorio to path to home folder',
+  'if inicio is not "" then set diretorio to POSIX file inicio as alias',
+  'if item 3 of argv is "pasta" then',
+  'return POSIX path of (choose folder with prompt titulo default location diretorio)',
+  'end if',
+  'set escolhidos to choose file with prompt titulo default location diretorio with multiple selections allowed',
+  'set resultado to {}',
+  'repeat with arquivo in escolhidos',
+  'set end of resultado to POSIX path of (contents of arquivo)',
+  'end repeat',
+  'set AppleScript\'s text item delimiters to ASCII character 31',
+  'return resultado as text',
+  'end run',
+].join('\n');
+function comandos(plataforma, tipo, titulo, inicio) {
+  const pasta = tipo === 'pasta', dir = inicio ? inicio + path.sep : '';
+  switch (plataforma) {
+    case 'win32':
+      return [['powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'seletor-windows.ps1')], (s) => JSON.parse(s)]];
+    case 'darwin':
+      return [['osascript', ['-e', comandosMac, '--', titulo, inicio, tipo], (s) => s.split(delim)]];
+    case 'linux':
+      return [
+        ['zenity', ['--file-selection', '--title=' + titulo, ...(dir ? ['--filename=' + dir] : []),
+          ...(pasta ? ['--directory'] : ['--multiple', '--separator=' + delim])], (s) => s.split(delim)],
+        ['kdialog', ['--title', titulo, pasta ? '--getexistingdirectory' : '--getopenfilename', dir || '.', ...(!pasta ? ['--multiple', '--separate-output'] : [])],
+          (s) => pasta ? [s] : s.split(/\r?\n/)],
+      ];
+    default: return [];
+  }
 }
 
-module.exports = { escolherPasta };
+function criarSeletor({ executarComando = executar, plataforma = process.platform } = {}) {
+  let aberto;
+  return {
+    cancelar(id) {
+      if (aberto && aberto.id === id) aberto.controle.abort();
+    },
+    async escolher(tipo, x, res) {
+      if (aberto) return { estado: 'ocupado', aviso: 'Já existe uma janela de escolha aberta. Procure por ela na barra de tarefas.' };
+      const controle = new AbortController();
+      aberto = { id: x.id, controle };
+      const fechar = () => controle.abort();
+      res?.once('close', fechar);
+      const titulo = typeof x.titulo === 'string' && x.titulo.replace(/[\x00-\x1f]/g, '').trim().slice(0, 120)
+        || (tipo === 'pasta' ? 'Escolher pasta no MyLoot' : 'Escolher arquivos no MyLoot');
+      const inicio = verificar(x.inicio).caminho || '';
+      const env = { ...process.env, MYLOOT_PICK_TITLE: titulo, MYLOOT_PICK_START: inicio, MYLOOT_PICK_KIND: tipo };
+      const cancelado = { estado: 'cancelado', caminho: null, caminhos: [] };
+      try {
+        for (const [exe, args, decodificar] of comandos(plataforma, tipo, titulo, inicio)) {
+          try {
+            const { stdout } = await executarComando(exe, args, { env, windowsHide: true, timeout: PRAZO, signal: controle.signal, maxBuffer: 1024 * 1024, encoding: 'utf8' });
+            if (controle.signal.aborted) return cancelado;
+            const saida = stdout.replace(/^\uFEFF|\r?\n$/g, '');
+            const caminhos = saida ? decodificar(saida) : [];
+            if (!Array.isArray(caminhos)) continue;
+            if (!caminhos.length) return cancelado;
+            if (tipo === 'pasta') {
+              const p = verificar(caminhos[0], false, plataforma !== 'darwin');
+              if (!p.ok) return { estado: 'invalido', aviso: p.mensagem };
+              return { estado: 'ok', caminho: p.caminho };
+            }
+            const arquivos = soltos(caminhos);
+            if (!arquivos.ok) return { estado: 'invalido', aviso: arquivos.mensagem };
+            const filtros = Array.isArray(x.tipos) ? x.tipos.filter((t) => typeof t === 'string').slice(0, 50) : [];
+            const filtrados = arquivos.arquivos.filter((a) => !filtros.length || filtros.some((t) =>
+              t === a.tipo || t.toLowerCase() === path.extname(a.nome).toLowerCase()));
+            if (!filtrados.length) return { estado: 'invalido', aviso: 'Escolha arquivos dos tipos solicitados.' };
+            return { estado: 'ok', caminhos: filtrados.map((a) => a.caminho) };
+          } catch (e) {
+            if (controle.signal.aborted || e.killed || /User canceled|\(-128\)/i.test(e.stderr || '') ||
+                (plataforma === 'linux' && e.code === 1 && !/cannot open display|could not connect to display|qt\.qpa/i.test(e.stderr || ''))) return cancelado;
+          }
+        }
+        return { estado: 'indisponivel', caminho: null, caminhos: [] };
+      } finally {
+        res?.removeListener('close', fechar);
+        aberto = null;
+      }
+    },
+  };
+}
+
+module.exports = { criarSeletor, PRAZO };

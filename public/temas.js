@@ -93,12 +93,176 @@
   }
   const alpha = (hex, opacidade) => hex + Math.round(opacidade * 255).toString(16).padStart(2, '0');
 
+  // ----- contraste -----
+  // Cores do Voxel Loot como estão no CSS: em 100% ele continua só com o CSS, fora de 100% parte destas.
+  const LOOT_VOXEL = {
+    dark: {
+      '--bg': '#070b18', '--bg2': '#0b1122', '--panel': '#0e1630', '--panel2': '#131d3f', '--edge': '#1c2a4a', '--edge2': '#2a3d6b',
+      '--text': '#eaeeff', '--dim': '#9aa3c9', '--faint': '#8c94bf', '--accent': '#ff7e00', '--accent2': '#ffb36b',
+      '--violet': '#8b5cf6', '--violet2': '#a78bfa', '--green': '#3cffaa', '--red': '#ff486e', '--amber': '#ffbe46', '--cyan': '#3ad7ff',
+    },
+    light: {
+      '--bg': '#f3f1fb', '--bg2': '#ffffff', '--panel': '#ffffff', '--panel2': '#f1eefb', '--edge': '#ddd6f3', '--edge2': '#c2b6ea',
+      '--text': '#1c1737', '--dim': '#4c476e', '--faint': '#57517a', '--accent': '#ff7e00', '--accent2': '#9e4400',
+      '--violet': '#7c3aed', '--violet2': '#6d28d9', '--green': '#0a7347', '--red': '#c4183c', '--amber': '#945300', '--cyan': '#006d8f',
+    },
+  };
+  // Cores de estado que o tema não troca (verde, vermelho, amarelo): também precisam continuar legíveis.
+  const ESTADOS = {
+    dark: { '--ok': ['#90e3b5', '#21392e'], '--warn': ['#f5cc82', '#3e3424'], '--danger': ['#ffacb7', '#452930'] },
+    light: { '--ok': ['#14633f', '#e8f5ed'], '--warn': ['#805000', '#fff1d5'], '--danger': ['#a02236', '#fdecef'] },
+  };
+  const PAPEL = {};
+  for (const [papel, chaves] of Object.entries({
+    fundo: '--bg --surface-app', lado: '--bg2 --surface-side', painel: '--panel --surface-panel', topo: '--panel2 --surface-pop',
+    interno: '--surface-inset', capa: '--hero-a --hero-b', tinta: '--accent-soft --violet-soft --selected --hover --pressed --second-bg',
+    linha: '--edge --line --line-strong', controle: '--edge2 --control-edge --graph-edge --tema-grafo-aresta',
+    texto: '--text --ink', apoio: '--dim --ink-muted', dica: '--faint --ink-hint', sombra: '--tema-sombra',
+  })) for (const c of chaves.split(' ')) PAPEL[c] = papel;
+
+  // Igual ao oklch, mas com o corte de gamut contínuo: o controle não pode dar degrau de cor.
+  function naTela(l, c, h) {
+    const rgbDe = (croma) => {
+      const a = croma * Math.cos(h), b = croma * Math.sin(h);
+      const x = (l + .3963377774 * a + .2158037573 * b) ** 3;
+      const y = (l - .1055613458 * a - .0638541728 * b) ** 3;
+      const z = (l - .0894841775 * a - 1.2914855480 * b) ** 3;
+      return [
+        4.0767416621 * x - 3.3077115913 * y + .2309699292 * z,
+        -1.2684380046 * x + 2.6097574011 * y - .3413193965 * z,
+        -.0041960863 * x - .7034186147 * y + 1.7076147010 * z,
+      ];
+    };
+    l = limite01(l);
+    const cabe = (rgb) => rgb.every((v) => v >= -1e-4 && v <= 1 + 1e-4);
+    let rgb = rgbDe(c);
+    if (!cabe(rgb)) {
+      let de = 0, ate = c;
+      for (let i = 0; i < 14; i++) { const m = (de + ate) / 2; if (cabe(rgbDe(m))) de = m; else ate = m; }
+      rgb = rgbDe(de);
+    }
+    return '#' + rgb.map((v) => Math.round(srgb(limite01(v)) * 255).toString(16).padStart(2, '0')).join('');
+  }
+  function mistura(cor, fundo, k) {
+    const n = (hex, i) => parseInt(hex.slice(i, i + 2), 16);
+    return '#' + [1, 3, 5].map((i) => Math.round(n(cor, i) * k + n(fundo, i) * (1 - k)).toString(16).padStart(2, '0')).join('');
+  }
+  const menor = (hex, fundos) => Math.min(...fundos.map((f) => contraste(hex, f)));
+  // Afasta a cor dos fundos só o necessário para chegar ao contraste pedido.
+  function afastar(hex, fundos, alvo, paraClaro) {
+    if (menor(hex, fundos) >= alvo) return hex;
+    const { l, c, h } = deHex(hex);
+    let perto = l, longe = paraClaro ? 1 : 0;
+    for (let i = 0; i < 12; i++) {
+      const m = (perto + longe) / 2;
+      if (menor(naTela(m, c, h), fundos) >= alvo) longe = m; else perto = m;
+    }
+    return naTela(longe, c, h);
+  }
+
+  // Tudo sai das cores do próprio tema em 100%: muda a luminosidade de cada papel, o matiz fica.
+  // m vai de 0 a 1 (100 a 140: mais forte) e s de 0 a 1 (100 a 80: mais suave).
+  function contrastar(base, claro, moderno, loot, valor) {
+    const m = Math.max(0, valor - 100) / 40, s = Math.max(0, 100 - valor) / 20;
+    const modo = claro ? 'light' : 'dark';
+    const painel = deHex(base['--panel'] || base['--surface-panel']).l;
+    const meio = claro ? .984 : painel;
+    const rumo = (l, alvo, k) => l + (alvo - l) * k * s;
+    const para = claro ? {
+      fundo: (l) => rumo(l, meio, .6) - .062 * m, lado: (l) => rumo(l, meio, .6) - .035 * m, painel: (l) => rumo(l, meio, .5),
+      topo: (l) => rumo(l, meio, .6) - .045 * m, interno: (l) => rumo(l, meio, .6) - .06 * m, capa: (l) => rumo(l, meio, .4) - .035 * m,
+      tinta: (l) => rumo(l, meio, .4) - .045 * m, linha: (l) => rumo(l, .945, .8) - .38 * m, controle: (l) => rumo(l, .8, .55) - .2 * m,
+      texto: (l) => rumo(l, .42, .8) * (1 - .7 * m), apoio: (l) => l + .05 * s - .17 * m, dica: (l) => l + .02 * s - .18 * m, sombra: (l) => rumo(l, .9, .5) - .28 * m,
+    } : {
+      fundo: (l) => rumo(l, meio, .72) * (1 - .5 * m), lado: (l) => rumo(l, meio, .72) * (1 - .36 * m), painel: (l) => rumo(l, meio, .72) * (1 - .10 * m),
+      topo: (l) => rumo(l, meio, .72) + .03 * m, interno: (l) => rumo(l, meio, .72) * (1 - .45 * m), capa: (l) => rumo(l, meio, .4) + .015 * m,
+      tinta: (l) => rumo(l, meio, .4) + .025 * m, linha: (l) => rumo(l, meio + .04, .8) + .31 * m, controle: (l) => rumo(l, meio + .1, .55) + .18 * m,
+      texto: (l) => rumo(l, .84, 1) + (1 - l) * m, apoio: (l) => l - .03 * s + .12 * m, dica: (l) => l - .015 * s + .15 * m, sombra: (l) => l * (1 - .9 * m),
+    };
+    const p = { ...base };
+    for (const chave of Object.keys(base)) {
+      const ajusta = para[PAPEL[chave]];
+      if (!ajusta) continue;
+      const { l, c, h } = deHex(base[chave]);
+      p[chave] = naTela(ajusta(l), c, h);
+    }
+
+    // Onde o texto pode cair, antes (100%) e agora.
+    const tinta = claro ? { '--accent-soft': .13, '--violet-soft': .12 } : { '--accent-soft': .14, '--violet-soft': .16 };
+    const forca = 1 + .5 * m - .3 * s;
+    const superficies = (o) => Object.keys(o).filter((k) => ['fundo', 'lado', 'painel', 'topo', 'interno', 'capa'].includes(PAPEL[k])).map((k) => o[k]);
+    const lisos = (o, x) => {
+      const L = superficies(o);
+      if (!moderno) L.push(mistura(o['--accent'], o['--panel'], .12), mistura(o['--violet'], o['--panel'], .2)); // cabeçalho do Início
+      if (!loot) return [...L, ...Object.keys(o).filter((k) => PAPEL[k] === 'tinta').map((k) => o[k])];
+      return [...L, ...L.map((f) => mistura(o['--accent'], f, tinta['--accent-soft'] * x)), ...L.map((f) => mistura(o['--violet'], f, tinta['--violet-soft'] * x))];
+    };
+    const antes = lisos(base, 1);
+    let agora = lisos(p, forca);
+    const supAntes = superficies(base), supAgora = superficies(p);
+    // O que já passava em 100% nunca cai do mínimo; o que não passava chega nele aos poucos (em 120 ou 90).
+    const k = Math.min(1, 2 * m + 2 * s);
+    const garante = (chaves, alvo, fAntes, fAgora) => {
+      for (const c of chaves.split(' ')) {
+        if (!p[c]) continue;
+        const tinha = Math.min(alvo, menor(base[c], fAntes));
+        p[c] = afastar(p[c], fAgora, tinha * (alvo / tinha) ** k, !claro);
+      }
+    };
+    if (!claro || !loot) garante('--accent', 4.55, antes, agora);
+    else if (m) garante('--accent', 3.05, supAntes, supAgora); // é preenchimento de botão com letra escura: só escurece até o contorno aparecer
+    garante('--violet', 4.55, antes, agora);
+    agora = lisos(p, forca);
+    garante('--text --dim --faint --ink --ink-muted --ink-hint --accent2 --violet2 --accent-ink --second-ink --action-edge', 4.55, antes, agora);
+    garante('--focus --tema-foco', 3.05, antes, agora);
+    if (m) garante('--edge2 --control-edge --graph-edge --tema-grafo-aresta', 3.05, antes, agora);
+    if (m) garante('--edge --line --line-strong', 3.05, supAntes, supAgora); // muito campo usa a linha comum como contorno
+    garante('--second', 3.05, supAntes, supAgora);
+    p['--tema-cheio'] = k.toFixed(3); // tira a transparência dos textos apagados (temas.css)
+    if (moderno) {
+      if (m) p['--area-l'] = (claro ? .5 - .07 * m : .79 + .05 * m).toFixed(4);
+      for (const [c, [cor, fundo]] of Object.entries(ESTADOS[modo])) {
+        base = { ...base, [c]: cor };
+        p[c] = cor;
+        garante(c, 4.55, [...antes, fundo], [...agora, fundo]);
+      }
+      p['--graph-dim'] = alpha(p['--ink-muted'], .16);
+    } else {
+      const cores = LOOT_VOXEL[modo];
+      for (const c of ['--green', '--red', '--amber', '--cyan']) {
+        base = { ...base, [c]: cores[c] };
+        p[c] = cores[c];
+        garante(c, 4.55, antes.slice(0, supAntes.length + 2), agora.slice(0, supAntes.length + 2));
+      }
+      if (loot) {
+        const fraca = (cor, k) => alpha(cor, k * forca);
+        p['--accent-soft'] = fraca('#ff7e00', tinta['--accent-soft']);
+        p['--violet-soft'] = fraca(claro ? '#7c3aed' : '#8b5cf6', tinta['--violet-soft']);
+        p['--abas-n'] = alpha('#000000', .2 * (1 - k));
+        const { l, c, h } = deHex(claro ? '#cfc6ee' : '#04070f');
+        p['--shadow'] = '0 4px 0 ' + naTela(para.sombra(l), c, h);
+      } else {
+        p['--shadow'] = '0 4px 0 ' + p['--tema-sombra'];
+        p['--tema-grafo-suave'] = alpha(p['--dim'], .16);
+      }
+    }
+    return p;
+  }
+
   function paleta(tema, visual, modo, valor) {
+    const contrasteUI = nivel(valor);
+    const base = paletaBase(tema, visual, modo);
+    if (contrasteUI === 100) return base;
+    const loot = !Object.keys(base).length;
+    return contrastar(loot ? LOOT_VOXEL[modo === 'light' ? 'light' : 'dark'] : base, modo === 'light', visual === 'modern', loot, contrasteUI);
+  }
+
+  // As cores do tema em 100%.
+  function paletaBase(tema, visual, modo) {
     const t = typeof tema === 'string' ? lista.find((t) => t.id === tema) : tema;
     const temaValido = corValida(t?.claro) && corValida(t?.escuro) ? t : padrao;
-    const contrasteUI = nivel(valor);
     const moderno = visual === 'modern';
-    if (!moderno && temaValido.id === padrao.id && contrasteUI === 100) return {};
+    if (!moderno && temaValido.id === padrao.id) return {};
 
     const claro = modo === 'light';
     const base = deHex(claro ? temaValido.claro : temaValido.escuro);
@@ -106,7 +270,6 @@
     const acento = { c: Math.min(base.c, .24), h };
     const segunda = lista.find((t) => t.id === temaValido.id && t.claro === temaValido.claro && t.escuro === temaValido.escuro)?.segunda;
     const sec = segunda ? deHex(segunda) : { c: .15, h: h + 2.05 };
-    const ajuste = (contrasteUI - 100) / 100;
     // Fundos quase neutros: a cor do tema fica para ação e seleção. O Loot escuro usa o azul-marinho da marca.
     const marinho = moderno && !claro && temaValido.id === padrao.id;
     const tom = (escuro, dia, c = moderno ? (claro ? .009 : .014) : .018) =>
@@ -116,23 +279,23 @@
     const panel = claro ? '#ffffff' : tom(.225, 1);
     const pop = tom(.27, .99);
     const inset = tom(.18, moderno ? .958 : .928);
-    const selected = tom(.33 + ajuste * .045, .912 - ajuste * .045, .062);
-    const hover = tom(.295 + ajuste * .04, .938 - ajuste * .044);
-    const pressed = tom(.35 + ajuste * .04, .897 - ajuste * .048);
+    const selected = tom(.33, .912, .062);
+    const hover = tom(.295, .938);
+    const pressed = tom(.35, .897);
     const heroA = tom(moderno ? .275 : .26, moderno ? .945 : .98, moderno ? .05 : .036);
     const heroB = oklch(claro ? (moderno ? .95 : .97) : .262, moderno ? .045 : .031, sec.h);
     const secBg = oklch(claro ? .94 : .29, .036, sec.h);
     const superficies = [app, side, panel, pop, inset, heroA, heroB];
     const fundos = [...superficies, selected, hover, pressed, secBg];
-    const leitura = (l, c) => legivel({ c, h }, l + (claro ? -1 : 1) * ajuste * .18, fundos, 4.55, !claro);
+    const leitura = (l, c) => legivel({ c, h }, l, fundos, 4.55, !claro);
     const ink = leitura(claro ? .23 : .974, .015);
     const muted = leitura(claro ? .427 : .825, .027);
     const hint = leitura(claro ? .524 : .728, .032);
     const accentInk = legivel(acento, claro ? .476 : .795, fundos, 4.55, !claro);
     const secondInk = legivel(sec, claro ? .476 : .795, fundos, 4.55, !claro);
     const focus = legivel(acento, claro ? .52 : .76, fundos, 3.05, !claro);
-    const control = legivel({ c: .034, h }, (claro ? .56 : .586) + (claro ? -1 : 1) * ajuste * .15, fundos, 3.05, !claro);
-    const line = tom(.315 + ajuste * .10, .898 - ajuste * .10);
+    const control = legivel({ c: .034, h }, claro ? .56 : .586, fundos, 3.05, !claro);
+    const line = tom(.315, .898);
     const second = legivel(sec, claro ? .535 : .69, superficies, 3.05, !claro);
     const graphDim = alpha(muted, .16);
     const cubos = {
@@ -158,7 +321,7 @@
         '--surface-side': side, '--surface-app': app, '--surface-panel': panel,
         '--surface-pop': pop, '--surface-inset': inset,
         '--ink': ink, '--ink-muted': muted, '--ink-hint': hint, '--line': line,
-        '--line-strong': tom(.375 + ajuste * .12, .86 - ajuste * .12), '--control-edge': control, '--accent-ink': accentInk,
+        '--line-strong': tom(.375, .86), '--control-edge': control, '--accent-ink': accentInk,
         '--focus': focus, '--action': action, '--action-hover': actionHover,
         '--action-ink': actionInk, '--action-edge': accentInk, '--selected': selected, '--hover': hover, '--pressed': pressed,
         '--second': second, '--second-ink': secondInk, '--second-bg': secBg,
@@ -192,7 +355,7 @@
     };
   }
 
-  if (typeof module !== 'undefined') module.exports = { lista, atual, paleta, proprios, validos, fonte, nivel };
+  if (typeof module !== 'undefined') module.exports = { lista, atual, paleta, proprios, validos, fonte, nivel, LOOT_VOXEL };
   if (typeof M === 'undefined') return;
 
   const html = document.documentElement;
@@ -213,6 +376,7 @@
     };
     htmlVars = escrever(html.style, moderno ? cores : {}, htmlVars);
     bodyVars = escrever(document.body.style, body, bodyVars);
+    html.toggleAttribute('data-contraste', nivel(s.contraste) !== 100);
     return true;
   }
 
@@ -276,10 +440,11 @@
         </form>
       </div>
       <div class="tema-grupo">
-        <div class="tema-contraste-topo"><label for="temaContraste">Contraste</label><output id="temaNivel" for="temaContraste"></output></div>
+        <div class="tema-contraste-topo"><label for="temaContraste">Contraste</label></div>
         <div class="tema-contraste">
           <input id="temaContraste" type="range" min="80" max="140" step="1">
-          <button id="temaReset" type="button" class="tema-acao">Voltar a 100%</button>
+          <output id="temaNivel" for="temaContraste"></output>
+          <button id="temaReset" type="button" class="tema-acao" title="Voltar a 100%" aria-label="Padrão: voltar o contraste a 100%">Padrão</button>
         </div>
       </div>
       <div class="cfg-row tema-fonte">
@@ -304,7 +469,7 @@
       campo('visualTheme').value = opcoes.esquema(dados());
       campo('temaFonte').value = fonte(dados().fonteInterface);
       contrasteInput.value = nivel(dados().contraste);
-      campo('temaNivel').value = contrasteInput.value + '%';
+      mostrarNivel();
       for (const botao of raiz.querySelectorAll('[data-controle]')) {
         botao.setAttribute('aria-pressed', String(botao.dataset.valor === campo(botao.dataset.controle).value));
       }
@@ -313,6 +478,12 @@
         botao.setAttribute('aria-pressed', String(botao.dataset.tema === selecao[botao.dataset.modo]));
       }
       if (!form.hidden) previa();
+    }
+
+    function mostrarNivel() {
+      const texto = contrasteInput.value + '%';
+      campo('temaNivel').value = texto;
+      contrasteInput.setAttribute('aria-valuetext', texto);
     }
 
     function desenhar(temas) {
@@ -402,11 +573,27 @@
       dados().fonteInterface = fonte(e.target.value);
       salvar();
     };
+    // Arrastando, só as cores mudam (uma vez por quadro); o resto da tela e o salvamento ficam para quando soltar.
+    let quadro = 0, parou = 0;
     contrasteInput.oninput = () => {
+      html.classList.add('tema-ao-vivo');
+      clearTimeout(parou);
+      parou = setTimeout(() => html.classList.remove('tema-ao-vivo'), 500);
       dados().contraste = nivel(contrasteInput.valueAsNumber);
+      mostrarNivel();
+      quadro = quadro || requestAnimationFrame(() => {
+        quadro = 0;
+        opcoes.aoVivo();
+        if (!form.hidden) previa();
+      });
+    };
+    contrasteInput.onchange = () => {
+      cancelAnimationFrame(quadro);
+      quadro = 0;
+      dados().contraste = nivel(contrasteInput.valueAsNumber);
+      M.save();
       M.applySettings();
     };
-    contrasteInput.onchange = () => M.save();
     campo('temaReset').onclick = () => {
       dados().contraste = 100;
       salvar();

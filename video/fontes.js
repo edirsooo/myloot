@@ -63,18 +63,20 @@ function nomeSeguro(nome) {
 }
 function pastas(texto) {
   const candidatas = new Set();
-  const limpar = (s) => s.trim().replace(/[)\]]+$/, '');
-  const comURIsRemovidas = texto.replace(/\bfile:\/\/\/[^\s"'<>]+/gi, (uri) => {
-    try { candidatas.add(fileURLToPath(limpar(uri))); }
-    catch (_) { candidatas.add(limpar(uri)); }
+  const semPontuacao = (s) => s.replace(/[)'\]]+$/, '');
+  const comURIsRemovidas = texto.replace(/\bfile:\/\/\/[^\s"<>]+/gi, (uri) => {
+    candidatas.add(uri);
     return '';
   });
-  for (const m of comURIsRemovidas.matchAll(/(?<![\w:/])(?:[A-Za-z]:[\\/](?![\\/])|\/(?:Users|home|Volumes|mnt|media|tmp|srv|opt|var)\/)[^\r\n"<>`|]+/g)) candidatas.add(limpar(m[0]));
+  for (const m of comURIsRemovidas.matchAll(/(?<![\w:/])(?:[A-Za-z]:[\\/](?![\\/])|\/(?:Users|home|Volumes|mnt|media|tmp|srv|opt|var)\/)[^\r\n"<>`|]+/g)) candidatas.add(m[0].trim());
   const pastasDetectadas = new Set(), pastasNaoEncontradas = [];
   for (const p of [...candidatas].slice(0, 20)) {
-    const real = pastaReal(p);
+    const real = pastaReal(p) || pastaReal(semPontuacao(p));
     if (real) pastasDetectadas.add(real);
-    else pastasNaoEncontradas.push(p);
+    else {
+      try { pastasNaoEncontradas.push(fileURLToPath(semPontuacao(p))); }
+      catch (_) { pastasNaoEncontradas.push(semPontuacao(p)); }
+    }
   }
   return { pastasDetectadas: [...pastasDetectadas], pastasNaoEncontradas };
 }

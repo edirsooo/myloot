@@ -79,6 +79,19 @@
   }
 
   let appearanceControls;
+  let previewed = false;
+  function paint() {
+    const changed = M.temas?.aplicar();
+    if (themeMeta) {
+      const bg = modern() ? html.style.getPropertyValue('--surface-app') : document.body.style.getPropertyValue('--bg');
+      themeMeta.content = bg || colors[html.dataset.visual][html.dataset.theme];
+    }
+    return changed;
+  }
+  // Prévia do contraste: só as cores. O aviso às telas sai no applySettings, quando a pessoa solta o controle.
+  function preview() {
+    if (paint()) previewed = true;
+  }
   const schemeOf = (s) => s.themeAuto ? 'system' : themeOf(s);
 
   const applySettings = M.applySettings;
@@ -93,11 +106,8 @@
     html.dataset.theme = theme;
     // O Voxel usa os controles nativos como antes (incluindo date/time no CSS existente).
     html.style.colorScheme = modern() ? theme : '';
-    const changedPalette = M.temas?.aplicar();
-    if (themeMeta) {
-      const bg = modern() ? html.style.getPropertyValue('--surface-app') : document.body.style.getPropertyValue('--bg');
-      themeMeta.content = bg || colors[visual][theme];
-    }
+    const changedPalette = paint() || previewed;
+    previewed = false;
 
     const zoom = [0.9, 1, 1.1, 1.25].includes(+s.fontScale) ? +s.fontScale : 1;
     html.style.setProperty('--modern-touch-target', Math.max(44, 44 / zoom) + 'px');
@@ -132,6 +142,6 @@
     controls.className = 'tema-config';
     oldAuto.replaceWith(controls);
     oldTheme.remove();
-    appearanceControls = M.temas.montar(controls, { estilo: styleOf, esquema: schemeOf });
+    appearanceControls = M.temas.montar(controls, { estilo: styleOf, esquema: schemeOf, aoVivo: preview });
   };
 })();

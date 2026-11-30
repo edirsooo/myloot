@@ -4,14 +4,15 @@ const os = require('os');
 const path = require('path');
 const proc = require('../process');
 const abrirRpc = require('../rpc');
-const { linha, pastaReal, chaveCaminho } = require('../util');
+const { linha, pastaReal, chaveCaminho, esforcoPadrao } = require('../util');
 const { erro, installation, closeRpc, turn, messages, pages, nativeId, optionId } = require('./rpc-common');
 
 const id = 'antigravity', label = 'Antigravity';
 const categories = { model: 'model', mode: 'mode', thought_level: 'effort', effort: 'effort', reasoning_effort: 'effort' };
 const crossSecrets = /^(ANTHROPIC_|CLAUDE_CODE_OAUTH_TOKEN$|OPENAI_|CODEX_)/i;
 const amplo = (value) => !/^(default|manual|plan|read.only)$/i.test(value);
-const unavailable = { models: [], modes: [], inherited: { efforts: [] }, status: 'sessionRequired', nativeDefaultWritable: false };
+const padrao = { efforts: [], defaultEffort: null, speeds: ['default'], ultracode: false };
+const unavailable = { models: [], modes: [], defaultModeId: null, inherited: padrao, status: 'sessionRequired', nativeDefaultWritable: false };
 const cap = (init, name) => !!init.agentCapabilities?.sessionCapabilities?.[name];
 const mesmaPasta = (x, cwd) => {
   try { return chaveCaminho(pastaReal(x)) === chaveCaminho(cwd); } catch (_) { return false; }
@@ -31,9 +32,13 @@ function config(result) {
 function options(fields) {
   const all = (type) => fields.get(type)?.options || [];
   const efforts = all('effort').map((e) => e.value);
-  return { models: all('model').map((m) => ({ id: m.value, label: linha(m.name || m.value, 100), efforts, recommended: false })),
+  const inherited = { ...padrao, efforts, defaultEffort: esforcoPadrao(efforts, fields.get('effort')?.currentValue) };
+  const defaultModeId = all('mode').find((m) => m.value === 'default' || m.value === 'manual')?.value ?? null;
+  // O ACP só descreve os níveis do modelo ativo; o campo muda após selecionar outro modelo.
+  const ativo = fields.get('model')?.currentValue;
+  return { models: all('model').map((m) => ({ id: m.value, label: linha(m.name || m.value, 100), ...(m.value === ativo ? inherited : padrao), recommended: false })),
     modes: all('mode').map((m) => ({ id: m.value, label: linha(m.name || m.value, 100), wide: amplo(m.value) })),
-    inherited: { efforts }, source: 'configOptions', status: 'ready', nativeDefaultWritable: false };
+    defaultModeId, inherited, source: 'configOptions', status: 'ready', nativeDefaultWritable: false };
 }
 function conferir({ modelId, effort, modeId }, choices) {
   if (modeId && (!optionId(modeId) || (choices && !choices.modes.some((m) => m.id === modeId)))) throw erro('permission_unsupported', 'Esta sessão do Antigravity não oferece esse modo.');
@@ -122,6 +127,7 @@ module.exports = function createAntigravity(opts) {
 
   async function open(ctx) {
     const { cwd, on, nativeSessionId } = ctx;
+    if (ctx.extraDirs?.length) throw erro('extra_dirs_unsupported', 'O Antigravity não oferece acesso a pastas adicionais.');
     const i = await cli.requireInstallation();
     const msg = messages(on);
     let sid, run, responseText = '', responseOverflow = false, started = false, expectedMode;
@@ -212,9 +218,10 @@ module.exports = function createAntigravity(opts) {
       let fields = config(response);
       if (!ctx.inspect) {
         // O modelo pode mudar o catálogo de esforço. Leia o retorno após cada seleção.
-        for (const [type, value] of [['model', ctx.modelId], ['effort', ctx.effort], ['mode', ctx.modeId]]) {
-          if (!value) continue;
+        for (const [type, pedido] of [['model', ctx.modelId], ['effort', ctx.effort], ['mode', ctx.modeId]]) {
           const f = fields.get(type);
+          const value = pedido ?? (type === 'effort' && f?.options.some((o) => o.value === 'medium') ? 'medium' : null);
+          if (!value) continue;
           if (!f?.options.some((o) => o.value === value)) {
             const code = { model: 'model_unavailable', effort: 'effort_unavailable', mode: 'permission_unsupported' }[type];
             throw erro(code, 'O Antigravity não oferece essa opção nesta sessão.');

@@ -37,7 +37,8 @@ function respond(text) {
 }
 function start(m, text) {
   prompt = m;
-  log({ event: 'start', sid, text, model: m.params.model || current.model, effort: m.params.effort || current.effort, home: process.env.CODEX_HOME || '' });
+  log({ event: 'start', sid, text, model: m.params.model || current.model, effort: m.params.effort || current.effort, home: process.env.CODEX_HOME || '',
+    input: m.params.input, sandboxPolicy: m.params.sandboxPolicy, serviceTierForTurn: m.params.serviceTierForTurn, serviceTier: m.params.serviceTier });
   if (text === 'modo muda') { update({ sessionUpdate: 'current_mode_update', currentModeId: 'auto' }); return; }
   if (text === 'neto de filho encerrado') {
     const script = `const cp = require('node:child_process');
@@ -118,6 +119,9 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (m.method === 'model/list') {
     const models = (p.cursor ? ['gpt-6-luna'] : ['gpt-6.2-sol', 'gpt-6.2-astra']).map((id) => ({
       model: id, displayName: id, isDefault: id === 'gpt-6.2-sol', defaultReasoningEffort: 'low', supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'medium' }],
+      ...(estado().catalogo32 && id === 'gpt-6.2-sol' ? { supportedReasoningEfforts: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map((reasoningEffort) => ({ reasoningEffort })),
+        serviceTiers: [{ id: 'priority', name: 'Fast' }], additionalSpeedTiers: ['fast'] } : {}),
+      ...(estado().catalogo32 && id === 'gpt-6-luna' ? { supportedReasoningEfforts: [{ reasoningEffort: 'low' }, { reasoningEffort: 'high' }], defaultReasoningEffort: 'high' } : {}),
     }));
     return reply(m.id, { data: models, nextCursor: p.cursor ? null : 'segunda' });
   }
@@ -152,7 +156,10 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       return reply(m.id, { sessionId: sid, configOptions: options() });
     }
     const cfg = estado();
-    const work = { type: 'workspaceWrite', writableRoots: p.config?.['sandbox_workspace_write.writable_roots'] || [],
+    // como no Codex 0.172: as pastas de escrita da abertura ficam na sessão e são somadas em toda retomada
+    const raizes = [...new Set([...(resume ? ler('raizes-' + sid + '.json', []) : []), ...(p.config?.['sandbox_workspace_write.writable_roots'] || [])])];
+    fs.writeFileSync(path.join(dir, 'raizes-' + sid + '.json'), JSON.stringify(raizes));
+    const work = { type: 'workspaceWrite', writableRoots: raizes,
       networkAccess: p.config?.['sandbox_workspace_write.network_access'] ?? false, excludeTmpdirEnvVar: false, excludeSlashTmp: false };
     const read = { type: 'readOnly', networkAccess: false };
     const sandbox = cfg.rebaixa || p.sandbox === 'read-only' ? read : p.sandbox === 'danger-full-access' ? { type: 'dangerFullAccess' } : work;

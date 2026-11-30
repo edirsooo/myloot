@@ -275,7 +275,7 @@
   const P = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, modo: 'cai', surf: null, tm: 1, alvo: 0, salto: 0, esp: 0, ang: 0, av: 0, tonto: 0, tontoPend: false, festa: 0, solto: false, quiques: 0, corre: false, ultPulo: 0, pulo: null };
   const mouse = { x: 0, y: 0, vx: 0, down: false, t0: 0, hist: [] }, olhar = { x: 0, y: 0 };
   let el, cv, c2, hit, balao, U = 3, CW = 0, CH = 0, BASE = 0, dpr = 1, K = 1, tipo = 'claude', ligado = false, raf = 0, ult = 0, par = false;
-  let gen = 'f', acento = '';
+  let gen = 'f', acento = '', medida = '';
   let seg = null, ultTecla = -1e9, ultAcao = performance.now(), iaPend = 0, lista = [], listaT = 0, tocava = false, focava = false;
   const alt = () => TOPO[tipo] * U * K, meia = () => LARG[tipo] * U * K / 2;
   const foco = () => { const f = q('#focus'); return !!(f && f.classList.contains('run')); };
@@ -292,8 +292,12 @@
     const c = cfg(); tipo = MOD[c.tipo] ? c.tipo : 'claude';
     gen = c.gen; acento = c.cor || '';
     U = 3 * (+c.tam || 1) * (innerWidth < 700 ? 0.85 : 1);
-    CW = Math.ceil(30 * U); CH = Math.ceil(32 * U); BASE = Math.ceil(5 * U);
     dpr = Math.min(devicePixelRatio || 1, 2);
+    // só mexe no que aparece quando o bicho, o tamanho, a roupa, a cor ou a tela mudou (mexer sem precisar apagava o desenho)
+    const nova = [tipo, gen, acento, c.nome, U, dpr, document.documentElement.style.zoom].join('|');
+    if (nova === medida) return false;
+    medida = nova;
+    CW = Math.ceil(30 * U); CH = Math.ceil(32 * U); BASE = Math.ceil(5 * U);
     cv.width = CW * dpr; cv.height = CH * dpr;
     cv.style.cssText = `width:${CW}px;height:${CH}px;left:${-CW / 2}px;top:${-(CH - BASE)}px`;
     const hw = LARG[tipo] * U, hh = TOPO[tipo] * U;
@@ -301,6 +305,8 @@
     hit.setAttribute('aria-label', c.nome ? 'Mascote ' + c.nome : 'Mascote');
     // escala real na tela: o tamanho das letras (zoom) muda a conta
     el.style.transform = 'translate(100px,100px)'; const r = el.getBoundingClientRect(); K = r.left > 1 ? r.left / 100 : 1;
+    if (ligado) { poe(); const now = performance.now(); desenha(anim(now), now / 1000); }
+    return true;
   }
   const poe = () => { el.style.transform = `translate(${(P.x / K).toFixed(1)}px,${((P.y - P.salto) / K).toFixed(1)}px)`; };
 
@@ -333,7 +339,12 @@
   // ----- onde ele pode pisar: a borda de cima dos quadros, o fundo de dentro dos quadros grandes e o chão -----
   const SEL = '#view .card, #view .panel, #view .hero, #view .qc, #view .task, #view .stat, #view .cnx, #view .quest, #nav button, #btnNew';
   const SELM = '#overlay .modal, #overlay .panel, #overlay .stat, #overlay .task';
-  function piso() { const b = q('#bnav'), r = b && b.getBoundingClientRect(); return (r && r.height > 0 ? r.top : innerHeight) - 2; }
+  function piso() {
+    const b = q('#bnav'), r = b && b.getBoundingClientRect();
+    if (!r || !r.height) return innerHeight - 2;
+    const caixa = q('#view .ia-compor'), c = caixa && caixa.getBoundingClientRect();
+    return (c && c.height && c.top > 0 ? Math.min(r.top, c.top) : r.top) - 2;
+  }
   function superficies() {
     const out = [], vw = innerWidth, ch = piso(), view = q('#view'), vr = view ? view.getBoundingClientRect() : null, a = alt();
     const modal = !!(M.modalOpen && M.modalOpen());
@@ -496,7 +507,7 @@
     hit.addEventListener('pointerup', () => larga(false));
     hit.addEventListener('pointercancel', () => larga(true));
     hit.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); larga(true); menu(e); });
-    document.addEventListener('pointerdown', (e) => { ultAcao = performance.now(); if (e.target === hit || e.button !== 0) return; mouse.down = true; mouse.t0 = ultAcao; mouse.x = e.clientX; mouse.y = e.clientY; }, true);
+    document.addEventListener('pointerdown', (e) => { ultAcao = performance.now(); if (e.target === hit || e.button !== 0 || (e.target.closest && e.target.closest('input,select,textarea,[contenteditable="true"]'))) return; mouse.down = true; mouse.t0 = ultAcao; mouse.x = e.clientX; mouse.y = e.clientY; }, true);
     document.addEventListener('pointermove', (e) => { if (!seg) { mouse.x = e.clientX; mouse.y = e.clientY; } }, true);
     const sobe = () => { mouse.down = false; };
     document.addEventListener('pointerup', sobe, true); document.addEventListener('pointercancel', sobe, true); addEventListener('blur', sobe);
@@ -588,7 +599,7 @@
     if (!iniciou) { iniciou = true; entrada(); }
     const c = cfg();
     if (!c.on) { if (ligado) { ligado = false; cancelAnimationFrame(raf); el.hidden = true; larga(true); } return; }
-    monta(); el.hidden = false; mede();
+    monta(); if (el.hidden) el.hidden = false; mede();
     if (!ligado) {
       ligado = true; P.x = Math.max(70, innerWidth - 120); P.y = alt() + 10; P.vx = P.vy = 0; P.modo = 'cai'; P.surf = null; P.dir = -1; P.tonto = 0; P.festa = 0;
       ult = performance.now(); ultAcao = ult; raf = requestAnimationFrame(quadro);

@@ -3,7 +3,7 @@ const perfisCodex = require('./codex-perfis');
 const { isDeepStrictEqual } = require('node:util');
 const proc = require('../process');
 const abrirRpc = require('../rpc');
-const { WIN, linha, pastaReal, chaveCaminho } = require('../util');
+const { WIN, linha, pastaReal, chaveCaminho, esforcoPadrao } = require('../util');
 const { erro, installation, closeRpc, turn, messages, pages, nativeId, optionId } = require('./rpc-common');
 
 const id = 'codex', label = 'Codex';
@@ -16,6 +16,8 @@ const workspaceConfig = {
   'sandbox_workspace_write.writable_roots': [],
   'sandbox_workspace_write.network_access': false,
 };
+const defaultModeId = 'workspace-write';
+const inheritedEmpty = { efforts: [], defaultEffort: null, speeds: ['default'], ultracode: false };
 const sandboxes = {
   readOnly: { type: 'readOnly', networkAccess: false },
   workspaceWrite: { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false },
@@ -92,25 +94,30 @@ module.exports = function createCodex(opts) {
     loginCache.set(key, result);
     return result;
   }
-  async function models(rpc) {
+  async function models(rpc, internal = false) {
     const r = await pages(rpc.request, 'model/list', { limit: 100, includeHidden: false }, 'data');
     const list = r.items.filter((m) => optionId(m?.model || m?.id) && !m.hidden).map((m) => {
       const id = m.model || m.id;
-      const efforts = [...new Set((m.supportedReasoningEfforts || []).map((e) => e.reasoningEffort).filter(optionId))];
+      const efforts = [...new Set((m.supportedReasoningEfforts || []).map((e) => e?.reasoningEffort).filter(optionId))];
       const recommended = /^(gpt-6\.2-(sol|astra))$/i.test(id) && efforts.includes('medium');
-      return { id, label: linha(m.displayName || id, 100), description: linha(m.description, 160), efforts, defaultEffort: recommended ? 'medium' : m.defaultReasoningEffort, recommended, inherited: !!m.isDefault };
+      const speedTiers = Array.isArray(m.serviceTiers) ? m.serviceTiers : [];
+      const fastTier = speedTiers.find((t) => t?.id === 'priority' || t?.id === 'fast')?.id ||
+        (Array.isArray(m.additionalSpeedTiers) && m.additionalSpeedTiers.includes('fast') ? 'priority' : null);
+      return { id, label: linha(m.displayName || id, 100), description: linha(m.description, 160), efforts, defaultEffort: esforcoPadrao(efforts, m.defaultReasoningEffort),
+        speeds: fastTier ? ['default', 'fast'] : ['default'], ultracode: false, recommended, inherited: !!m.isDefault, ...(internal ? { fastTier } : {}) };
     });
-    return { models: list, modes, inherited: list.find((m) => m.inherited) || { efforts: [] }, source: 'model/list', status: r.complete ? 'ready' : 'partial', nativeDefaultWritable: false };
+    return { models: list, modes, defaultModeId, inherited: list.find((m) => m.inherited) || inheritedEmpty, source: 'model/list', status: r.complete ? 'ready' : 'partial', nativeDefaultWritable: false };
   }
   async function catalogo(refresh, profile) {
     try { return await query(profile, models); }
-    catch (_) { return { models: [], modes, inherited: { efforts: [] }, status: 'unavailable', nativeDefaultWritable: false }; }
+    catch (_) { return { models: [], modes, defaultModeId, inherited: inheritedEmpty, status: 'unavailable', nativeDefaultWritable: false }; }
   }
-  function conferir({ modelId, effort, modeId }, options) {
+  function conferir({ modelId, effort, modeId, speed }, options) {
     if (modeId && !modes.some((m) => m.id === modeId)) throw erro('permission_unsupported', 'O Codex não reconhece esse modo de acesso.');
     const m = options && (modelId ? options.models.find((m) => m.id === modelId) : options.inherited);
     if (modelId && (!optionId(modelId) || (options && !m))) throw erro('model_unavailable', 'O Codex não oferece esse modelo neste perfil.');
     if (effort && (!optionId(effort) || (options && !m?.efforts.includes(effort)))) throw erro('effort_unavailable', 'Este modelo do Codex não oferece esse esforço.');
+    if (speed === 'fast' && options && !m?.speeds?.includes('fast')) throw erro('speed_unavailable', 'Este modelo do Codex não oferece velocidade rápida.');
   }
   const mesmaPasta = (x, cwd) => {
     try { return chaveCaminho(pastaReal(x)) === chaveCaminho(cwd); } catch (_) { return false; }
@@ -236,9 +243,15 @@ module.exports = function createCodex(opts) {
       const a = await account(rpc);
       if (a.status !== 'ready') throw erro('login_required', 'Entre na sua conta no Codex e tente de novo.', 503);
       if (a.conta !== (ctx.conta || '')) throw erro('account_changed', 'A conta do Codex mudou durante a abertura. Tente de novo.', 409);
-      if (ctx.modelId || ctx.effort) conferir(ctx, await models(rpc));
+      let catalog;
+      try { catalog = await models(rpc, true); }
+      catch (e) { if (ctx.modelId || ctx.effort || ctx.speed === 'fast') throw e; }
+      if (ctx.modelId || ctx.effort) conferir(ctx.modelId ? ctx : { ...ctx, speed: null }, catalog);
       const mode = modes.find((m) => m.id === ctx.modeId);
       conferir(ctx);
+      // As pastas adicionais entram só no turno. O Codex guarda as da sessão e as soma em toda retomada: depois de tirar uma pasta
+      // (ou de voltar para a 3.1, ou pelo celular) a conversa abriria com escrita a mais e seria recusada para sempre.
+      const extraDirs = mode?.id === 'workspace-write' ? ctx.extraDirs || [] : [];
       const options = mode ? { sandbox: mode.id, approvalPolicy: mode.approvalPolicy,
         ...(mode.id === 'workspace-write' ? { config: workspaceConfig } : {}) } : {};
       if (ctx.resume) {
@@ -259,6 +272,14 @@ module.exports = function createCodex(opts) {
           'O Codex abriu somente para leitura. Para editar na pasta, configure a proteção do Codex para Windows na própria ferramenta ou escolha Somente leitura no MyLoot.' :
           'O Codex abriu com permissões diferentes das escolhidas. Confira as opções da ferramenta e tente de novo.');
       }
+      const model = ctx.modelId || r.model;
+      const choice = model ? catalog?.models.find((m) => m.id === model) : catalog?.inherited;
+      const effort = ctx.effort ?? (choice?.efforts.includes('medium') ? 'medium' : null);
+      if (ctx.speed === 'fast' && !choice?.fastTier) throw erro('speed_unavailable', 'Este modelo do Codex não oferece velocidade rápida.');
+      // A versão 0.172 confirma serviceTierForTurn. Clientes anteriores usam o campo da sessão.
+      const [major, minor] = i.version.split('.').map(Number);
+      const speedField = major > 0 || minor >= 172 ? 'serviceTierForTurn' : 'serviceTier';
+      const speed = ctx.speed === 'fast' ? choice.fastTier : 'default';
       on.validateNative?.(sid);
       if (effective) {
         const known = modes.find((m) => m.approvalPolicy === r.approvalPolicy && confereSandbox(sandbox, m));
@@ -267,8 +288,12 @@ module.exports = function createCodex(opts) {
         on.mode(known?.label || [sandboxLabels[effective] || linha(effective, 80), approvalLabels[r.approvalPolicy] || 'política definida no Codex'].join(' · '), known?.id);
       }
       run = turn(rpc, ctx, { interrupt, grace: prazos.graca, async prompt(text) {
-        const response = await rpc.request('turn/start', { threadId: sid, input: [{ type: 'text', text, text_elements: [] }],
-          ...(ctx.modelId ? { model: ctx.modelId } : {}), ...(ctx.effort ? { effort: ctx.effort } : {}) }, prazos.abertura || 90000);
+        const input = [{ type: 'text', text, text_elements: [] }];
+        for (const a of ctx.attachments || []) if (a.meta.type.startsWith('image/')) input.push({ type: 'localImage', path: a.path });
+        const response = await rpc.request('turn/start', { threadId: sid, input,
+          ...(ctx.modelId ? { model: ctx.modelId } : {}), ...(effort ? { effort } : {}),
+          ...(extraDirs.length ? { sandboxPolicy: { ...sandbox, writableRoots: extraDirs } } : {}),
+          ...(ctx.speed !== undefined ? { [speedField]: speed } : {}) }, prazos.abertura || 90000);
         if (!run.active) return;
         if (!nativeId(response?.turn?.id) || (tid && tid !== response.turn.id)) throw erro('provider_protocol', 'O Codex devolveu uma resposta incompatível.', 502);
         if (run.cancelled && !tid) tid = response.turn.id;

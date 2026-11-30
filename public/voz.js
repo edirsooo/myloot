@@ -4,22 +4,41 @@
   const { esc, $ } = M;
 
   // ----- motor (voz-worker.js) -----
-  let worker = null, seq = 0;
+  let worker = null, seq = 0, carregou = false;
+  const marcaMotor = () => { carregou = true; try { localStorage.setItem('ml.voz.motor', '1'); } catch (_) {} };
   const pedidos = new Map();
+  function fecharMotor(erro) {
+    if (worker) worker.terminate();
+    worker = null;
+    for (const p of pedidos.values()) { clearTimeout(p.tempo); p.no(erro); }
+    pedidos.clear();
+  }
   function motor() {
     if (worker) return worker;
     worker = new Worker('/voz-worker.js', { type: 'module' });
     worker.onmessage = (e) => {
       const d = e.data || {}, p = pedidos.get(d.id); if (!p) return;
-      if (d.tipo === 'pronto') { pedidos.delete(d.id); p.ok(d.texto); }
-      else if (d.tipo === 'erro') { pedidos.delete(d.id); p.no(new Error(d.msg)); }
+      if (d.tipo === 'pronto' || d.tipo === 'erro') { pedidos.delete(d.id); clearTimeout(p.tempo); }
+      if (d.tipo === 'pronto') { marcaMotor(); p.ok(d.texto); }
+      else if (d.tipo === 'erro') {
+        p.no(new Error(d.msg));
+        // o motor nem chegou a abrir (sem internet na primeira vez): começa de novo do zero na próxima tentativa
+        if (!carregou && !pedidos.size && worker) { worker.terminate(); worker = null; }
+      }
       else p.aviso(d);
     };
-    worker.onerror = (e) => {
-      for (const p of pedidos.values()) p.no(new Error('O motor de voz não abriu (' + (e.message || 'sem internet?') + ').'));
-      pedidos.clear(); worker = null;
-    };
+    worker.onerror = (e) => fecharMotor(new Error('O motor de voz não abriu (' + (e.message || 'sem internet?') + ').'));
+    worker.onmessageerror = () => fecharMotor(new Error('O motor de voz enviou uma resposta inválida.'));
     return worker;
+  }
+  function pedirMotor(dados, aviso, transferir) {
+    return new Promise((ok, no) => {
+      const w = motor(), id = ++seq;
+      const tempo = setTimeout(() => fecharMotor(new Error('O motor de voz demorou para responder. Tente de novo.')), 5 * 60000);
+      pedidos.set(id, { ok, no, aviso, tempo });
+      try { w.postMessage({ id, ...dados }, transferir || []); }
+      catch (e) { clearTimeout(tempo); pedidos.delete(id); no(e); }
+    });
   }
   // áudio (webm, ogg do WhatsApp, m4a, mp3…) → amostras mono a 16 kHz
   async function pcmDe(buf) {
@@ -33,9 +52,20 @@
   M.transcrever = async (blob, aviso = () => {}) => {
     const pcm = await pcmDe(await blob.arrayBuffer());
     if (pcm.length < 8000) throw new Error('O áudio ficou curto demais.');
-    const id = ++seq;
-    return new Promise((ok, no) => { pedidos.set(id, { ok, no, aviso }); motor().postMessage({ id, pcm }, [pcm.buffer]); });
+    return pedirMotor({ pcm }, aviso, [pcm.buffer]);
   };
+
+  // já baixou o motor antes neste navegador?
+  M.vozMotorPronto = async () => {
+    if (carregou) return true;
+    try {
+      if (!(await caches.has('transformers-cache'))) return false;
+      const L = await (await caches.open('transformers-cache')).keys();
+      return L.filter((r) => /whisper-base/.test(r.url) && /\.onnx$/.test(r.url.split('?')[0])).length >= 2;
+    } catch (_) { try { return localStorage.getItem('ml.voz.motor') === '1'; } catch (__) { return false; } }
+  };
+  // deixa o motor carregado antes da primeira fala; aviso recebe { tipo: 'baixando', fracao }
+  M.vozPreparar = (aviso = () => {}) => pedirMotor({ preparar: true }, aviso);
 
   const titulo = (t) => { const p = String(t).split(/(?<=[.!?])\s/)[0].trim(); return (p.length > 60 ? p.slice(0, 57).replace(/\s\S*$/, '') + '…' : p) || 'Áudio'; };
   const agora = () => new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
@@ -44,29 +74,82 @@
   const motivo = (e) => (/failed to fetch|networkerror|load failed/i.test(e || '') ? 'sem conexão com o computador' : e || 'sem resposta');
 
   // ----- gravador -----
-  async function gravar(aoNivel) {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    const tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
-    const mime = tipos.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
-    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    const partes = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
-    let ctx = null, raf = 0;
+  let captura = null;
+  async function gravar(aoNivel, vale, dono) {
+    if (captura || M.vozVivo?.ativo?.()) throw new Error('O microfone já está em uso no MyLoot.');
+    const sessao = { dono, parar: null };
+    captura = sessao;
+    const libera = () => { if (captura === sessao) captura = null; };
+    const paraFaixas = (stream) => stream.getTracks().forEach((t) => t.stop());
+    const abrir = Promise.resolve().then(() => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }));
+    let stream, rec, ctx, raf = 0, prazo;
     try {
-      ctx = new AudioContext(); const an = ctx.createAnalyser(); an.fftSize = 512;
-      ctx.createMediaStreamSource(stream).connect(an);
-      const d = new Uint8Array(an.fftSize);
-      const loop = () => { an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128)); aoNivel(Math.min(1, m / 70)); raf = requestAnimationFrame(loop); };
-      loop();
-    } catch (_) {}
-    rec.start(250);
-    return {
-      parar: () => new Promise((ok) => {
-        rec.onstop = () => { cancelAnimationFrame(raf); if (ctx) ctx.close().catch(() => {}); stream.getTracks().forEach((t) => t.stop()); ok(new Blob(partes, { type: rec.mimeType || 'audio/webm' })); };
-        try { rec.stop(); } catch (_) { ok(new Blob(partes)); }
-      }),
-    };
+      stream = await Promise.race([abrir, new Promise((_, no) => {
+        prazo = setTimeout(() => no(new Error('O microfone demorou para abrir.')), 60000);
+        sessao.parar = () => no(new DOMException('Gravação cancelada.', 'AbortError'));
+      })]);
+      if (captura !== sessao || !vale()) throw new DOMException('Gravação cancelada.', 'AbortError');
+      const tipos = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+      const mime = tipos.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+      rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const partes = [];
+      let resolver, tempo = 0, terminou = false;
+      const fim = new Promise((ok) => { resolver = ok; });
+      const solta = () => {
+        cancelAnimationFrame(raf);
+        if (ctx) { ctx.close().catch(() => {}); ctx = null; }
+        paraFaixas(stream); libera();
+      };
+      const terminar = () => {
+        if (terminou) return;
+        terminou = true;
+        clearTimeout(tempo);
+        rec.ondataavailable = rec.onstop = rec.onerror = null;
+        solta();
+        resolver(new Blob(partes, { type: rec.mimeType || 'audio/webm' }));
+      };
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) partes.push(e.data); };
+      rec.onstop = rec.onerror = terminar;
+      const parar = () => {
+        if (terminou || tempo) return fim;
+        if (rec.state === 'inactive') terminar();
+        else {
+          tempo = setTimeout(terminar, 1500);
+          try { rec.stop(); solta(); } catch (_) { terminar(); }
+        }
+        return fim;
+      };
+      rec.start(250);
+      sessao.parar = parar;
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const an = ctx.createAnalyser(); an.fftSize = 256;
+        ctx.createMediaStreamSource(stream).connect(an);
+        const d = new Uint8Array(an.fftSize);
+        const loop = () => {
+          if (!vale()) { parar(); return; }
+          an.getByteTimeDomainData(d); let m = 0; for (const v of d) m = Math.max(m, Math.abs(v - 128));
+          aoNivel(Math.min(1, m / 70));
+          if (!terminou && !tempo) raf = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch (_) {}
+      return { parar, fim };
+    } catch (e) {
+      libera();
+      if (stream) paraFaixas(stream); else abrir.then(paraFaixas, () => {});
+      throw e;
+    } finally { clearTimeout(prazo); }
   }
+  // Enquanto o navegador pede permissão, a captura ainda pode chegar depois do fechamento.
+  function soltaGravador(dono) {
+    if (!captura || (dono && captura.dono !== dono)) return;
+    const c = captura;
+    captura = null;
+    if (c.parar) c.parar();
+  }
+  addEventListener('pagehide', () => soltaGravador());
+  M.vozGravadorOcupado = () => !!captura && captura.dono !== dit;
   const podeGravar = () => !!(window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 
   // ----- IA: separa a fala em itens -----
@@ -113,8 +196,15 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
   // ----- ditar dentro de um campo: botão 🎙️ ao lado de um campo de texto -----
   // M.micBtn('#idDoCampo') devolve o botão; o clique grava, o segundo clique para e o texto entra no campo.
   M.micBtn = (alvo, cls) => (podeGravar() && !M.remoto ? `<button type="button" class="mic-in ${cls || ''}" data-ditar="${alvo}" title="Falar em vez de digitar" aria-label="Ditar neste campo">${M.uiIc("voz", "🎙️")}</button>` : '');
-  let dit = null; // { sel, raiz, rec, estado, t }
-  const ditBtn = () => (dit && dit.raiz.isConnected ? dit.raiz.querySelector(`[data-ditar="${dit.sel}"]`) : null);
+  let dit = null; // { sel, raiz, rec, estado, t } ou, no M.ditar, { campo, avisa, raiz, rec, estado, t }
+  const ditEstado = (d, estado, nivel) => { d.estado = estado; if (d.avisa) try { d.avisa(estado, nivel || 0); } catch (_) {} };
+  const ditFim = (d) => {
+    if (d.estado === 'parado') return;
+    clearTimeout(d.t); clearTimeout(d.tAviso); soltaGravador(d);
+    if (dit === d) dit = null;
+    ditPinta(); ditEstado(d, 'parado');
+  };
+  const ditBtn = () => (dit && dit.sel && dit.raiz.isConnected ? dit.raiz.querySelector(`[data-ditar="${dit.sel}"]`) : null);
   const ditPinta = () => {
     document.querySelectorAll('.mic-in.on,.mic-in.wait').forEach((x) => { x.classList.remove('on', 'wait'); x.textContent = '🎙️'; x.style.removeProperty('--n'); });
     const b = ditBtn(); if (!b || !dit) return;
@@ -123,17 +213,18 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
   };
   async function ditParar(usar) {
     const d = dit; if (!d || d.estado !== 'gravando') return;
-    clearTimeout(d.t); d.estado = 'transcrevendo'; ditPinta();
+    clearTimeout(d.t); ditEstado(d, 'transcrevendo'); ditPinta();
     let blob = null; try { blob = await d.rec.parar(); } catch (_) {}
-    if (!usar || !blob) { dit = null; ditPinta(); return; }
+    if (!usar || !blob) { ditFim(d); return; }
     let fase = '', avisou = false;
     try {
       // só avisa do download se ele demorar (com o motor já guardado no navegador, passa direto)
       const txt = await M.transcrever(blob, (x) => {
         fase = x.tipo;
-        if (x.tipo === 'baixando' && !avisou) { avisou = true; setTimeout(() => { if (fase === 'baixando' && dit === d) M.toast('⬇️ Baixando o motor de voz (só na primeira vez, uns 80 MB)…'); }, 1500); }
+        if (x.tipo === 'baixando' && !avisou) { avisou = true; d.tAviso = setTimeout(() => { if (fase === 'baixando' && dit === d) M.toast('⬇️ Baixando o motor de voz (só na primeira vez, uns 80 MB)…'); }, 1500); }
       });
-      const el = d.raiz.isConnected ? d.raiz.querySelector(d.sel) : null;
+      if (d.solto) { ditFim(d); return; } // cancelado enquanto transcrevia
+      const el = !d.raiz.isConnected ? null : d.campo || d.raiz.querySelector(d.sel);
       if (!txt) M.toast('🎙️ Não entendi o áudio. Tente falar mais perto do microfone.');
       else if (!el) { navigator.clipboard.writeText(txt).catch(() => {}); M.toast('🎙️ O campo fechou. O texto falado está copiado: é só colar.'); }
       else {
@@ -146,29 +237,59 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
         if (!umaLinha) el.scrollTop = el.scrollHeight;
         SFX.play('pop');
       }
-    } catch (e) { M.toast('⚠️ ' + e.message); }
-    dit = null; ditPinta();
+    } catch (e) { if (!d.solto) M.toast('⚠️ ' + e.message); }
+    ditFim(d);
   }
   document.addEventListener('click', async (e) => {
     const b = e.target.closest && e.target.closest('[data-ditar]'); if (!b) return;
     e.preventDefault(); e.stopPropagation();
+    if (M.vozVivo?.ativo?.()) return;
     if (dit) { if (dit.estado === 'gravando') ditParar(true); return; } // segundo clique (em qualquer microfone) para e transcreve
-    const d = (dit = { sel: b.dataset.ditar, raiz: b.closest('.modal') || document, rec: null, estado: 'pedindo', t: 0 });
+    ditComeca({ sel: b.dataset.ditar, raiz: b.closest('.modal') || document, rec: null, estado: 'pedindo', t: 0 });
+  }, true);
+  async function ditComeca(d) {
+    dit = d;
     try {
       d.rec = await gravar((n) => {
         if (dit !== d) return;
         if (!d.raiz.isConnected) return ditParar(false); // a janela fechou no meio: joga fora
+        if (d.avisa) { if (d.estado === 'gravando') ditEstado(d, 'gravando', n); return; }
         const x = ditBtn(); if (x) { if (!x.classList.contains('on')) ditPinta(); x.style.setProperty('--n', n.toFixed(2)); }
-      });
+      }, () => dit === d && d.raiz.isConnected, d);
       if (dit !== d) { d.rec.parar(); return; }
-      d.estado = 'gravando'; ditPinta(); SFX.play('click');
+      d.rec.fim.then(() => { if (dit === d && d.estado === 'gravando') ditParar(d.raiz.isConnected); });
+      ditEstado(d, 'gravando'); ditPinta(); SFX.play('click');
       M.toast('🎙️ Gravando… clique no microfone de novo para parar.');
       d.t = setTimeout(() => { if (dit === d) ditParar(true); }, 180000); // 3 minutos no máximo
     } catch (er) {
-      dit = null; ditPinta();
-      M.toast(/denied|permission|NotAllowed/i.test(er.name + er.message) ? '⚠️ Libere o microfone no cadeado da barra de endereço e tente de novo.' : '⚠️ Não consegui usar o microfone: ' + er.message);
+      if (dit !== d) return; // já tinha sido cancelado
+      ditFim(d);
+      M.toast(/denied|permission|NotAllowed/i.test(er.name + er.message) ? '⚠️ Libere o microfone no cadeado da barra de endereço e tente de novo.' : er.name === 'NotFoundError' ? '⚠️ Não achei nenhum microfone neste computador.' : '⚠️ Não consegui usar o microfone: ' + er.message);
     }
-  }, true);
+  }
+  // Ditado para quem desenha o próprio botão: M.ditar(campo, { aoEstado(estado, nivel) }) → { parar(usar), ativo }
+  // estado: 'pedindo' (permissão) → 'gravando' (com nível de 0 a 1) → 'transcrevendo' → 'parado'
+  M.ditarPode = () => podeGravar() && !M.remoto;
+  M.ditar = (campo, opt) => {
+    const avisa = opt && opt.aoEstado;
+    const d = { campo, avisa, raiz: campo, rec: null, estado: 'parado', t: 0 };
+    const nada = () => { ditEstado(d, 'parado'); return { parar: async () => {}, get ativo() { return false; } }; };
+    if (!campo || !M.ditarPode()) { M.toast('⚠️ Aqui não dá para usar o microfone. Abra o MyLoot no Chrome ou no Edge deste computador.'); return nada(); }
+    if (dit) { if (dit.estado === 'gravando') ditParar(true); else M.toast('🎙️ Espere terminar o ditado anterior.'); return nada(); } // um microfone por vez
+    if (M.vozVivo?.ativo?.()) return nada();
+    ditEstado(d, 'pedindo'); ditComeca(d);
+    return {
+      // parar(true) transcreve e põe no campo; parar(false) joga fora
+      parar: async (usar) => {
+        if (dit !== d) return;
+        if (d.estado === 'pedindo') { ditFim(d); return; }
+        if (d.estado === 'transcrevendo') { if (!usar) { d.solto = true; ditFim(d); } return; }
+        await ditParar(usar !== false);
+      },
+      get ativo() { return dit === d; },
+    };
+  };
+  M.ditarParar = (usar) => { if (dit && dit.estado === 'pedindo') ditFim(dit); else return ditParar(usar); };
 
   // ----- janela -----
   M.voz = () => {
@@ -191,7 +312,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
           <div id="vLista"></div>
         </div>
         <small style="color:var(--faint)">${M.uiIc('cadeado', '🔒', { size: 16 })} A transcrição roda no seu computador. Na primeira vez ele baixa o motor de voz (uns 80 MB) e depois funciona rápido.</small>
-      </div>`, { small: true, onClose: () => { clearInterval(relogio); if (rec) rec.parar(); } });
+      </div>`, { small: true, onClose: () => { clearInterval(relogio); soltaGravador(m); } });
     $('#x', m).onclick = M.closeModal;
     const st = (t, sub) => { $('#vSt', m).textContent = t; if (sub !== undefined) $('#vSub', m).textContent = sub; };
     const mic = $('#vMic', m);
@@ -215,15 +336,17 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
     }
 
     mic.onclick = async () => {
-      if (ocupado) return;
+      if (ocupado || mic.disabled) return;
       if (rec) {
         clearInterval(relogio); mic.classList.remove('on'); $('#vNiv', m).style.transform = 'scale(0)';
         const r = rec; rec = null;
         return processar(await r.parar());
       }
       if (!podeGravar()) return st('Este navegador não deixa gravar aqui', 'Use “Mandar um arquivo de áudio” ou abra o MyLoot no Chrome ou no Edge.');
+      mic.disabled = true;
       try {
-        rec = await gravar((n) => { const e = $('#vNiv', m); if (e) e.style.transform = `scale(${0.4 + n * 0.9})`; });
+        rec = await gravar((n) => { const e = $('#vNiv', m); if (e) e.style.transform = `scale(${0.4 + n * 0.9})`; }, () => m.isConnected, m);
+        if (!m.isConnected) { rec.parar(); return; }
         SFX.play('click'); mic.classList.add('on'); t0 = Date.now();
         st('Gravando 0:00 · toque para parar', 'Pode falar à vontade.');
         relogio = setInterval(() => {
@@ -231,6 +354,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
           if (s > 300) mic.click(); // 5 minutos no máximo por vez
         }, 500);
       } catch (e) { rec = null; st('⚠️ Não consegui usar o microfone', /denied|permission|NotAllowed/i.test(e.name + e.message) ? 'Libere o microfone no cadeado da barra de endereço e tente de novo.' : e.message); }
+      finally { mic.disabled = false; }
     };
     $('#vArq', m).onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f && !ocupado) processar(f); };
 
@@ -282,7 +406,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
         </div>
         <label class="btn ghost sm" style="cursor:pointer">📎 Escolher um áudio (WhatsApp, gravador…)<input type="file" id="vArq" accept="audio/*,.ogg,.opus,.m4a,.mp3" hidden></label>
         <div class="voz-erro" id="vFalha" role="alert" hidden><span id="vFalhaTx"></span><span class="ve-b"><button type="button" class="btn sm" id="vDeNovo">🔁 Tentar enviar de novo</button><a class="btn sm ghost" id="vBaixa">⬇ Baixar áudio</a></span></div>
-      </div>`, { small: true, onClose: () => { if (rec) rec.parar(); if (url) URL.revokeObjectURL(url); } });
+      </div>`, { small: true, onClose: () => { soltaGravador(m); if (url) URL.revokeObjectURL(url); } });
     $('#x', m).onclick = M.closeModal;
     const enviar = async (blob) => {
       const f = blob instanceof File ? blob : arquivo(blob);
@@ -314,8 +438,13 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
     const mic = $('#vMic', m);
     if (mic) mic.onclick = async () => {
       if (rec) { mic.classList.remove('on'); const r = rec; rec = null; return enviar(await r.parar()); }
-      try { rec = await gravar((n) => { const e = $('#vNiv', m); if (e) e.style.transform = `scale(${0.4 + n * 0.9})`; }); mic.classList.add('on'); $('#vSt', m).textContent = 'Gravando… toque para parar'; }
-      catch (e) { rec = null; $('#vSt', m).textContent = '⚠️ ' + e.message; }
+      mic.disabled = true;
+      try {
+        rec = await gravar((n) => { const e = $('#vNiv', m); if (e) e.style.transform = `scale(${0.4 + n * 0.9})`; }, () => m.isConnected, m);
+        if (!m.isConnected) { rec.parar(); return; }
+        mic.classList.add('on'); $('#vSt', m).textContent = 'Gravando… toque para parar';
+      } catch (e) { rec = null; $('#vSt', m).textContent = '⚠️ ' + e.message; }
+      finally { mic.disabled = false; }
     };
   }
 

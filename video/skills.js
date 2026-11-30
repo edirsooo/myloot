@@ -2,23 +2,27 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { fileURLToPath } = require('url');
 const { sha, dentro } = require('./arquivos');
+const { normalizar } = require('./materiais');
 function pastaReal(pasta) {
-  if (typeof pasta !== 'string' || !pasta || pasta.length > 2048) return null;
+  pasta = normalizar(pasta);
+  if (!pasta) return null;
   try {
-    if (/^file:\/\/\//i.test(pasta)) pasta = fileURLToPath(pasta);
     if (!path.isAbsolute(pasta) || /^[\\/]{2}/.test(pasta) || path.resolve(pasta) === path.parse(path.resolve(pasta)).root) return null;
     const real = fs.realpathSync(pasta);
     if (real !== path.parse(real).root && fs.statSync(real).isDirectory()) return real;
   } catch (_) {}
   return null;
 }
-function listar(pasta, extras) {
+function listar(pasta, extras, estudio) {
   const home = os.homedir();
   const padrao = [['Claude Code', '.claude/skills'], ['Codex', '.codex/skills'], ['Agents', '.agents/skills'], ['Gemini', '.gemini/skills'], ['Antigravity', '.gemini/antigravity/skills']];
   const raizes = [];
   if (pasta) for (const [origem, rel] of padrao) raizes.push(['Projeto · ' + origem, path.join(pasta, rel)]);
+  if (estudio) {
+    for (const [origem, rel] of padrao) raizes.push(['Estúdio · ' + origem, path.join(estudio, rel)]);
+    for (const rel of ['skills', 'skills-fonte', '6 - Sistema/skills-fonte']) raizes.push(['Estúdio', path.join(estudio, rel)]);
+  }
   for (const [origem, rel] of padrao) raizes.push([origem, path.join(home, rel)]);
   if (Array.isArray(extras)) for (const p of extras.slice(0, 30)) raizes.push(['Pasta extra', p]);
   const resultado = new Map();

@@ -23,7 +23,7 @@ function carregar(aviso) {
       arquivos.set(p.file, [p.loaded || 0, p.total]);
       let feito = 0, total = 0;
       for (const [l, t] of arquivos.values()) { feito += l; total += t; }
-      aviso({ tipo: 'baixando', fracao: total ? feito / total : 0 });
+      aviso({ tipo: 'baixando', fracao: total ? feito / total : 0, total });
     };
     asr = await pipeline('automatic-speech-recognition', MODELO, { device: 'wasm', dtype: 'q8', progress_callback });
     return asr;
@@ -52,11 +52,12 @@ function cortar(pcm) {
 
 let fila = Promise.resolve(); // um áudio por vez
 self.onmessage = (e) => {
-  const { id, pcm, idioma } = e.data || {};
+  const { id, pcm, idioma, preparar } = e.data || {};
   const aviso = (d) => self.postMessage(Object.assign({ id }, d));
   fila = fila.then(async () => {
     try {
       const m = await carregar(aviso);
+      if (preparar) return aviso({ tipo: 'pronto', texto: '' }); // só deixa o motor carregado
       const trechos = cortar(pcm), textos = [];
       for (let i = 0; i < trechos.length; i++) {
         aviso({ tipo: 'transcrevendo', trecho: i + 1, de: trechos.length });

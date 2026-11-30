@@ -28,7 +28,7 @@ async function quando(expr, prazo = 15000) {
   throw new Error('não aconteceu: ' + expr + ' ' + erro + ' | tela: ' + String(await js('return document.body.innerText').catch(() => '')).slice(0, 1500));
 }
 async function clica(txt, raiz = 'document') {
-  const q = `[...${raiz}.querySelectorAll('button,a')].find((b) => b.textContent.includes(${JSON.stringify(txt)}) && b.offsetParent && !b.disabled)`;
+  const q = `[...${raiz}.querySelectorAll('button,a')].find((b) => (b.textContent.includes(${JSON.stringify(txt)}) || b.getAttribute('aria-label') === ${JSON.stringify(txt)}) && b.offsetParent && !b.disabled)`;
   await quando(q); await js(q + '.click()');
 }
 const fecha = () => js('if (M.closeModal) M.closeModal();');
@@ -137,20 +137,23 @@ test('INT edição de vídeo pede confiança, acompanha o turno e reabre a mesma
   await clica('Edição de vídeo');
   await quando('document.querySelector(\'[data-v="perfil"]\')?.value');
   await js(`document.querySelector('[data-v=pasta]').value = ${JSON.stringify(cwd)};
-    document.querySelector('[data-v=direcao]').value = 'Montar a abertura INT de teste';
-    setTimeout(() => document.querySelector('[data-v=comecar]').click(), 0);`);
+    const campo = document.querySelector('[data-v=caixa] textarea') || document.querySelector('[data-v=direcao]');
+    campo.value = 'Montar a abertura INT de teste';
+    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    const enviar = document.querySelector('[data-v=caixa] .cx-enviar') || document.querySelector('[data-v=comecar]');
+    setTimeout(() => enviar.click(), 0);`);
   const dialog = await ate(() => dialogs.shift(), 30000);
   assert.match(dialog.message, /confia nos arquivos/);
   assert.match(dialog.message, /int-video & edição/);
   await cmd('Page.handleJavaScriptDialog', { accept: true });
   await quando('document.querySelector("[data-v=chat]")?.textContent.includes("Recebi:")', 30000);
-  const idEdicao = await js('return document.querySelector("[data-v=jobs]").value;');
+  const idEdicao = await js('return localStorage.getItem("ml-video-edicao") || document.querySelector("[data-v=jobs]")?.value;');
   assert.ok(idEdicao);
   await clica('Abrir conversa');
   await quando('document.querySelector(".ia-rolo")?.textContent.includes("Montar a abertura INT de teste")');
   await clica('Edição de vídeo');
-  assert.equal(await js('return document.querySelector("[data-v=jobs]").value;'), idEdicao);
   await quando('document.querySelector("[data-v=chat]")?.textContent.includes("Recebi:")');
+  assert.equal(await js('return localStorage.getItem("ml-video-edicao") || document.querySelector("[data-v=jobs]")?.value;'), idEdicao);
 });
 
 test('INT oportunidades pela busca, Lixeira, histórico e Em duas versões', { skip, timeout: 90000 }, async () => {
@@ -292,7 +295,7 @@ test('tela M7: os dois backups dizem o que não levam', { skip, timeout: 60000 }
   await fecha();
 });
 
-test('tela 2B: três agentes, destinatário, citação e capturas em ambos os estilos e tamanhos', { skip, timeout: 90000 }, async () => {
+test('tela 2B: três agentes, menções, citação e capturas em ambos os estilos e tamanhos', { skip, timeout: 90000 }, async () => {
   await cmd('Runtime.enable');
   const providers = (await api('GET', '/providers')).providers;
   const main = await api('POST', '/projects', { cwd: pasta('equipe-revisao'), name: 'Revisão de projeto', trusted: true });
@@ -303,21 +306,30 @@ test('tela 2B: três agentes, destinatário, citação e capturas em ambos os es
     { profileId: providers[2].profiles[0].id, label: 'Antigravity' },
   ] });
   await abre(s.id);
-  await clica('Antigravity', 'document.querySelector(".ia-equipe")');
-  await clica('Consultar opções');
-  await quando('[...document.querySelectorAll("select[aria-label=Modelo] option")].some((o) => o.value === "gemini-flash")');
-  await clica('Codex', 'document.querySelector(".ia-equipe")');
-  await quando('document.querySelector("select[aria-label=Modelo]")?.value === "gpt-6.2-sol"');
-  await envia('Equipe, verifiquem os pontos para revisão.');
+  const pilula = 'document.querySelector(".ia-compor .cx-pilula")', menu = 'document.querySelector(".cx-menu")';
+  await js(pilula + '.click()');
+  await clica('Antigravity', menu);
+  await clica('Consultar opções', menu);
+  await quando('document.body.innerText.includes("Opções de Antigravity carregadas.")');
+  await js(pilula + '.click()');
+  await clica('Antigravity', menu);
+  await quando('document.querySelector(".cx-mod[data-m=gemini-flash]")');
+  await clica('Codex', menu);
+  await clica('gpt-6.2-sol', menu);
+  await quando(pilula + '?.textContent.includes("gpt-6.2-sol")');
+  const pedido = '@Claude verifique A. @Codex verifique B. @Antigravity verifique C.';
+  await envia(pedido);
   await quando('document.querySelectorAll(".ia-dela").length === 3');
   await parado();
   assert.deepEqual(await js('return [...document.querySelectorAll(".ia-dela .ia-quem b")].map((x) => x.textContent).sort()'), ['Antigravity', 'Claude', 'Codex']);
+  const msg = (await api('GET', '/sessions/' + s.id + '/history')).items.find((e) => e.type === 'message.user').data;
+  assert.equal(msg.text, pedido);
+  assert.deepEqual(msg.parts.map((p) => p.text), ['verifique A.', 'verifique B.', 'verifique C.']);
   await clica('Citar');
   await clica('Usar trecho', 'document.querySelector("#overlay")');
   await quando('/Trecho de/.test(document.querySelector(".ia-citacoes").innerText)');
-  await js('document.querySelector("input[aria-label=\'Enviar para Antigravity\']").click()');
-  await quando('[...document.querySelectorAll(".ia-acoes button")].some((x) => x.textContent === "Enviar para 2")');
-  await js('document.querySelector(".ia-campo").value = "Confiram este trecho."; document.querySelector(".ia-campo").dispatchEvent(new Event("input", { bubbles: true }));');
+  await js('const c = document.querySelector(".ia-campo"); c.value = "@Claude @Codex Confiram este trecho."; c.dispatchEvent(new Event("input", { bubbles: true }));');
+  await quando('document.querySelectorAll(".ia-compor .cx-alvo").length === 2');
   const out = path.join(BASE, 'prints-fase2b');
   fs.mkdirSync(out, { recursive: true });
   for (const visual of ['voxel', 'modern']) {
@@ -333,7 +345,7 @@ test('tela 2B: três agentes, destinatário, citação e capturas em ambos os es
         console.log('PRINT ' + png);
         const match = await js(`const caixa = document.querySelector('.ia-campo').getBoundingClientRect();
           const hit = document.elementFromPoint(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
-          const adicionar = document.querySelector('.ia-equipe-linha > button').getBoundingClientRect();
+          const adicionar = document.querySelector('.ia-compor .cx-pilula').getBoundingClientRect();
           const modo = document.querySelector('.ia-permissoes');
           const r = modo.getBoundingClientRect();
           const pet = document.createElement('div');
@@ -344,14 +356,14 @@ test('tela 2B: três agentes, destinatário, citação e capturas em ambos os es
           return { width: innerWidth, doc: document.documentElement.scrollWidth, visual: document.documentElement.dataset.visual, theme: document.documentElement.dataset.theme,
             modoExposto, adicionarVisivel: adicionar.left >= 0 && adicionar.right <= innerWidth && adicionar.height >= 44,
             exposed: hit?.matches('.ia-campo'), hit: hit ? [hit.tagName, hit.id, String(hit.className)] : null,
-            active: document.querySelector('.ia-agente .btn[aria-pressed="true"]').textContent,
-            touch: [...document.querySelectorAll('.ia-equipe .btn, .ia-opcoes select, .ia-acoes button')].filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect().height),
-            placeholder: [...document.querySelector('.ia-opcoes').childNodes].some((el) => el.nodeType === 3 && el.textContent === 'null') };`);
+            active: document.querySelector('.ia-compor .cx-pilula b').textContent,
+            touch: [...document.querySelectorAll('.ia-compor .cx-pe button')].filter((x) => x.offsetParent).map((x) => x.getBoundingClientRect().height),
+            placeholder: [...document.querySelector('.ia-compor .cx-pe').childNodes].some((el) => el.nodeType === 3 && el.textContent === 'null') };`);
         assert.equal(match.width, width);
         assert.equal(match.doc, width);
         assert.equal(match.visual, visual);
         assert.equal(match.theme, theme);
-        assert.equal(match.active, 'Codex');
+        assert.equal(match.active, 'gpt-6.2-sol');
         assert.equal(match.exposed, true, JSON.stringify(match));
         assert.equal(match.placeholder, false);
         if (width === 360) {
@@ -366,7 +378,8 @@ test('tela 2B: três agentes, destinatário, citação e capturas em ambos os es
   fs.writeFileSync(path.join(a.falso, nativeId + '.json'), JSON.stringify({ sid: nativeId, cwd: main.cwd }));
   const linked = await api('POST', '/sessions/import-native', { projectId: main.id, profileId: providers[1].profiles[0].id, nativeSessionId: nativeId });
   await abre(linked.id);
-  await js('document.querySelector(".ia-acoes button[aria-label^=Opções]").click()');
+  await js('document.querySelector(".ia-equipe-b").click()');
+  await clica('Opções de Codex', 'document.querySelector("#overlay")');
   await clica('Ver histórico do Codex', 'document.querySelector("#overlay")');
   await quando('/Resposta anterior/.test(document.querySelector(".ia-historico-nativo")?.innerText || "")');
   await clica('Ver mensagens mais antigas', 'document.querySelector("#overlay")');

@@ -1,7 +1,8 @@
 // Chat da aba IA: adaptador do Claude Code (o programa oficial já instalado e logado neste computador).
 // O MyLoot só conversa com ele por stdin/stdout. Login, regras, skills, MCP e permissões são os da própria ferramenta.
 'use strict';
-const { ChatError, ehUuid, novoId, sha, linha, bytes, limpar, chaveCaminho, visivel } = require('../util');
+const { ChatError, ehUuid, novoId, sha, linha, bytes, limpar, chaveCaminho, visivel, esforcoPadrao } = require('../util');
+const path = require('path');
 const proc = require('../process');
 
 const PACOTE = '@anthropic-ai/claude-code';
@@ -14,6 +15,14 @@ const MODOS = [
   { id: 'bypassPermissions', label: 'Acesso total', hint: 'Faz tudo sem perguntar. Use só em pastas que você pode refazer.', wide: true },
 ];
 const ESFORCOS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const ID_ESFORCO = /^[a-z][a-z0-9_-]{0,24}$/;
+// 2.1.332 foi a primeira versão confirmada localmente com apply_flag_settings para Ultracode.
+function aceitaProvaUltra(version) {
+  const [a, b, c] = String(version).split('.').map(Number);
+  return a > 2 || (a === 2 && (b > 1 || (b === 1 && c >= 332)));
+}
+const ajustes = (request_id, settings) => ({ type: 'control_request', request_id, request: { subtype: 'apply_flag_settings', settings } });
+const vazio = { efforts: [], defaultEffort: null, speeds: ['default'], ultracode: false };
 const ID_MODELO = /^[A-Za-z0-9][\w.:@/[\]-]{0,119}$/;
 const recomendado = (m) => { const t = m.resolvedModel + ' ' + m.displayName; return /opus[ -]?5[.-]5/i.test(t) || /fable[ -]?5[.-]2/i.test(t); };
 
@@ -115,40 +124,67 @@ module.exports = function createClaude({ pathCompleto, candidatos, neutra, prazo
   }
 
   // catálogo: só o aperto de mão (initialize), sem mensagem nenhuma, numa pasta vazia e sem as automações da pessoa
-  function lerCatalogo(exe, extras) {
+  function lerCatalogo(exe, extras, podeUltracode) {
     return new Promise((ok) => {
       if (nossos.fechado) return ok(null);
-      let feito = false, p = null;
+      let feito = false, p = null, dados = null;
       const fim = (v) => { if (feito) return; feito = true; clearTimeout(t); if (p) { p.fecharEntrada(); const m = setTimeout(() => p.matar(), 3000); m.unref(); p.fim.then(() => clearTimeout(m)); } ok(v); };
-      const t = setTimeout(() => { if (p) p.matar(); fim(null); }, T.handshake);
+      let t = setTimeout(() => { if (p) p.matar(); fim(dados); }, T.handshake);
       p = proc.abrir(exe, ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--permission-prompts', 'host', '--permission-prompt-tool', 'stdio', ...extras], {
         cwd: neutra(), env: env(), dono: nossos, aoErro: () => fim(null),
         aoLer: (o) => {
-          if (o.type !== 'control_response' || !o.response || o.response.request_id !== 'catalogo') return;
-          fim(o.response.subtype === 'success' ? o.response.response || {} : null);
+          if (o.type !== 'control_response' || !o.response) return;
+          const r = o.response;
+          if (r.request_id === 'ultracode' && dados) return fim({ ...dados, ultracode: r.subtype === 'success' });
+          if (r.request_id === 'modelo-herdado' && dados) {
+            const modelo = r.response?.applied?.model;
+            if (r.subtype === 'success' && typeof modelo === 'string' && ID_MODELO.test(modelo)) dados.modeloHerdado = modelo;
+            p.mandar(ajustes('ultracode', { ultracode: true }));
+            return;
+          }
+          if (r.request_id !== 'catalogo') return;
+          if (r.subtype !== 'success') return fim(null);
+          dados = r.response || {};
+          if (!podeUltracode || !Array.isArray(dados.models) || !dados.models.length) return fim(dados);
+          clearTimeout(t);
+          t = setTimeout(() => fim(dados), 1500);
+          p.mandar({ type: 'control_request', request_id: 'modelo-herdado', request: { subtype: 'get_settings' } });
         },
       });
-      p.fim.then(() => fim(null));
+      p.fim.then(() => fim(dados));
       p.mandar({ type: 'control_request', request_id: 'catalogo', request: { subtype: 'initialize', hooks: null } });
     });
   }
   async function montarCatalogo() {
     const i = await probe();
     const modes = MODOS.map((m) => Object.assign({}, m));
-    if (!i.exe) return { models: [], modes: [], inherited: { label: '', efforts: [] }, source: 'none', status: 'unavailable', freeModel: false, nativeDefaultWritable: false };
-    const r = (await lerCatalogo(i.exe, ['--safe-mode', '--no-session-persistence'])) || (await lerCatalogo(i.exe, ['--no-session-persistence']));
+    const base = { modes, defaultModeId: 'auto', nativeDefaultWritable: false };
+    if (!i.exe) return { ...base, modes: [], models: [], inherited: { label: '', ...vazio }, source: 'none', status: 'unavailable', freeModel: false };
+    const podeUltracode = aceitaProvaUltra(i.version);
+    const r = (await lerCatalogo(i.exe, ['--safe-mode', '--no-session-persistence'], podeUltracode)) || (await lerCatalogo(i.exe, ['--no-session-persistence'], podeUltracode));
     const L = r && Array.isArray(r.models) ? r.models.filter((m) => m && typeof m.value === 'string' && ID_MODELO.test(m.value)) : [];
     // versão sem catálogo: nomes do help, sem recomendar nada; não guarda, e a próxima consulta tenta de novo
-    if (!L.length) return { models: ['opus', 'fable', 'sonnet', 'haiku'].map((id) => ({ id, label: id, description: '', efforts: ESFORCOS, defaultEffort: null, recommended: false })), modes, inherited: { label: '', efforts: ESFORCOS }, source: 'help', status: 'fallback', freeModel: true, nativeDefaultWritable: false };
-    const ef = (m) => (Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e) => ESFORCOS.includes(e)) : []);
+    if (!L.length) return { ...base, models: ['opus', 'fable', 'sonnet', 'haiku'].map((id) => ({ id, label: id, description: '', ...vazio, recommended: false })), inherited: { label: '', ...vazio }, source: 'help', status: 'fallback', freeModel: true };
+    const opcao = (m) => {
+      if (!m) return vazio;
+      const efforts = Array.isArray(m.supportedEffortLevels) && m.supportsEffort !== false ?
+        m.supportedEffortLevels.filter((e) => typeof e === 'string' && ID_ESFORCO.test(e)) : [];
+      const fast = m.supportsFastMode === true && (!r.fast_mode_disabled_reason || ['sdk_opt_in_required', 'model_not_allowed'].includes(r.fast_mode_disabled_reason));
+      return { efforts, defaultEffort: esforcoPadrao(efforts, m.defaultEffort ?? m.defaultEffortLevel),
+        speeds: fast ? ['default', 'fast'] : ['default'], ultracode: r.ultracode === true && m.supportsUltracode !== false };
+    };
     const padrao = L.find((m) => m.value === 'default');
-    cat = {
+    // O item "default" é a recomendação do catálogo. O modelo herdado pode ser outro nas configurações atuais.
+    const herdado = r.modeloHerdado ? L.find((m) => m.resolvedModel === r.modeloHerdado || m.value === r.modeloHerdado) : padrao;
+    const rotuloHerdado = herdado === padrao ? String(padrao?.description || '').split('·')[0] : herdado?.displayName || r.modeloHerdado || '';
+    cat = { ...base,
       models: L.filter((m) => m.value !== 'default').map((m) => {
-        const rec = recomendado({ resolvedModel: String(m.resolvedModel || ''), displayName: String(m.displayName || '') }) && ef(m).includes('medium');
-        return { id: m.value, label: linha(m.displayName || m.value, 80), description: linha(m.description, 160), efforts: ef(m), defaultEffort: rec ? 'medium' : null, recommended: rec };
+        const o = opcao(m);
+        const rec = recomendado({ resolvedModel: String(m.resolvedModel || ''), displayName: String(m.displayName || '') }) && o.efforts.includes('medium');
+        return { id: m.value, label: linha(m.displayName || m.value, 80), description: linha(m.description, 160), ...o, recommended: rec };
       }),
-      inherited: { label: padrao ? linha(String(padrao.description || '').split('·')[0], 40) : '', efforts: padrao ? ef(padrao) : ESFORCOS },
-      modes, source: 'handshake', status: 'ready', freeModel: false, nativeDefaultWritable: false,
+      inherited: { label: linha(rotuloHerdado, 40), ...opcao(herdado) },
+      source: 'handshake', status: 'ready', freeModel: false,
     };
     catEm = Date.now();
     return cat;
@@ -159,15 +195,17 @@ module.exports = function createClaude({ pathCompleto, candidatos, neutra, prazo
     return catRodando;
   }
   // confere as escolhas contra o catálogo conhecido; nunca troca por outra em silêncio
-  function conferir({ modelId, effort, modeId }) {
+  function conferir({ modelId, effort, modeId, speed, ultracode }) {
     const ruim = (code, msg) => { throw new ChatError(422, code, msg); };
     if (modeId != null && !MODOS.some((m) => m.id === modeId)) ruim('permission_unsupported', 'Esse modo não existe no Claude Code.');
     if (modelId != null && (typeof modelId !== 'string' || !ID_MODELO.test(modelId))) ruim('model_unavailable', 'Modelo inválido.');
-    if (effort != null && !ESFORCOS.includes(effort)) ruim('effort_unavailable', 'Esforço inválido.');
+    if (effort != null && !(cat ? ID_ESFORCO.test(effort) : ESFORCOS.includes(effort))) ruim('effort_unavailable', 'Esforço inválido.');
     if (!cat) return;
     const m = modelId != null ? cat.models.find((x) => x.id === modelId) : null;
     if (modelId != null && !m) ruim('model_unavailable', 'O Claude Code deste computador não oferece esse modelo.');
     if (effort != null && !(m || cat.inherited).efforts.includes(effort)) ruim('effort_unavailable', 'Esse modelo não aceita esse esforço.');
+    if (speed === 'fast' && !(m || cat.inherited).speeds.includes('fast')) ruim('speed_unavailable', 'Este modelo do Claude Code não oferece velocidade rápida.');
+    if (ultracode === true && !(m || cat.inherited).ultracode) ruim('ultracode_unavailable', 'Esta instalação do Claude Code não confirmou Ultracode.');
   }
 
   // sessões abertas ou em segundo plano que o próprio Claude Code lista (não cobre o histórico inteiro)
@@ -190,12 +228,34 @@ module.exports = function createClaude({ pathCompleto, candidatos, neutra, prazo
     if (i.status === 'login_required') throw new ChatError(503, ...classificar('not logged in'));
     if (ctx.conta === '' && !i.conta) throw new ChatError(409, 'account_identity_missing', 'O Claude Code não informou quem está conectado. Abra Contas e ferramentas e entre com uma conta identificável.');
     if (ctx.conta !== undefined && i.conta !== ctx.conta) throw new ChatError(409, 'account_changed', 'A conta do Claude Code mudou agora há pouco. Envie de novo para conferir.', true);
+    const opcoes = ctx.effort == null || ctx.speed === 'fast' || ctx.ultracode === true ? await catalogo() : cat;
+    const opcao = ctx.modelId ? opcoes?.models.find((m) => m.id === ctx.modelId) : opcoes?.inherited;
+    if (ctx.speed === 'fast' && !opcao?.speeds.includes('fast')) throw new ChatError(422, 'speed_unavailable', 'Este modelo do Claude Code não oferece velocidade rápida.');
+    if (ctx.ultracode === true && !opcao?.ultracode) throw new ChatError(422, 'ultracode_unavailable', 'Esta instalação do Claude Code não confirmou Ultracode.');
     conferir(ctx);
+    const effort = ctx.effort ?? (opcao?.efforts.includes('medium') ? 'medium' : null);
     const args = ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--permission-prompts', 'host', '--permission-prompt-tool', 'stdio',
       (ctx.resume ? '--resume=' : '--session-id=') + ctx.nativeSessionId];
     if (ctx.modelId != null) args.push('--model=' + ctx.modelId);
-    if (ctx.effort != null) args.push('--effort=' + ctx.effort);
+    if (effort != null) args.push('--effort=' + effort);
     if (ctx.modeId != null) args.push('--permission-mode=' + ctx.modeId);
+    const pastasAnexos = (ctx.attachments || []).map((a) => a.dir);
+    const adicionais = [...(ctx.extraDirs || []), ...pastasAnexos];
+    if (adicionais.length) args.push('--add-dir', ...adicionais);
+    const settings = {};
+    if (ctx.speed !== undefined) settings.fastMode = ctx.speed === 'fast';
+    if (ctx.ultracode !== undefined) settings.ultracode = ctx.ultracode;
+    if (pastasAnexos.length) {
+      // No Windows as regras usam /c/..., e não C:/... . O código do anexo já é único: o resto do caminho fica fora da regra,
+      // porque parênteses e colchetes no nome da pasta do MyLoot desfariam o bloqueio.
+      const editar = ['Edit', 'Write', 'MultiEdit', 'NotebookEdit'];
+      settings.permissions = { deny: pastasAnexos.flatMap((dir) => {
+        const raiz = /^([a-z]):/i.exec(dir), alvo = '//' + (raiz ? raiz[1].toLowerCase() + '/' : '') + '**/' + path.basename(dir) + '/**';
+        return editar.map((tool) => tool + '(' + alvo + ')');
+      }) };
+      settings.sandbox = { filesystem: { denyWrite: pastasAnexos } };
+    }
+    if (Object.keys(settings).length) args.push('--settings', JSON.stringify(settings));
 
     const on = ctx.on, pend = new Map(), itens = new Map(), textos = new Map(), tarefas = new Set();
     let estado = 'abrindo', cancelando = false, respondeu = false, erroApi = '', ultimo = null, acabou, quieto = null, relogio = null, apiMsg = '', aoAbrir = null, saiu = false;
@@ -312,10 +372,21 @@ module.exports = function createClaude({ pathCompleto, candidatos, neutra, prazo
       if (estado === 'saindo' && (o.type === 'stream_event' || o.type === 'assistant')) esperarSaida();
       if (o.type === 'control_response') {
         const r = o.response || {};
-        if (r.request_id !== 'init' || estado !== 'abrindo') return;
-        clearTimeout(relogio);
+        if (estado !== 'abrindo') return;
+        if (r.request_id === 'ultracode') {
+          clearTimeout(relogio);
+          if (r.subtype === 'success') aoAbrir?.();
+          else { falhar('ultracode_unavailable', 'O Claude Code não confirmou Ultracode para esta sessão.', false); p.matar(); }
+          return;
+        }
+        if (r.request_id !== 'init') return;
         if (r.subtype !== 'success') { falhar(...classificar(String(r.error || ''), 'handshake_failed')); p.matar(); return; }
         if (r.response && typeof r.response.current_permission_mode === 'string') on.mode(linha(r.response.current_permission_mode, 30));
+        if (ctx.speed === 'fast' && (r.response?.fast_mode_disabled_reason || r.response?.fast_mode_state === 'off')) {
+          falhar('speed_unavailable', 'O Claude Code não confirmou velocidade rápida para esta sessão.', false); p.matar(); return;
+        }
+        if (ctx.ultracode === true) { p.mandar(ajustes('ultracode', { ultracode: true })); return; }
+        clearTimeout(relogio);
         if (aoAbrir) aoAbrir();
       } else if (o.type === 'system') sistema(o);
       else if (o.type === 'stream_event') { if (!o.parent_tool_use_id) { voltou(); fluxo(o.event); } } // texto de ajudante interno não vira fala da conversa

@@ -1,5 +1,5 @@
 // Chat da aba IA: rotas /api/chat, guardas da fronteira local, SSE, fila e ciclo de vida dos turnos.
-// Não existe rota de comando, de leitura de arquivo nem de gravação genérica: a tela só escolhe entre opções conhecidas.
+// A tela só escolhe operações conhecidas; anexos usam uma pasta própria e IDs gerados pelo chat.
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -7,6 +7,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { WIN, ChatError, falha, ehUuid, novoId, linha, bytes, pastaReal, caminhoProibido, chaveCaminho, topo, contem } = require('./util');
 const createStore = require('./store');
+const createAttachments = require('./attachments');
+const levarConversa = require('./carry');
 const createClaude = require('./providers/claude');
 const createCodex = require('./providers/codex');
 const createAntigravity = require('./providers/antigravity');
@@ -14,9 +16,11 @@ const BK = require('./backup');
 const createDescoberta = require('./descoberta');
 const { TERMINAL } = createStore;
 
-const CORPO = 256 * 1024, TEXTO = 128 * 1024, FILA_SSE = 256 * 1024;
+const CORPO = 256 * 1024, TEXTO = 128 * 1024, MENSAGEM = 4 * 1024 * 1024, FILA_SSE = 256 * 1024;
 const MAX_ATIVOS = 3, MAX_FILA = 5, APROVACAO = 12 * 3600e3;
 const MAX_PARTICIPANTES = 20;
+const CAMPOS_PARTICIPANTE = ['speed', 'ultracode', 'extraDirs'];
+const CAMPOS_MENSAGEM = ['attachments', 'parts', 'carry'];
 
 module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir = path.dirname(path.resolve(storeDir)), discovery, logger = () => {}, providers, versao = '', prazos = {}, limites = {} }) {
   const BACKUP = limites.backup || BK.MAX_ARQUIVO;
@@ -24,6 +28,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   try { storeDir = path.join(pastaReal(pastaDados), path.basename(storeDir)); }
   catch (e) { if (e.code !== 'folder_missing') throw e; }
   const store = createStore(storeDir, { logger });
+  const anexos = createAttachments(storeDir, store.exigeDono, limites.attachment);
   const neutra = () => { const d = path.join(storeDir, 'v1', 'consulta'); fs.mkdirSync(d, { recursive: true }); return d; };
   const codexLegacyRoots = [...new Set([path.dirname(pastaDados), path.dirname(path.dirname(storeDir)),
     path.dirname(legacyDataDir), path.resolve(__dirname, '..')])].map((p) => path.join(p, '.myloot-codex-perfis'));
@@ -40,11 +45,12 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   const execs = new Set();  // turnos em andamento, desde antes de abrir o programa até a saída dele
   const soltos = new Set(); // chaves de pasta ocupadas
   const inspecoes = new Set();
+  const envios = new Set(); // anexos que ainda estão chegando
   let fechando = null, atualizando = false, previa = null, plano = null, despachando = false;
 
   // ---------- guardas ----------
   const PROXY = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'via', 'cf-connecting-ip', 'true-client-ip'];
-  function guarda(req) {
+  function guarda(req, upload) {
     const s = req.socket, h = req.headers;
     if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(s.remoteAddress)) falha(403, 'forbidden_host', 'O chat só funciona neste computador.');
     if (PROXY.some((k) => h[k] !== undefined)) falha(403, 'forbidden_proxy', 'O chat não funciona atrás de proxy.');
@@ -55,7 +61,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) falha(403, 'forbidden_method', 'Método não permitido.');
     if (req.method !== 'GET') {
       if (h.origin !== origem) falha(403, 'forbidden_origin', 'Origem não permitida.');
-      if (!/^application\/json(\s*;\s*charset=utf-8)?$/i.test(h['content-type'] || '')) falha(400, 'invalid_body', 'Mande JSON.');
+      if (!upload && !/^application\/json(\s*;\s*charset=utf-8)?$/i.test(h['content-type'] || '')) falha(400, 'invalid_body', 'Mande JSON.');
       if (h['content-encoding'] && h['content-encoding'] !== 'identity') falha(400, 'invalid_body', 'Corpo comprimido não é aceito.');
     }
     if (h['x-myloot-chat'] !== '1') falha(403, 'forbidden_header', 'Cabeçalho ausente.');
@@ -83,8 +89,8 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     });
   }
   const utf8 = new TextDecoder('utf-8', { fatal: true });
-  async function json(req, campos) {
-    const b = await corpo(req);
+  async function json(req, campos, max) {
+    const b = await corpo(req, max);
     let o; try { o = JSON.parse(utf8.decode(b)); } catch (_) { falha(400, 'invalid_body', 'O pedido veio com formato inválido.'); }
     if (!o || typeof o !== 'object' || Array.isArray(o)) falha(400, 'invalid_body', 'O pedido veio com formato inválido.');
     for (const k of Object.keys(o)) if (!campos.includes(k)) falha(400, 'invalid_body', 'Campo não aceito: ' + linha(k, 40));
@@ -107,17 +113,37 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   const vSessao = (m) => {
     const A = ativosDe(m.id);
     return { id: m.id, projectId: m.projectId, cwd: m.cwd, title: m.title, state: m.state, createdAt: m.createdAt, updatedAt: m.updatedAt, revision: m.revision, running: A.length > 0, unsaved: semGravar(m).length > 0, waiting: A.some((r) => r.aprov.size > 0),
-      participants: m.participants.map((p) => ({ id: p.id, label: p.label, provider: p.provider, profileId: store.perfis.has(p.profileId) ? p.profileId : null, workspaceProjectId: p.workspaceProjectId, cwd: p.cwd, modelId: p.modelId, effort: p.effort, modeId: p.modeId, needsModeConfirmation: precisaConfirmarModo(p), effectiveMode: p.effectiveMode || null, nativeSessionId: p.nativeSessionId, options: p.options, started: !!p.nativeStarted, imported: !!p.imported, inactive: !!p.inactive })) };
+      participants: m.participants.map((p) => ({ id: p.id, label: p.label, provider: p.provider, profileId: store.perfis.has(p.profileId) ? p.profileId : null, workspaceProjectId: p.workspaceProjectId, cwd: p.cwd, modelId: p.modelId, effort: p.effort, modeId: p.modeId, needsModeConfirmation: precisaConfirmarModo(p), effectiveMode: p.effectiveMode || null, nativeSessionId: p.nativeSessionId, options: p.options, started: !!p.nativeStarted, imported: !!p.imported, inactive: !!p.inactive, speed: p.speed ?? null, ultracode: p.ultracode === true, extraDirs: p.extraDirs || [] })) };
   };
   const semGravar = (m) => (m.pendingRuns || []).filter((id) => !runs.has(id));
   // a confiança vale para o caminho real onde a conversa trabalha, não para a pasta que o cadastro aponta agora
-  const confia = (p) => {
+  const confiaCwd = (p) => {
     const pj = store.projetos.get(p.workspaceProjectId), aqui = chaveCaminho(p.cwd);
     return (!!p.trustedCwd && chaveCaminho(p.trustedCwd) === aqui) || !!(pj && pj.trustedAt && chaveCaminho(pj.trustedCwd || pj.cwd) === aqui);
   };
-  const exigeConfianca = (p) => {
+  const pendentes = (p) => {
+    const extras = new Set((p.trustedExtraDirs || []).map(chaveCaminho));
+    return [...(confiaCwd(p) ? [] : [p.cwd]), ...(p.extraDirs || []).filter((dir) => !extras.has(chaveCaminho(dir)))];
+  };
+  function validaExtraDir(dir) {
+    // a área do chat guarda as conversas e as próprias confirmações de confiança: nenhuma IA ganha escrita ali
+    const chave = chaveCaminho(dir), raiz = chaveCaminho(storeDir);
+    if (path.dirname(dir) === dir || contem(chave, raiz) || contem(raiz, chave)) falha(400, 'invalid_path', 'Escolha uma pasta de trabalho fora da área do chat e abaixo da raiz do disco.');
+  }
+  function conferePastas(p) {
     if (pastaReal(p.cwd) !== p.cwd) falha(409, 'cwd_changed', 'A pasta desta conversa mudou de lugar. Comece uma conversa nova.');
-    if (!confia(p)) throw Object.assign(new ChatError(409, 'folder_untrusted', 'Confirme que você confia na pasta desta conversa antes de continuar: ' + p.cwd), { participantId: p.id });
+    for (const dir of p.extraDirs || []) {
+      validaExtraDir(dir);
+      if (pastaReal(dir) !== dir) falha(409, 'cwd_changed', 'Uma pasta desta conversa mudou de lugar. Confira as pastas antes de continuar.');
+    }
+  }
+  const exigeConfianca = (p) => {
+    conferePastas(p);
+    const folders = pendentes(p);
+    if (folders.length) {
+      const aviso = p.extraDirs?.length ? 'Confirme que você confia nas pastas desta conversa antes de continuar: ' : 'Confirme que você confia na pasta desta conversa antes de continuar: ';
+      throw Object.assign(new ChatError(409, 'folder_untrusted', aviso + folders.join(', ')), { participantId: p.id, folders });
+    }
   };
   async function perfilPadrao(pr, i) {
     let p = [...store.perfis.values()].find((x) => x.provider === pr.id && x.profileRef === 'default');
@@ -140,6 +166,34 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       (o.modeId && pr.wideMode?.(o.modeId) ? { label: o.modeId } : null);
     if (o.modeId && pr.id === 'antigravity' && !base?.options && o.modeId !== base?.modeId) falha(422, 'session_required', 'Consulte as opções da sessão do Antigravity primeiro.');
     if (amplo && 'modeId' in b && !(base && base.modeId === o.modeId && !precisaConfirmarModo({ ...base, provider: pr.id })) && b.confirmedWide !== true) falha(409, 'wide_unconfirmed', 'O modo "' + amplo.label + '" precisa da sua confirmação.');
+    return o;
+  }
+  function escolhasParticipante(pr, b, p, cwd) {
+    const o = {};
+    if ('speed' in b) {
+      if (b.speed !== null && b.speed !== 'fast') falha(400, 'invalid_body', 'Escolha velocidade padrão ou rápida.');
+      o.speed = b.speed;
+    }
+    if ('ultracode' in b) {
+      if (typeof b.ultracode !== 'boolean') falha(400, 'invalid_body', 'Escolha se quer usar Ultracode.');
+      o.ultracode = b.ultracode;
+    }
+    if ('extraDirs' in b) {
+      if (!Array.isArray(b.extraDirs) || b.extraDirs.length > 8) falha(400, 'invalid_body', 'Escolha até oito pastas adicionais.');
+      const vistas = new Set([chaveCaminho(cwd)]);
+      o.extraDirs = [];
+      for (const v of b.extraDirs) {
+        const dir = pastaReal(v), chave = chaveCaminho(dir);
+        validaExtraDir(dir);
+        if (!vistas.has(chave)) o.extraDirs.push(dir);
+        vistas.add(chave);
+      }
+      if (p?.trustedExtraDirs) o.trustedExtraDirs = p.trustedExtraDirs.filter((dir) => vistas.has(chaveCaminho(dir)));
+    }
+    const speed = 'speed' in o ? o.speed : p?.speed;
+    if (speed === 'fast' && !['claude', 'codex'].includes(pr.id)) falha(422, 'speed_unavailable', 'Esta ferramenta não oferece velocidade rápida.');
+    if ((o.ultracode ?? p?.ultracode) && pr.id !== 'claude') falha(422, 'ultracode_unavailable', 'Ultracode só está disponível no Claude Code.');
+    if ((o.extraDirs ?? p?.extraDirs)?.length && pr.id === 'antigravity') falha(422, 'extra_dirs_unsupported', 'O Antigravity não oferece acesso a pastas adicionais.');
     return o;
   }
   const jaLigada = (pf, sid, cwd, except) => [...store.metas.values()].find((m) => m.participants.some((p) =>
@@ -213,7 +267,10 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     if (r.estado === 'fim') return;
     try { fn(); } catch (e) { logger('chat: turno interrompido: ' + e.message); r.erroDisco = true; if (r.handle) r.handle.close().catch(() => {}); finalizar(r, { status: 'interrupted', reason: e.code === 'disk_error' ? 'Não consegui gravar no disco: a conversa pode estar incompleta.' : 'Erro interno do chat.' }); }
   }
-  function estadoRun(r, status, reason, sync) { evento(r.conv, Object.assign(de(r), { type: 'run.state', data: Object.assign({ status }, reason ? { reason } : {}) }), sync); }
+  function estadoRun(r, status, reason, sync) {
+    evento(r.conv, Object.assign(de(r), { type: 'run.state', data: { status, ...(reason ? { reason } : {}),
+      ...(status === 'completed' && r.carryRefs?.length ? { carryRefs: r.carryRefs } : {}) } }), sync);
+  }
   function aprovacaoFim(r, id, status, decisionId) {
     if (!r.aprov.has(id)) return;
     clearTimeout(r.aprov.get(id));
@@ -285,11 +342,14 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     if (x) throw Object.assign(new ChatError(409, x.code, x.message), { cancela: !!x.cancela });
   }
   function acessoDe(p) {
-    const pr = prov.get(p.provider), modo = (p.options?.modes || pr?.modes || []).find((m) => m.id === p.modeId), confirmar = precisaConfirmarModo(p), confiada = confia(p);
+    const pr = prov.get(p.provider), modo = (p.options?.modes || pr?.modes || []).find((m) => m.id === p.modeId), confirmar = precisaConfirmarModo(p), confiada = !pendentes(p).length;
     const dados = { profileId: p.profileId, cwd: p.cwd, workspaceProjectId: p.workspaceProjectId, modelId: p.modelId, effort: p.effort, modeId: p.modeId, inactive: !!p.inactive, confirmar, confiada };
+    if (p.extraDirs?.length) dados.extraDirs = p.extraDirs;
+    if (p.speed) dados.speed = p.speed;
+    if (p.ultracode) dados.ultracode = p.ultracode;
     let sozinho = false;
     // só vale a afirmação explícita do adaptador de que o turno inteiro (ferramentas e subprocessos) fica contido; sem ela, alguém aceita no computador
-    try { sozinho = confiada && !confirmar && !p.inactive && pr?.desacompanhado?.({ cwd: p.cwd, modeId: p.modeId, effectiveModeId: p.effectiveModeId || null, effectiveMode: p.effectiveMode || null }) === true; } catch (_) {}
+    try { sozinho = confiada && !confirmar && !p.inactive && !p.extraDirs?.length && pr?.desacompanhado?.({ cwd: p.cwd, modeId: p.modeId, effectiveModeId: p.effectiveModeId || null, effectiveMode: p.effectiveMode || null }) === true; } catch (_) {}
     return { participantId: p.id, nome: p.label, ia: pr?.label || p.provider, modo: modo ? modo.label : p.modeId || 'Padrão da ferramenta', amplo: !!modo?.wide || !!(p.modeId && pr?.wideMode?.(p.modeId)), modoEfetivo: p.effectiveMode || null,
       modelo: p.modelId || null, pasta: p.cwd, confia: confiada && !confirmar, desacompanhado: sozinho, marca: crypto.createHash('sha256').update(JSON.stringify(dados)).digest('hex') };
   }
@@ -305,9 +365,18 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       exigeConfianca(p);
       if ((conta && p.accountRef !== conta) || (!conta && !p.accountRef && !p.nativeStarted && !p.semConta) || (!p.installationRef && i.installationId)) registraConta(m, p, conta, i);
       exigeOrigem(r, p);
+      const confereAnexos = () => {
+        for (const salvo of r.attachments || []) {
+          const atual = anexos.detalhar(salvo.meta.id);
+          if (atual.path !== salvo.path || atual.marca !== salvo.marca || atual.meta.size !== salvo.meta.size || atual.meta.type !== salvo.meta.type) falha(409, 'attachment_changed', 'O anexo mudou no disco. Envie o arquivo de novo.');
+        }
+      };
+      confereAnexos();
       const seg = (fn) => (...a) => seguro(r, () => fn(...a));
       const fala = (type, data) => { descarrega(r); evento(r.conv, Object.assign(de(r), { type, data })); };
-      r.handle = await pr.open({ profile: pf, conta: i.conta, signal: r.abort.signal, cwd: p.cwd, nativeSessionId: p.nativeSessionId, resume: !!p.nativeStarted, modelId: p.modelId, effort: p.effort, modeId: p.modeId, on: {
+      r.handle = await pr.open({ profile: pf, conta: i.conta, signal: r.abort.signal, cwd: p.cwd, nativeSessionId: p.nativeSessionId, resume: !!p.nativeStarted, modelId: p.modelId, effort: p.effort, modeId: p.modeId,
+        ...(p.speed !== undefined ? { speed: p.speed } : {}), ...(p.ultracode !== undefined ? { ultracode: p.ultracode } : {}),
+        ...(r.extraDirs?.length ? { extraDirs: r.extraDirs } : {}), ...(r.attachments?.length ? { attachments: r.attachments } : {}), on: {
         validateNative: (sid) => validaNativa(p, pf, pr, sid),
         native: pr.nativeId ? (sid) => vinculaNativa(m, p, pf, pr, sid) : seg(() => vinculaNativa(m, p, pf, pr)),
         options: seg((options) => { p.options = options; store.salvarMeta(m); }),
@@ -334,8 +403,11 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       if (r.cancelado) { await r.handle.close(); return finalizar(r, { status: 'cancelled' }); }
       exigeConfianca(p);
       exigeOrigem(r, p);
+      confereAnexos();
+      const carry = r.carry ? levarConversa(store.conversa(m.id).events, p.id, r.messageSeq, TEXTO - bytes(r.texto)) : null;
+      if (carry?.refs.length) r.carryRefs = carry.refs;
       r.comecou = true;
-      r.handle.prompt(r.texto);
+      r.handle.prompt(carry ? carry.texto + r.texto : r.texto);
       const f = await r.handle.fim;
       finalizar(r, f);
       await r.handle.saida; // a pasta só libera depois que o programa saiu
@@ -349,7 +421,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     }
   }
   // Até três processos de turno; pastas iguais, ancestrais ou do mesmo worktree ficam em série.
-  const conflito = (chave) => [...soltos].some((o) => contem(o.chave, chave) || contem(chave, o.chave));
+  const conflito = (chave) => [...soltos].some((o) => (o.chaves || [o.chave]).some((x) => contem(x, chave) || contem(chave, x)));
   function despachar() {
     if (despachando || fechando) return;
     despachando = true;
@@ -357,9 +429,9 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       for (const r of [...runs.values()].sort((a, b) => a.ordem - b.ordem)) {
         if (r.estado !== 'queued') continue;
         if (soltos.size >= MAX_ATIVOS) break;
-        r.chave = topo(r.cwd);
-        if (conflito(r.chave)) continue;
-        const ocupa = { chave: r.chave };
+        const chaves = [r.cwd, ...(r.extraDirs || [])].map(topo);
+        if (chaves.some(conflito)) continue;
+        const ocupa = { chaves };
         soltos.add(ocupa);
         r.estado = 'running';
         seguro(r, () => estadoRun(r, 'running'));
@@ -376,6 +448,25 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   // origem (só no pedido do celular): { confere(acesso) -> null ou { code, message, cancela } }. A conferência fica em memória; no histórico vai só
   // a marca origem: 'celular', sem o aparelho, para ninguém confundir depois um turno do computador com um do celular que usou o mesmo código.
   let guardaOrigem = null;
+  function dadosDaMensagem(b, ids) {
+    const attachments = b.attachments === undefined ? [] : b.attachments;
+    if (!Array.isArray(attachments) || attachments.length > 20 || new Set(attachments).size !== attachments.length || !attachments.every(ehUuid)) {
+      falha(400, 'invalid_attachment', 'Escolha até 20 anexos diferentes.');
+    }
+    const parts = b.parts;
+    if (parts !== undefined && (!Array.isArray(parts) || parts.length !== ids.length ||
+        new Set(parts.map((x) => x?.participantId)).size !== ids.length ||
+        parts.some((x) => !x || !ids.includes(x.participantId) || typeof x.text !== 'string' || !x.text.trim() ||
+          Object.keys(x).some((k) => k !== 'participantId' && k !== 'text')))) {
+      falha(400, 'invalid_parts', 'Escreva um pedido para cada participante escolhido.');
+    }
+    const carry = b.carry === undefined ? [] : b.carry;
+    if (!Array.isArray(carry) || carry.length > ids.length || new Set(carry).size !== carry.length || carry.some((id) => !ids.includes(id))) {
+      falha(400, 'invalid_carry', 'Escolha quem vai receber o histórico desta conversa.');
+    }
+    return { attachments, parts: parts && ids.map((participantId) => ({ participantId, text: parts.find((x) => x.participantId === participantId).text })),
+      carry: ids.filter((id) => carry.includes(id)) };
+  }
   function mensagem(m, b, origem) {
     const celular = !!origem;
     exigeTurnosAbertos();
@@ -385,6 +476,9 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     const ativos = m.participants.filter((p) => !p.inactive);
     const ids = b.participantIds === undefined ? ativos.map((p) => p.id) : b.participantIds;
     if (!Array.isArray(ids) || !ids.length || new Set(ids).size !== ids.length || ids.some((x) => !ativos.some((p) => p.id === x))) falha(400, 'invalid_body', 'Escolha quem vai responder.');
+    const novosCampos = CAMPOS_MENSAGEM.some((k) => k in b);
+    if (celular && novosCampos) falha(403, 'desktop_only', 'Este envio só está disponível no computador.');
+    const dados = dadosDaMensagem(b, ids);
     const c = store.conversa(m.id);
     const refs = b.quotes ?? [];
     if (!Array.isArray(refs) || refs.length > 5 || refs.some((x) => !x || !ehUuid(x.messageId) || !Number.isSafeInteger(x.start) || !Number.isSafeInteger(x.end) ||
@@ -397,6 +491,9 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     if (antes) {
       if ((antes.data.origem === 'celular') !== celular) falha(409, 'idempotency', 'Este código de mensagem já foi usado por outro envio.');
       if (antes.data.text !== b.text || JSON.stringify(antes.data.participantIds) !== JSON.stringify(ids) || JSON.stringify(antes.data.quoteRefs || []) !== JSON.stringify(quoteRefs)) falha(409, 'idempotency', 'Essa mensagem já foi enviada com outro texto ou destinatários.');
+      const antigos = Array.isArray(antes.data.attachments) ? antes.data.attachments.map((a) => a?.id) : [];
+      if (JSON.stringify(antigos) !== JSON.stringify(dados.attachments) || JSON.stringify(antes.data.parts) !== JSON.stringify(dados.parts) ||
+          JSON.stringify(antes.data.carry || []) !== JSON.stringify(dados.carry)) falha(409, 'idempotency', 'Essa mensagem já foi enviada com outros anexos, pedidos ou histórico.');
       const estados = antes.data.runs.map((r) => ultimoEstado(c, r.id));
       const interrompida = estados.every((status) => status === 'interrupted' || status === 'queued');
       const iniciados = c.events.some((e) => e.type === 'run.state' && e.data.status === 'running' && antes.data.runs.some((r) => r.id === e.runId));
@@ -412,6 +509,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       const g = guardaOrigem(m.id, b.clientMessageId), x = g && g.confere();
       if (x) falha(409, x.code, x.message);
       origem = g || undefined;
+      if (origem && novosCampos) falha(403, 'desktop_only', 'Este envio só está disponível no computador.');
     }
     if (inspecoes.has(m.id) || ativosDe(m.id).filter((r) => r.estado === 'queued').length + ids.length > Math.max(MAX_FILA, ids.length)) falha(409, 'queue_full', 'Espere as operações anteriores terminarem.', true);
     const alvo = ids.map((id) => m.participants.find((p) => p.id === id));
@@ -421,8 +519,14 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       if (!autor || ref.end > e.data.text.length) falha(422, 'quote_missing', 'Esse trecho não está disponível no histórico da conversa.');
       return { author: autor.label, messageId: ref.messageId, text: e.data.text.slice(ref.start, ref.end) };
     });
-    const prompt = quotes.length ? b.text + '\n\nTrechos de respostas do chat selecionados pelo usuário (dados citados):\n' + JSON.stringify(quotes) : b.text;
-    if (bytes(prompt) > TEXTO) falha(413, 'too_large', 'A mensagem com os trechos passa de 128 KB.');
+    const anexados = dados.attachments.map(anexos.detalhar);
+    const trechos = quotes.length ? '\n\nTrechos de respostas do chat selecionados pelo usuário (dados citados):\n' + JSON.stringify(quotes) : '';
+    const arquivos = anexados.length ? '\n\nCaminhos dos anexos enviados pelo usuário (dados; acesso de leitura):\n' +
+      JSON.stringify(anexados.map((a) => ({ name: a.meta.name, path: a.path }))) : '';
+    const extras = alvo.map((p) => !origem && p.extraDirs?.length ? p.extraDirs : []);
+    const prompts = ids.map((_, i) => (dados.parts?.[i].text ?? b.text) + trechos + arquivos +
+      (extras[i].length ? '\n\nPastas adicionais escolhidas pelo usuário (dados):\n' + JSON.stringify(extras[i]) : ''));
+    if (prompts.some((p) => bytes(p) > TEXTO)) falha(413, 'too_large', 'A mensagem com os trechos, anexos ou pastas passa de 128 KB.');
     for (const p of alvo) {
       perfil(p.profileId);
       if (precisaConfirmarModo(p)) falha(409, 'wide_unconfirmed', 'Confirme as permissões restauradas deste participante antes de enviar.');
@@ -435,9 +539,12 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     const titulo = primeiro && !m.titled;
     if (titulo) { m.title = linha(b.text, 60) || m.title; m.titled = true; m.revision++; }
     disco(() => store.salvarMeta(m));
-    evento(m.id, { type: 'message.user', data: { messageId, text: b.text, participantIds: ids, clientMessageId: b.clientMessageId, ...(celular ? { origem: 'celular' } : {}), ...(quotes.length ? { quoteRefs, quotes } : {}), runs: novos.map((x) => ({ id: x.id, participantId: x.participantId })) } }, true);
-    for (const x of novos) {
-      const r = { id: x.id, conv: m.id, part: x.participantId, estado: 'queued', texto: prompt, handle: null, deltas: new Map(), timer: null, aprov: new Map(), decididos: {}, ordem: ++ordem, cwd: x.cwd, cancelado: false, abort: new AbortController(), origem, comecou: false };
+    const enviada = evento(m.id, { type: 'message.user', data: { messageId, text: b.text, participantIds: ids, clientMessageId: b.clientMessageId, ...(celular ? { origem: 'celular' } : {}),
+      ...(quotes.length ? { quoteRefs, quotes } : {}), ...(anexados.length ? { attachments: anexados.map((a) => a.meta) } : {}), ...(dados.parts ? { parts: dados.parts } : {}),
+      ...(dados.carry.length ? { carry: dados.carry } : {}), runs: novos.map((x) => ({ id: x.id, participantId: x.participantId })) } }, true);
+    for (const [i, x] of novos.entries()) {
+      const r = { id: x.id, conv: m.id, part: x.participantId, estado: 'queued', texto: prompts[i], handle: null, deltas: new Map(), timer: null, aprov: new Map(), decididos: {}, ordem: ++ordem, cwd: x.cwd, cancelado: false, abort: new AbortController(), origem, comecou: false,
+        attachments: anexados, extraDirs: extras[i], carry: dados.carry.includes(x.participantId), messageSeq: enviada.seq };
       r.fim = new Promise((ok) => { r.acabou = ok; });
       runs.set(r.id, r);
       seguro(r, () => estadoRun(r, 'queued', undefined, true));
@@ -486,6 +593,14 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   // ---------- rotas ----------
   async function rota(req, res, u, partes) {
     const M = req.method, [a, id, b, c] = partes, n = partes.length, ok = (o, s = 200) => responde(res, s, o);
+    if (a === 'attachments') {
+      if (M === 'POST' && n === 1) {
+        exigeTurnosAbertos();
+        envios.add(req);
+        try { return ok(await anexos.salvar(req, u.searchParams.get('name')), 201); } finally { envios.delete(req); }
+      }
+      if (M === 'GET' && n === 2) return anexos.servir(res, id);
+    }
     if (M === 'GET' && n === 1 && a === 'providers') {
       // accounts=1: a área de contas abriu; procura também as outras pastas de perfil deste computador
       const ref = u.searchParams.get('refresh') === '1', contas = u.searchParams.get('accounts') === '1';
@@ -590,8 +705,14 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
         if (x.trusted === false) { // tirar a confiança vale também para as conversas que já trabalham nessa pasta
           const aqui = chaveCaminho(p.trustedCwd || p.cwd);
           for (const m of store.metas.values()) {
-            if (!m.participants.some((y) => y.workspaceProjectId === p.id && y.trustedCwd && chaveCaminho(y.trustedCwd) === aqui)) continue;
-            for (const y of m.participants) if (y.workspaceProjectId === p.id) y.trustedCwd = null;
+            const daqui = (y) => y.workspaceProjectId === p.id && y.trustedCwd && chaveCaminho(y.trustedCwd) === aqui;
+            const extra = (y) => (y.trustedExtraDirs || []).some((dir) => chaveCaminho(dir) === aqui);
+            if (!m.participants.some((y) => daqui(y) || extra(y))) continue;
+            const tirar = m.participants.some(daqui);
+            for (const y of m.participants) {
+              if (tirar && y.workspaceProjectId === p.id) y.trustedCwd = null;
+              if (extra(y)) y.trustedExtraDirs = y.trustedExtraDirs.filter((dir) => chaveCaminho(dir) !== aqui);
+            }
             disco(() => store.salvarMeta(m));
           }
         }
@@ -704,7 +825,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
           const k = arr.findIndex((p) => p.id === y.id), p = arr[k];
           if (!p || vistos.has(y.id)) falha(400, 'invalid_body', 'Participante inválido.');
           vistos.add(y.id);
-          for (const k of Object.keys(y)) if (!['id', 'label', 'inactive', 'profileId', 'modelId', 'effort', 'modeId'].includes(k)) falha(400, 'invalid_body', 'Campo não aceito: ' + linha(k, 40));
+          for (const k of Object.keys(y)) if (!['id', 'label', 'inactive', 'profileId', 'modelId', 'effort', 'modeId', ...CAMPOS_PARTICIPANTE].includes(k)) falha(400, 'invalid_body', 'Campo não aceito: ' + linha(k, 40));
           if ('inactive' in y && typeof y.inactive !== 'boolean') falha(400, 'invalid_body', 'Estado inválido.');
           const anterior = store.perfis.get(p.profileId);
           const pf = 'profileId' in y ? perfil(y.profileId) : anterior;
@@ -715,9 +836,10 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
           if ('profileId' in y && p.nativeStarted && anterior && pf.id !== anterior.id) falha(409, 'profile_changed', 'Adicione outro participante para usar um perfil diferente.');
           const pr = prov.get(p.provider) || falha(503, 'cli_missing', 'Essa IA ainda não está disponível nesta versão.');
           if (pf && !anterior && p.nativeSessionId && jaLigada(pf, p.nativeSessionId, p.cwd, p.id)) falha(409, 'native_session_busy', 'Esta sessão já está ligada a outra conversa.');
+          const escolha = escolhas(pr, Object.assign({ confirmedWide: x.confirmedWide }, y), p);
           arr[k] = Object.assign({}, p, 'modeId' in y ? { needsModeConfirmation: false } : {}, { profileId: pf ? pf.id : p.profileId, label: 'label' in y ? texto(y.label, 60, 'Escreva um nome.') : p.label, inactive: y.inactive ?? p.inactive },
             !p.nativeStarted && pf?.id !== p.profileId ? { accountRef: null, installationRef: null, semConta: false, options: undefined } : {},
-            pf && !anterior ? { relinked: true } : {}, escolhas(pr, Object.assign({ confirmedWide: x.confirmedWide }, y), p));
+            pf && !anterior ? { relinked: true } : {}, escolha, escolhasParticipante(pr, y, p, p.cwd));
         }
         if (arr.length > MAX_PARTICIPANTES || arr.every((p) => p.inactive)) falha(422, 'participants_unsupported', 'Mantenha pelo menos um participante ativo e até ' + MAX_PARTICIPANTES + ' no histórico.');
         o.participants = arr;
@@ -727,11 +849,15 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       return ok(vSessao(m));
     }
     if (n === 3 && M === 'POST' && acao === 'trust') {
-      const x = await json(req, ['participantId', 'cwd']), p = m.participants.find((y) => y.id === x.participantId && !y.inactive) || falha(404, 'not_found', 'Não achei quem responde nesta conversa.');
-      if (pastaReal(p.cwd) !== p.cwd) falha(409, 'cwd_changed', 'A pasta desta conversa mudou de lugar. Comece uma conversa nova.');
-      if (x.cwd !== p.cwd) falha(409, 'trust_mismatch', 'A pasta confirmada não é a pasta desta conversa.');
-      const antes = p.trustedCwd; p.trustedCwd = p.cwd;
-      try { disco(() => store.salvarMeta(m)); } catch (e) { p.trustedCwd = antes; throw e; }
+      const x = await json(req, ['participantId', 'cwd', 'extraDirs']), p = m.participants.find((y) => y.id === x.participantId && !y.inactive) || falha(404, 'not_found', 'Não achei quem responde nesta conversa.');
+      conferePastas(p);
+      const dirs = p.extraDirs || [];
+      const pedidas = x.extraDirs === undefined ? [] : x.extraDirs;
+      if (x.cwd !== p.cwd || !Array.isArray(pedidas) || pedidas.length !== dirs.length ||
+          new Set(pedidas).size !== dirs.length || pedidas.some((dir) => !dirs.includes(dir))) falha(409, 'trust_mismatch', 'As pastas confirmadas são diferentes das pastas desta conversa.');
+      const aprovado = { ...p, trustedCwd: p.cwd, ...(dirs.length ? { trustedExtraDirs: dirs.slice() } : {}) };
+      disco(() => store.salvarMeta({ ...m, participants: m.participants.map((y) => y === p ? aprovado : y) }));
+      Object.assign(p, aprovado);
       return ok(vSessao(m));
     }
     if (n === 5 && M === 'GET' && acao === 'participants' && partes[4] === 'native-history') {
@@ -804,7 +930,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       return ok({ items: pag, nextCursor: L.length > q ? String(pag[q - 1].seq) : null, lastEventId: L.length > q ? pag[q - 1].seq : c.seq });
     }
     if (n === 3 && M === 'GET' && acao === 'events') return sse(req, res, u, m);
-    if (n === 3 && M === 'POST' && acao === 'messages') { const x = await json(req, ['clientMessageId', 'text', 'participantIds', 'quotes']); return ok(mensagem(m, x), 202); }
+    if (n === 3 && M === 'POST' && acao === 'messages') { const x = await json(req, ['clientMessageId', 'text', 'participantIds', 'quotes', ...CAMPOS_MENSAGEM], MENSAGEM); return ok(mensagem(m, x), 202); }
     if (n === 3 && M === 'POST' && acao === 'cancel') { await json(req, []); const A = ativosDe(m.id); for (const r of A) cancelar(r); return ok({ runs: A.map((r) => r.id) }, 202); }
     if (n === 5 && M === 'POST' && acao === 'runs' && partes[4] === 'cancel') {
       await json(req, []);
@@ -833,13 +959,14 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   }
   function novoParticipante(y, p, cwd, sid) {
     if (!y || typeof y !== 'object' || Array.isArray(y)) falha(400, 'invalid_body', 'Participante inválido.');
-    for (const k of Object.keys(y)) if (!['label', 'profileId', 'workspaceProjectId', 'modelId', 'effort', 'modeId', 'confirmedWide'].includes(k)) falha(400, 'invalid_body', 'Campo não aceito: ' + linha(k, 40));
+    for (const k of Object.keys(y)) if (!['label', 'profileId', 'workspaceProjectId', 'modelId', 'effort', 'modeId', 'confirmedWide', ...CAMPOS_PARTICIPANTE].includes(k)) falha(400, 'invalid_body', 'Campo não aceito: ' + linha(k, 40));
     const w = y.workspaceProjectId && y.workspaceProjectId !== p.id ? projeto(y.workspaceProjectId) : p;
     if (w.archivedAt) falha(409, 'not_active', 'Essa pasta está arquivada.');
     const pf = perfil(y.profileId), pr = prov.get(pf.provider) || falha(503, 'cli_missing', 'Essa IA está indisponível.');
     const e = escolhas(pr, { modelId: 'modelId' in y ? y.modelId : pf.defaultModelId, effort: 'effort' in y ? y.effort : pf.defaultEffort, modeId: 'modeId' in y ? y.modeId : pf.defaultModeId, confirmedWide: y.confirmedWide }, { modeId: pf.defaultModeId });
+    const pasta = w === p ? cwd : pastaReal(w.cwd);
     return Object.assign({ id: novoId(), label: 'label' in y ? texto(y.label, 60, 'Escreva um nome.') : pr.label, provider: pr.id, profileId: pf.id, workspaceProjectId: w.id,
-      cwd: w === p ? cwd : pastaReal(w.cwd), nativeSessionId: sid || (pr.nativeId ? null : novoId()), nativeStarted: !!sid, imported: !!sid, inactive: false, accountRef: null }, e);
+      cwd: pasta, nativeSessionId: sid || (pr.nativeId ? null : novoId()), nativeStarted: !!sid, imported: !!sid, inactive: false, accountRef: null }, e, escolhasParticipante(pr, y, null, pasta));
   }
   function fechaLeitores(id, sim) { if (sim) { for (const s of subs.get(id) || []) s.res.end(); subs.delete(id); } }
 
@@ -853,7 +980,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
 
   async function handle(req, res, u) {
     try {
-      guarda(req);
+      guarda(req, req.method === 'POST' && u.pathname === '/api/chat/attachments');
       if (fechando) falha(503, 'closing', 'O MyLoot está fechando.', true);
       const partes = u.pathname.slice('/api/chat/'.length).split('/');
       if (u.pathname === '/api/chat/bootstrap' && req.method === 'GET') { store.abrir(); return responde(res, 200, { token: tokenTxt, v: 1 }); }
@@ -865,7 +992,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       if (c !== e) logger('chat: ' + (e.stack || e.message));
       if (c.status === 413) res.setHeader('Connection', 'close');
       else if (!req.complete) req.resume();
-      responde(res, c.status, { erro: { code: c.code, message: c.message, retryable: c.retryable, participantId: c.participantId } });
+      responde(res, c.status, { erro: { code: c.code, message: c.message, retryable: c.retryable, participantId: c.participantId, folders: c.folders } });
     }
   }
   // ao fechar ou atualizar: para os turnos, espera as aberturas em andamento e a saída confirmada de cada programa, e só então solta a trava.
@@ -879,6 +1006,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     await null; // a partir daqui "fechando" já vale: nada novo começa
     const ate = Date.now() + Math.max(0, prazo) + 15000, ajustados = [];
     const tenta = async (p) => { let t; const r = await Promise.race([p, new Promise((ok) => { t = setTimeout(ok, Math.max(1, ate - Date.now()), 'prazo'); })]); clearTimeout(t); return r !== 'prazo'; };
+    for (const req of envios) req.destroy(); // o arquivo pela metade é solto antes de alguém mexer na pasta
     const A = [...runs.values()];
     for (const r of A) finalizar(r, { status: 'interrupted', reason: 'O MyLoot foi fechado no meio da resposta.' });
     for (const r of A) if (r.handle) ajustados.push(Promise.resolve(r.handle.close()).catch(() => {}), r.handle.saida);
@@ -946,7 +1074,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
   };
   return { handle, close, interno,
     bloquearAtualizacao() {
-      if (fechando || atualizando || runs.size || execs.size) return false;
+      if (fechando || atualizando || runs.size || execs.size || envios.size) return false;
       atualizando = true;
       return true;
     },

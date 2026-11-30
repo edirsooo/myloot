@@ -154,9 +154,30 @@ body .tema-config .tema-primaria:not(:disabled):hover { background: var(--action
 .tema-amostra-barra { width: 70%; height: 4px; border-radius: 3px; background: var(--previa-segunda); }
 .tema-amostra-acao { padding: 3px 8px; border-radius: 5px; background: var(--previa-cor); color: var(--previa-legenda); font-size: 12px; }
 .tema-contraste-topo { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-.tema-contraste-topo output { color: var(--dim); font-variant-numeric: tabular-nums; }
+.tema-contraste output { min-width: 5ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .tema-config input[type="range"] { flex: 1 1 130px; min-width: 0; padding: 0; accent-color: var(--tema-realce); }
 .tema-config :is(input, select), body .tema-config .tema-fonte select { min-height: var(--tema-ctl); }
+
+/* Fora de 100%, textos apagados por transparência voltam aos poucos à cor cheia, para continuarem legíveis. */
+html[data-contraste] .credit { opacity: calc(.6 + .4 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body.light .credit { opacity: calc(.85 + .15 * var(--tema-cheio, 0)); }
+html[data-contraste] .slot.col-mais { opacity: calc(.75 + .25 * var(--tema-cheio, 0)); }
+html[data-contraste] .btn.apagado { opacity: calc(.8 + .2 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body .card.arq { opacity: calc(.78 + .22 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body .task.passou { opacity: calc(.6 + .4 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body .chip:is(.done, .passou) { opacity: calc(.5 + .5 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) .tgroup.feitas { opacity: calc(.85 + .15 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) .card .abrir { opacity: calc(.7 + .3 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) .ach .a.off { opacity: calc(.45 + .55 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) .day.out { opacity: calc(.4 + .6 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) .cal-ver .chip-b:not(.on) { opacity: calc(.55 + .45 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) :is(.hab.pausado, .hab.folga) { opacity: calc(.6 + .4 * var(--tema-cheio, 0)); }
+html[data-contraste]:not([data-visual="modern"]) body:not(.light) .card .badge { color: color-mix(in srgb, var(--c, var(--accent)), #fff calc(12% * var(--tema-cheio, 0))); }
+
+/* Arrastando o contraste: os emojis (caros de desenhar) ficam em camada própria e com cor fixa, para não serem redesenhados a cada passo. */
+html.tema-ao-vivo:not([data-visual="modern"]) :is(#nav .em, #cfgMenu span) { will-change: opacity; color: #eaeeff; }
+html.tema-ao-vivo:not([data-visual="modern"]) body.light :is(#nav .em, #cfgMenu span) { color: #1c1737; }
+html.tema-ao-vivo :is(body, #app *) { transition: none !important; }
 
 /* Contorno das ações, independente da luminosidade do preenchimento. */
 html[data-visual="modern"] .tema-config .tema-primaria,
@@ -175,4 +196,31 @@ html[data-visual="modern"] body #view .lib-topo .hotbar .slot.on { box-shadow: i
   section:has(> .tema-config) :is(#cFont button, .sw) {
     min-height: var(--modern-touch-target, 44px);
   }
+}
+
+/* O campo rápido usava branco fixo mesmo no Voxel escuro. */
+html:not([data-visual="modern"]) body:not(.light) .qc .qc-dir textarea,
+html[data-contraste]:not([data-visual="modern"]) .qc .qc-dir textarea {
+  background: var(--bg2);
+  color: var(--text);
+}
+html:not([data-visual="modern"]) body:not(.light) .qc .qc-dir textarea::placeholder,
+html[data-contraste]:not([data-visual="modern"]) .qc .qc-dir textarea::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+/* Controles indisponíveis das telas novas mantêm a leitura e usam o fundo para mostrar o estado. */
+html body :is(.cx, .cx-menu) :is(.cx-b, .cx-pilula, .cx-mod, .cx-modo, .cx-permissao, .cx-ultra, .cx-seg button):disabled,
+html body .cx-menu .cx-barra[aria-disabled="true"],
+html[data-contraste] body :is(.ia, .vd, .vv, .tema-config) .btn:disabled {
+  opacity: 1;
+  background-color: var(--panel2);
+  color: var(--dim);
+}
+
+/* A cor padrão do navegador fica baixa sobre a busca do Voxel. */
+html[data-contraste]:not([data-visual="modern"]) :is(#trBusca, #ntBusca)::placeholder {
+  color: var(--faint);
+  opacity: 1;
 }

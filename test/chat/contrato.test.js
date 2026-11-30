@@ -97,18 +97,21 @@ test('estados: não instalado, quebrado, sem login, catálogo', async () => {
   await b.fechar();
 });
 test('envio: texto aos poucos, final sem duplicar, padrão herdado e ambiente limpo', async () => {
+  const a = await subir();
+  estado(a, { semMedio: true });
   process.env.MYLOOT_SEGREDO_X = '1'; process.env.CLAUDECODE = '1';
-  const { s } = await conversa(A), o = ouvir(A, s); await ate(() => o.s);
+  const { s } = await conversa(a), o = ouvir(a, s); await ate(() => o.s);
+  assert.equal(s.participants[0].effort, null);
   assert.match(o.h['content-type'], /text\/event-stream/); assert.match(o.h['cache-control'], /no-transform/);
-  const r = await enviar(A, s, 'eco Resposta dividida em vários pedaços'); assert.equal(r.s, 202);
-  await fimDe(A, s); await ate(() => o.ev.some((e) => e.data.status === 'completed'));
+  const r = await enviar(a, s, 'eco Resposta dividida em vários pedaços'); assert.equal(r.s, 202);
+  await fimDe(a, s); await ate(() => o.ev.some((e) => e.data.status === 'completed'));
   delete process.env.MYLOOT_SEGREDO_X; delete process.env.CLAUDECODE;
   const f = o.ev.filter((e) => e.type === 'message.final'), d = o.ev.filter((e) => e.type === 'message.delta');
   assert.equal(f.length, 1); assert.ok(d.length >= 1);
   assert.equal(d.map((e) => e.data.delta).join(''), f[0].data.text); assert.ok(d.every((e) => e.data.messageId === f[0].data.messageId));
   assert.deepEqual(o.ev.map((e) => e.seq), o.ev.map((_, i) => i + 1));
-  assert.equal((await hist(A, s)).some((e) => e.type === 'message.delta'), false);
-  const ab = log(A).filter((x) => x.ev === 'abriu' && x.argv.includes('--session-id=' + s.participants[0].nativeSessionId));
+  assert.equal((await hist(a, s)).some((e) => e.type === 'message.delta'), false);
+  const ab = log(a).filter((x) => x.ev === 'abriu' && x.argv.includes('--session-id=' + s.participants[0].nativeSessionId));
   assert.equal(ab.length, 1); assert.deepEqual(ab[0].env, []);
   assert.equal(ab[0].argv.some((x) => /^--(model|effort|permission-mode|settings|add-dir|dangerously)/.test(x)), false);
   assert.equal(ab[0].cwd.toLowerCase(), fs.realpathSync.native(PASTA).toLowerCase());
