@@ -31,7 +31,7 @@
     for (const p of particles) {
       const t = Math.max(0, (now - p.start) / 420);
       const travel = 1 - (1 - t) ** 2;
-      ctx.fillStyle = colors.getPropertyValue(p.color).trim();
+      ctx.fillStyle = colors.getPropertyValue(p.color).trim() || colors.getPropertyValue('--ink-muted').trim();
       ctx.globalAlpha = 1 - t;
       ctx.beginPath();
       ctx.arc(p.x + p.dx * travel, p.y + p.dy * travel + 20 * t * t, p.size, 0, 2 * Math.PI);
@@ -51,7 +51,7 @@
         start, x: x ?? innerWidth / 2, y: y ?? innerHeight * .35,
         dx: Math.cos(angle) * radius, dy: Math.sin(angle) * radius,
         size: 1.5 + Math.random() * 1.25,
-        color: index % 3 ? '--action' : '--ink-muted',
+        color: index % 3 ? '--action' : '--second',
       };
     });
     if (!frameId) frameId = requestAnimationFrame(draw);

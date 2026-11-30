@@ -21,7 +21,6 @@ function listar(pasta, extras) {
   if (pasta) for (const [origem, rel] of padrao) raizes.push(['Projeto · ' + origem, path.join(pasta, rel)]);
   for (const [origem, rel] of padrao) raizes.push([origem, path.join(home, rel)]);
   if (Array.isArray(extras)) for (const p of extras.slice(0, 30)) raizes.push(['Pasta extra', p]);
-  if (process.platform === 'win32' && extras !== false) raizes.push(['Estúdio', 'E:\\.EDIÇÃO COM IA\\6 - Sistema\\skills-fonte']);
   const resultado = new Map();
   const componentes = (s) => s.trim().replace(/^(['"])(.*)\1$/, '$2');
   for (const [origem, candidato] of raizes) {

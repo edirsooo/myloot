@@ -306,7 +306,7 @@ test('instala ZIP local e abre a revisão pelo servidor da instalação anterior
   // o servidor carrega as pastas chat/, video/ e mobile/: o pacote de teste leva os módulos delas
   const modulos = ['chat', 'video', 'mobile'].flatMap((d) => fs.readdirSync(path.join(f.raiz, d), { recursive: true })
     .filter((n) => n.endsWith('.js')).map((n) => d + '/' + n.split(path.sep).join('/')));
-  const nomes = [...fs.readdirSync(f.raiz).filter((n) => n.endsWith('.js')), ...modulos, 'public/index.html', 'public/versoes.js', 'versao.json'];
+  const nomes = [...fs.readdirSync(f.raiz).filter((n) => n.endsWith('.js')), ...modulos, 'public/index.html', 'public/versoes.js', 'public/temas.js', 'versao.json'];
   const arquivos = nomes.map((nome) => ({ nome, dados: nome === 'versao.json'
     ? Buffer.from(JSON.stringify({ versao: '9.0.0' }))
     : fs.readFileSync(path.join(f.raiz, nome)) }));

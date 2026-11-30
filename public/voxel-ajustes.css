@@ -22,7 +22,7 @@ html:not([data-visual="modern"]) body.light #levelup .big {
 /* Botões violeta e selo de nível: roxo mais profundo para texto #fff >= 4.5:1 */
 html:not([data-visual="modern"]) .btn.violet,
 html:not([data-visual="modern"]) .lvl-badge {
-  background: linear-gradient(#7c3aed, #5b21b6);
+  background: linear-gradient(var(--tema-violeta-topo, #7c3aed), var(--tema-violeta-base, #5b21b6));
   color: #fff;
 }
 
@@ -91,10 +91,10 @@ html:not([data-visual="modern"]) body.light .tgroup.late > h4 .cnt {
 
 /* Textos e links que herdavam --accent (#ff7e00) no claro */
 html:not([data-visual="modern"]) body.light .stat b {
-  color: #9e4400;
+  color: var(--accent2, #9e4400);
 }
 html:not([data-visual="modern"]) body.light .card .abrir {
-  color: #9e4400;
+  color: var(--accent2, #9e4400);
   opacity: 1;
 }
 html:not([data-visual="modern"]) body.light .card.cli:hover .cli-abrir,
@@ -106,10 +106,10 @@ html:not([data-visual="modern"]) body.light .task .tfaixa,
 html:not([data-visual="modern"]) body.light .toolbar #selBt.on,
 html:not([data-visual="modern"]) body.light .side-bug:hover,
 html:not([data-visual="modern"]) body.light .credit:hover {
-  color: #9e4400;
+  color: var(--accent2, #9e4400);
 }
 html:not([data-visual="modern"]) body.light .qc-copy h2 b {
-  color: #b84e00;
+  color: var(--tema-foco, #b84e00);
 }
 html:not([data-visual="modern"]) body.light .credit {
   opacity: 0.85;

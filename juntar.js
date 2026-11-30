@@ -8,10 +8,12 @@
 const crypto = require('crypto');
 const path = require('path');
 const VS = require('./public/versoes');
+const temas = require('./public/temas');
 
 // lista do banco -> [tipo na Lixeira, campo do nome]
 const REG = { clients: ['client', 'nome'], opps: ['opp', 'titulo'], tasks: ['task', 'text'], fin: ['fin', 'desc'], items: ['item', 'title'], habits: ['habit', 'nome'], goals: ['goal', 'nome'], tools: ['tool', 'n'] };
 const DE_LIXO = Object.fromEntries(Object.entries(REG).map(([k, [kind]]) => [kind, k]));
+const COR_TEMA = ['corEscuro', 'corClaro'];
 const OPCOES = ['categories', 'cliCols', 'itemStatus', 'taskPrios', 'finCats', 'finFormas', 'toolGroups', 'taskLists', 'cliCampos'];
 const CONHECIDAS = new Set([...Object.keys(REG), ...OPCOES, 'pastas', 'homeWidgets', 'itemTypes', 'trash', 'packs', 'packFiles']);
 const SUFIXO = ' (do outro computador)', ETIQ = 'do-outro-computador';
@@ -618,7 +620,7 @@ function juntar(local, vindo, ctx) {
 
   // ----- ajustes: valem os daqui; entram os que aqui nem existem -----
   if (obj(V.settings)) for (const f of Object.keys(V.settings)) {
-    if (f !== '__proto__' && f !== 'finFiltros' && !(f in db.settings) && (!SO_DAQUI.test(f) || f === 'pet')) db.settings[f] = V.settings[f];
+    if (f !== '__proto__' && f !== 'finFiltros' && f !== 'temasProprios' && !COR_TEMA.includes(f) && !(f in db.settings) && (!SO_DAQUI.test(f) || f === 'pet')) db.settings[f] = V.settings[f];
   }
   if (Array.isArray(V.settings?.finFiltros)) {
     const filtros = lista(db.settings, 'finFiltros');
@@ -636,6 +638,24 @@ function juntar(local, vindo, ctx) {
       filtros.push(filtro);
       porId.set(filtro.id, filtro);
     }
+  }
+  // temas próprios: entram os que faltam; o mesmo id com outras cores entra com id novo
+  const aliasTema = new Map();
+  if (Array.isArray(V.settings?.temasProprios)) {
+    for (const t of temas.validos(V.settings)) {
+      const meus = lista(db.settings, 'temasProprios');
+      const eu = meus.find((x) => obj(x) && x.id === t.id);
+      if (eu && estavel(eu) === estavel(t)) continue;
+      const id = eu ? 'tv-' + sha('temasProprios:' + t.id + ':' + estavel(t)).slice(0, 20) : t.id;
+      if (id !== t.id) aliasTema.set(t.id, id);
+      if (!meus.some((x) => obj(x) && x.id === id)) meus.push({ ...t, id });
+    }
+  }
+  // a cor escolhida lá só entra se o tema dela existe aqui
+  const idsTema = new Set([...temas.lista, ...temas.proprios(db.settings)].map((t) => t.id));
+  if (obj(V.settings)) for (const f of COR_TEMA) {
+    const id = aliasTema.get(V.settings[f]) || V.settings[f];
+    if (!(f in db.settings) && idsTema.has(id)) db.settings[f] = id;
   }
   // partes do banco que esta versão não conhece: entram os registros (ou a parte inteira) que faltam
   for (const k of Object.keys(V)) {

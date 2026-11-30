@@ -6,7 +6,10 @@
   const FX = { confetti: true };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, cubes = [], parts = [], raf = 0;
-  const COLORS = ['#ff7e00', '#ffb36b', '#8b5cf6', '#a78bfa', '#3ad7ff', '#3cffaa', '#ff7e00'];
+  const LOOT = ['#ff7e00', '#ffb36b', '#8b5cf6', '#a78bfa', '#3ad7ff', '#3cffaa', '#ff7e00'];
+  let colors = LOOT;
+  const colorIndex = () => (Math.random() * colors.length) | 0;
+  const novaCor = () => colors[colorIndex()];
 
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2);
@@ -15,7 +18,7 @@
     bctx.setTransform(d, 0, 0, d, 0, 0); fctx.setTransform(d, 0, 0, d, 0, 0);
     cubes = Array.from({ length: Math.max(8, Math.floor(W / 110)) }, () => ({
       x: Math.random() * W, y: Math.random() * H, s: 10 + Math.random() * 22, v: 0.08 + Math.random() * 0.22,
-      c: COLORS[(Math.random() * COLORS.length) | 0], a: 0.05 + Math.random() * 0.12, w: Math.random() * 6.28,
+      c: novaCor(), a: 0.05 + Math.random() * 0.12, w: Math.random() * 6.28,
     }));
   }
   function shade(hex, k) {
@@ -68,13 +71,13 @@
     x = x == null ? W / 2 : x; y = y == null ? H * 0.35 : y; n = n || 60; power = power || 9;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = Math.random() * power;
-      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.6, s: 5 + ((Math.random() * 3) | 0) * 2, c: COLORS[(Math.random() * COLORS.length) | 0], life: 70 + Math.random() * 50 });
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.6, s: 5 + ((Math.random() * 3) | 0) * 2, c: novaCor(), life: 70 + Math.random() * 50 });
     }
     anda();
   };
   FX.rain = function () {
     if (!FX.confetti || modern.modern()) return;
-    for (let i = 0; i < 90; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 3, s: 6 + ((Math.random() * 3) | 0) * 2, c: COLORS[(Math.random() * COLORS.length) | 0], life: 160 });
+    for (let i = 0; i < 90; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 3, s: 6 + ((Math.random() * 3) | 0) * 2, c: novaCor(), life: 160 });
   };
   // "+10 XP" flutuando
   FX.float = function (text, x, y, color) {
@@ -91,6 +94,18 @@
   let wasModern = false;
   document.addEventListener('myloot:appearance', () => {
     const active = modern.modern();
+    if (!active) {
+      const style = getComputedStyle(document.body);
+      const tema = ['--tema-cubo-frente', '--tema-cubo-topo', '--violet', '--tema-cubo-segunda', '--accent-hi', '--violet2', '--accent']
+        .map((chave) => style.getPropertyValue(chave).trim());
+      const next = tema[0] ? tema : LOOT;
+      if (next.join() !== colors.join()) {
+        colors = next;
+        cubes.forEach((q) => { q.c = novaCor(); });
+        ultimo = 0;
+        anda();
+      }
+    }
     if (active === wasModern) return;
     wasModern = active;
     modern.reset();

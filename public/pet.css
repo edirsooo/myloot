@@ -36,7 +36,7 @@
 #side .brand{cursor:pointer;border-radius:12px}
 #side .brand:hover{background:var(--accent-soft)}
 #side .brand:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.pet-ola{position:fixed;inset:0;z-index:9600;background:radial-gradient(ellipse at 50% 42%,#221a4e 0%,#0b1024 58%,#070b18 100%);cursor:pointer;overflow:hidden;animation:petOlaEntra .35s ease-out}
+.pet-ola{position:fixed;inset:0;z-index:9600;background:radial-gradient(ellipse at 50% 42%,var(--tema-pet-centro,#221a4e) 0%,var(--tema-pet-meio,#0b1024) 58%,var(--tema-pet-fundo,#070b18) 100%);cursor:pointer;overflow:hidden;animation:petOlaEntra .35s ease-out}
 .pet-ola canvas{position:absolute;inset:0;width:100%;height:100%}
 .pet-ola.sai{opacity:0;transition:opacity .45s}
 .pet-ola-logo{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:8px;color:#fff;text-align:center;pointer-events:none;transition:transform .55s cubic-bezier(.2,1.5,.4,1),opacity .35s;white-space:nowrap}

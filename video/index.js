@@ -204,7 +204,7 @@ module.exports = function video(deps) {
     const d = revisao(j);
     const runner = path.join(root, '_ferramentas', 'video-runner.js');
     const originais = path.join(pastaJob(j), 'originais');
-    const portao = 'E:\\.EDIÇÃO COM IA\\6 - Sistema\\portao_render.py';
+    const portao = process.env.MYLOOT_PORTAO_RENDER || ''; // opcional: script que põe os renders pesados em fila
     const prefixo = 'node "' + runner + '"';
     const comando = ' --dir "' + d + '" --rev ' + j.revisao;
     return [
@@ -222,7 +222,7 @@ module.exports = function video(deps) {
       'Para atualizar o painel enquanto renderiza, publique quadros JPEG, PNG ou WebP de até 960 px e 2 MB, no máximo 2 vezes/s, via ' + prefixo + ' frame' + comando + ' --arquivo "<quadro>" --t <segundos>.',
       'Use ' + prefixo + ' state' + comando + ' --progresso <0 a 1> --t <segundos> durante a geração, ' + prefixo + ' done' + comando + ' ao finalizar ou fail para erro. Pare se aparecer cancelar.json na pasta da revisão.',
       'Pedidos aguardando ficam em ' + diarioDe(j) + '. Depois de aplicar o pedido nesta revisão, marque com ' + prefixo + ' feito' + comando + ' ' + (ped?.id || '<id-do-pedido>') + ' "<resumo>".',
-      process.platform === 'win32' && fs.existsSync(portao) ? 'Se usar o estúdio local, passe o render pesado pelo portão: python "' + portao + '" rodar --nome "MyLoot vídeo" -- <comando>. Publique os quadros também no MyLoot.' : '',
+      portao && fs.existsSync(portao) ? 'Passe o render pesado pelo portão: python "' + portao + '" rodar --nome "MyLoot vídeo" -- <comando>. Publique os quadros também no MyLoot.' : '',
     ].filter(Boolean).join('\n\n');
   }
   async function criar(x) {

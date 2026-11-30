@@ -2,22 +2,23 @@
 (function () {
   const q = (s, r) => (r || document).querySelector(s), qa = (s, r) => [...(r || document).querySelectorAll(s)];
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const TELAS_V = '20261125c'; // trocar quando os prints de site/telas mudarem (o CDN da Hostinger guarda imagem por dias)
+  const TELAS_V = '31'; // trocar quando os prints de site/telas mudarem (o CDN da Hostinger guarda imagem por dias)
   const ALT = {
     inicio: 'Tela Início do MyLoot com o bloco “O que você quer guardar?” e o mapa de conexões',
     biblioteca: 'Biblioteca com cartões de prompts, notas e links, com etiquetas e filtros',
     busca: 'Busca aberta com Ctrl K mostrando resultados para “brief”',
     ficha: 'Ficha de uma nota com conteúdo, categoria, status e etiquetas',
     tarefas: 'Tela Tarefas com as colunas Hoje, Próximas e Concluídas',
-    calendario: 'Calendário de novembro com compromissos e tarefas nos dias',
+    calendario: 'Calendário com tarefas nos dias',
     rotina: 'Rotina com hábitos do dia, metas com barra de progresso e o mapa do mês',
     foco: 'Janela do Modo foco com o timer de 25 minutos',
-    cliente: 'Ficha do cliente Loja Verde Vivo com status, contato e anotações',
-    financeiro: 'Financeiro de novembro com saldo do mês, lançamentos e gráfico',
-    ia: 'Ficha de prompt com o painel da IA para melhorar, resumir e traduzir',
-    ferramentas_rec: 'Ferramentas recomendadas em cartões, com Abrir e Salvar',
-    drive: 'Configuração do Google Drive para copiar a pasta do MyLoot',
-    enviar: 'Menu de uma nota com Enviar para o Notion e Enviar para o Trello',
+    funil: 'Funil com clientes distribuídos por etapa',
+    oportunidades: 'Quadro de oportunidades com negociações em diferentes etapas',
+    financeiro: 'Financeiro com saldo do mês, lançamentos e gráfico',
+    ia: 'Conversa de exemplo na aba IA do MyLoot',
+    contas: 'Ferramentas locais e perfis fictícios disponíveis na aba IA',
+    video: 'Edição de vídeo com quadros para revisão',
+    celular: 'Configurações de acesso pelo celular via Tailscale',
     conquistas: 'Tela Conquistas com XP dos últimos 7 dias e as medalhas',
     mascote: 'Configurações de Diversão com a escolha entre os seis mascotes',
     musica: 'Player de música aberto no topo do app',
@@ -25,7 +26,7 @@
     historico: 'Histórico de ações com Desfazer em cada linha',
     lixeira: 'Lixeira com itens e tarefas apagados e o botão Restaurar',
     backup: 'Dados e backup: backup completo, cópias automáticas e restaurar',
-    novidades: 'Janela de novidades de uma versão nova do MyLoot',
+    versao: 'Configurações de versão do MyLoot com a opção de procurar atualização',
   };
 
   // abas das seções: trocam a imagem da janela
@@ -34,6 +35,7 @@
     const pre = new Set();
     const ativa = (b, foco) => {
       abas.forEach((x) => { const on = x === b; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; });
+      fig.setAttribute('aria-labelledby', b.id);
       const t = b.dataset.tela, src = 'site/telas/' + t + '.webp?v=' + TELAS_V;
       if (img.getAttribute('src') !== src) {
         img.classList.remove('troca'); void img.offsetWidth;
@@ -51,6 +53,7 @@
       });
     });
     const fig = q('.janela', sec); fig.id = sec.id + '-tela'; fig.setAttribute('role', 'tabpanel');
+    fig.setAttribute('aria-labelledby', abas[0].id);
   });
 
   // palavra grande de cada seção: letras em blocos que caem uma vez quando a seção chega
@@ -170,7 +173,7 @@
   players.forEach((a) => { a.loop = true; a.preload = 'none'; a.volume = 0; });
   function fade(a, alvo, ms, fim) {
     const v0 = a.volume, t0 = performance.now();
-    const f = (now) => { const k = Math.min(1, (now - t0) / ms); a.volume = v0 + (alvo - v0) * k; if (k < 1) requestAnimationFrame(f); else if (fim) fim(); };
+    const f = (now) => { const k = Math.max(0, Math.min(1, (now - t0) / ms)); a.volume = v0 + (alvo - v0) * k; if (k < 1) requestAnimationFrame(f); else if (fim) fim(); };
     requestAnimationFrame(f);
   }
   function toca(nome) {

@@ -52,7 +52,7 @@
       if (atual && !valores.some(([id]) => id === atual)) valores.push([atual, k === 'client' ? 'Cliente indisponível' : atual]);
       return `<label style="min-width:0;max-width:100%">${nome}<br><select data-fin-filtro="${k}" style="${toque}">${opcoes([['', 'Todos'], ...valores], atual)}</select></label>`;
     }).join('')}
-      <button class="btn ghost" id="fSalvarFiltro" style="${toque}">💾 Salvar filtro</button>
+      <button class="btn ghost" id="fSalvarFiltro" style="${toque}">${M.uiIc('filtro', '💾', { size: 16 })} Salvar filtro</button>
       <button class="btn ghost" data-limpa="1" style="${toque}">Limpar filtros</button></div>
       <div class="toolbar fin-fsalvos" style="flex-wrap:wrap">${filtrosSalvos().map((f) => `<span style="display:inline-flex;max-width:100%">
         <button class="btn ghost" data-aplicar-filtro="${esc(f.id)}" style="${toque}">${esc(f.nome)}</button>
@@ -154,10 +154,10 @@
     };
     const totAtras = atras.reduce((s, f) => s + (f.tipo === 'entrada' ? f.valor : -f.valor), 0);
     v.innerHTML = `
-      <div class="cal-h fin-h" style="flex-wrap:wrap"><button class="btn ghost" id="fModo" style="${toque}" aria-pressed="${venc}">${venc ? "📅 Por mês" : "⏰ Por vencimento"}</button><button class="icon-btn" id="fp" ${venc ? "hidden" : ""} aria-label="Mês anterior">${M.uiIc('seta-esq', '‹', { size: 16 })}</button><h3>${venc ? "Por vencimento" : nomeMes(mes)}</h3><button class="icon-btn" id="fn" ${venc ? "hidden" : ""} aria-label="Próximo mês">${M.uiIc('seta-dir', '›', { size: 16 })}</button><button class="btn ghost sm" id="fh" ${venc ? "hidden" : ""}>Hoje</button>
+      <div class="cal-h fin-h" style="flex-wrap:wrap"><button class="btn ghost" id="fModo" style="${toque}" aria-pressed="${venc}">${venc ? M.uiIc('cal', '📅', { size: 16 }) + ' Por mês' : M.uiIc('relogio', '⏰', { size: 16 }) + ' Por vencimento'}</button><button class="icon-btn" id="fp" ${venc ? "hidden" : ""} aria-label="Mês anterior">${M.uiIc('seta-esq', '‹', { size: 16 })}</button><h3>${venc ? "Por vencimento" : nomeMes(mes)}</h3><button class="icon-btn" id="fn" ${venc ? "hidden" : ""} aria-label="Próximo mês">${M.uiIc('seta-dir', '›', { size: 16 })}</button><button class="btn ghost sm" id="fh" ${venc ? "hidden" : ""}>Hoje</button>
         <button class="btn sm fin-e" id="fAddE">${M.uiIc('entrada', '＋', { size: 15 })} Entrada</button><button class="btn sm fin-s" id="fAddS">${M.uiIc('saida', '−', { size: 15 })} Saída</button>
         <span class="grow" style="flex:1"></span>
-        ${M.opcBtn('finCats', 'Categorias')}${M.opcBtn('finFormas', 'Formas')}<button class="btn ghost sm" id="fCalc">${M.uiIc('calculadora', '🧮', { size: 15 })} Calcular preço</button><button class="btn ghost" id="fCsvImp" style="${toque}">⬆️ Importar CSV</button><input type="file" accept=".csv,text/csv" id="fCsvArq" hidden><a class="btn ghost sm" id="fCsv" href="#">${M.uiIc('baixar', '⬇️', { size: 15 })} Planilha (CSV)</a></div>
+        ${M.opcBtn('finCats', 'Categorias')}${M.opcBtn('finFormas', 'Formas')}<button class="btn ghost sm" id="fCalc">${M.uiIc('calculadora', '🧮', { size: 15 })} Calcular preço</button><button class="btn ghost" id="fCsvImp" style="${toque}">${M.uiIc('subir', '⬆️', { size: 16 })} Importar CSV</button><input type="file" accept=".csv,text/csv" id="fCsvArq" hidden><a class="btn ghost sm" id="fCsv" href="#">${M.uiIc('baixar', '⬇️', { size: 15 })} Planilha (CSV)</a></div>
       ${!venc && atras.length ? `<div class="fin-alerta">${M.uiIc('alerta', '⚠️', { size: 16 })} ${atras.length} conta${atras.length > 1 ? 's' : ''} de meses anteriores ainda em aberto (${reaisSinal(totAtras)}). <a data-atras="1">ver</a></div>` : ''}
       ${venc ? `<div class="fin-resumo">${[["A receber em atraso", atrasado.aRec], ["A pagar em atraso", atrasado.aPag], ["A receber pendente", R.aRec], ["A pagar pendente", R.aPag], ["Saldo previsto", R.prev]].map(([nome, total]) => `<div class="stat"><span class="fr-t">${nome}</span><b>${M.reais(total)}</b></div>`).join("")}</div>` : `<div class="fin-resumo">
         <div class="stat fr-saldo"><span class="fr-t">${M.uiIc('fin', '💰', { size: 15 })} Saldo do mês ${M.hint('Recebido menos pago, só o que já aconteceu.')}</span><b class="${R.saldo >= 0 ? 'pos' : 'neg'}">${reaisSinal(R.saldo)}</b><small>recebido menos pago${soModerno(' · ' + sinalRotulo(R.saldo))}</small></div>

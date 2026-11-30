@@ -125,7 +125,7 @@
 
     // menu das seções, no jeito do Canva e da Hostinger: grupos à esquerda (em cima no celular) e uma seção por vez à direita
     const GRUPOS = [['Geral', /Aparência|Diversão|Categorias|Personalizar|Tutorial|Atalhos/], ['Conectar', /celular|IA \(|Notion|Conexões|Drive/], ['Sistema', /backup|Versão|Ajuda|Servidor/]];
-    const DESC = { 'Aparência': 'Estilo, tema, tamanho das letras e modo compacto.', 'Diversão': 'Pontos, níveis, sons, confete, mascote e a meta do dia.', 'Categorias': 'Crie, renomeie e pinte as categorias da Biblioteca.', 'Personalizar': 'Tipos, status, prioridades, listas, categorias, formas de pagamento, campos do cliente, menu e o Início.',
+    const DESC = { 'Aparência': '', 'Diversão': 'Pontos, níveis, sons, confete, mascote e a meta do dia.', 'Categorias': 'Crie, renomeie e pinte as categorias da Biblioteca.', 'Personalizar': 'Tipos, status, prioridades, listas, categorias, formas de pagamento, campos do cliente, menu e o Início.',
       'Tutorial': 'Reveja a explicação de cada tela.', 'Atalhos do teclado': 'Teclas para ir mais rápido.',
       'IA (Claude e Codex)': 'Escolha a IA que melhora, corrige e resume seus textos.', 'Notion e Trello': 'Mande itens para o Notion e para o Trello com um clique.',
       'Acesso pelo celular': 'Com o computador ligado, o celular acompanha o que você liberar.',

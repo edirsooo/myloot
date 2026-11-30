@@ -78,13 +78,8 @@
     views.before(select);
   }
 
-  function updateAppearanceControls() {
-    const s = M.db.settings;
-    const style = $('#visualStyle');
-    const theme = $('#visualTheme');
-    if (style) style.value = styleOf(s);
-    if (theme) theme.value = s.themeAuto ? 'system' : themeOf(s);
-  }
+  let appearanceControls;
+  const schemeOf = (s) => s.themeAuto ? 'system' : themeOf(s);
 
   const applySettings = M.applySettings;
   M.applySettings = function (...args) {
@@ -98,19 +93,23 @@
     html.dataset.theme = theme;
     // O Voxel usa os controles nativos como antes (incluindo date/time no CSS existente).
     html.style.colorScheme = modern() ? theme : '';
-    if (themeMeta) themeMeta.content = colors[visual][theme];
+    const changedPalette = M.temas?.aplicar();
+    if (themeMeta) {
+      const bg = modern() ? html.style.getPropertyValue('--surface-app') : document.body.style.getPropertyValue('--bg');
+      themeMeta.content = bg || colors[visual][theme];
+    }
 
     const zoom = [0.9, 1, 1.1, 1.25].includes(+s.fontScale) ? +s.fontScale : 1;
     html.style.setProperty('--modern-touch-target', Math.max(44, 44 / zoom) + 'px');
     html.style.setProperty('--modern-touch-font', Math.max(16, 16 / zoom) + 'px');
 
     const result = applySettings.apply(this, args);
-    updateAppearanceControls();
+    appearanceControls?.();
     if (changedStyle) {
       navigation();
       library();
     }
-    if (changed) document.dispatchEvent(new Event('myloot:appearance'));
+    if (changed || changedPalette) document.dispatchEvent(new Event('myloot:appearance'));
     return result;
   };
 
@@ -118,6 +117,7 @@
   M.onRender = (page) => {
     if (render) render(page);
     navigation();
+    if (page !== 'cfg') appearanceControls = null;
     if (page === 'lib') library();
   };
 
@@ -126,34 +126,12 @@
     configuration();
     const oldAuto = $('#cAuto')?.closest('.cfg-row');
     const oldTheme = $('#rowTheme');
-    if (!oldAuto || !oldTheme) return;
-    const choices = document.createElement('div');
-    choices.innerHTML = [
-      ['visualStyle', 'Estilo', [['voxel', 'Voxel'], ['modern', 'Moderno']]],
-      ['visualTheme', 'Tema', [['system', 'Automático (sistema)'], ['light', 'Claro'], ['dark', 'Escuro']]],
-    ].map(([id, title, entries]) => '<div class="cfg-row appearance-select"><label class="l" for="' + id + '">' + title +
-      '</label><select id="' + id + '" >' +
-      entries.map(([value, label]) => '<option value="' + value + '">' + label + '</option>').join('') +
-      '</select></div>').join('');
-    oldAuto.replaceWith(...choices.children);
+    appearanceControls = null;
+    if (!oldAuto || !oldTheme || !M.temas) return;
+    const controls = document.createElement('div');
+    controls.className = 'tema-config';
+    oldAuto.replaceWith(controls);
     oldTheme.remove();
-    updateAppearanceControls();
-
-    function save() {
-      M.save();
-      M.applySettings();
-      SFX.play('click');
-    }
-
-    $('#visualStyle').onchange = (e) => {
-      M.db.settings.visualStyle = styleOf({ visualStyle: e.target.value });
-      save();
-    };
-    $('#visualTheme').onchange = (e) => {
-      const s = M.db.settings;
-      s.themeAuto = e.target.value === 'system';
-      if (!s.themeAuto) s.theme = e.target.value === 'light' ? 'light' : 'dark';
-      save();
-    };
+    appearanceControls = M.temas.montar(controls, { estilo: styleOf, esquema: schemeOf });
   };
 })();

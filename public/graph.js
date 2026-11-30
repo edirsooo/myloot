@@ -84,18 +84,21 @@
 
     const visual = () => {
       const light = document.body.classList.contains('light');
+      const css = getComputedStyle(host);
+      const cor = (chave) => css.getPropertyValue(chave).trim();
       if (document.documentElement.dataset.visual !== 'modern') {
+        const edge = cor('--tema-grafo-aresta');
+        if (edge) return { light, ink: cor('--text'), dim: cor('--tema-grafo-suave'), edge, focus: cor('--tema-foco') };
         return light
           ? { light, ink: '#1c1737', dim: 'rgba(76,71,110,.08)', edge: '#77728d' }
           : { light };
       }
-      const css = getComputedStyle(host);
       return {
         modern: true, light,
-        ink: css.getPropertyValue('--ink').trim(),
-        focus: css.getPropertyValue('--focus').trim(),
-        edge: css.getPropertyValue('--graph-edge').trim(),
-        dim: css.getPropertyValue('--graph-dim').trim(),
+        ink: cor('--ink'),
+        focus: cor('--focus'),
+        edge: cor('--graph-edge'),
+        dim: cor('--graph-dim'),
       };
     };
     let palette = visual();
@@ -104,7 +107,7 @@
       const layoutChanged = next.modern !== palette.modern;
       palette = next;
       if (layoutChanged) resize();
-      if (palette.modern && !userCamera && W > 20) fit();
+      if (layoutChanged && palette.modern && !userCamera && W > 20) fit();
       sujo = true;
     };
     document.addEventListener('myloot:appearance', mudaVisual);

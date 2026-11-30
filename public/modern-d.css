@@ -1,0 +1,235 @@
+/* Moderno · hierarquia. Carregar por último.
+   1 fundo < lateral < bloco < item; 2 uma ação principal por área; 3 texto em três níveis;
+   4 cada área com a sua cor; 5 a cor do tema só em ação, seleção e destaque.
+   Os valores abaixo são o tema Loot; public/temas.js troca por valor inline no html. */
+html[data-visual="modern"] {
+  --surface-app: #111318; --surface-side: #171a21; --surface-panel: #1e222a; --surface-pop: #262b35; --surface-inset: #161920;
+  --ink: #f5f6fa; --ink-muted: #bcc4d2; --ink-hint: #98a2b5;
+  --line: #2c323d; --line-strong: #3c4452; --control-edge: #717c8f;
+  --accent-ink: #ffb071; --focus: #ffb071; --action: #ff8a1f; --action-hover: #ffa04a; --action-ink: #1f1000;
+  --selected: #3a2817; --hover: #282d37; --pressed: #333a46;
+  --second: #8b5cf6; --second-ink: #c4b1ff; --second-bg: #2b2348;
+  --hero-a: #3a2512; --hero-b: #2a2146;
+  --card-shadow: 0 1px 0 #ffffff0a inset, 0 1px 2px #0006;
+  --area-l: .79; --area-c: .13; --area-bg: 16%;
+}
+html[data-visual="modern"][data-theme="light"] {
+  --surface-app: #f3f1ee; --surface-side: #faf8f6; --surface-panel: #fff; --surface-pop: #fff; --surface-inset: #f7f5f2;
+  --ink: #1b1a20; --ink-muted: #4b4d59; --ink-hint: #646774;
+  --line: #e4e0da; --line-strong: #cfc9c1; --control-edge: #7d7a78;
+  --accent-ink: #a04300; --focus: #a04300; --action: #ff8a1f; --action-hover: #f57c0c; --action-ink: #1f1000;
+  --selected: #ffead6; --hover: #f1ede8; --pressed: #e6e0d9;
+  --second: #7c3aed; --second-ink: #5f25c4; --second-bg: #ede6ff;
+  --hero-a: #ffe6cf; --hero-b: #ece4ff;
+  --card-shadow: 0 1px 2px #1b1a2012, 0 6px 16px -10px #1b1a201f;
+  --area-l: .5; --area-c: .15; --area-bg: 13%;
+}
+html[data-visual="modern"] body {
+  --violet: var(--second); --violet2: var(--second-ink); --violet-soft: var(--second-bg);
+  --faint: var(--ink-hint);
+}
+
+/* Cor de cada área: ajuda a achar a tela pelo olho. */
+html[data-visual="modern"] .nav-i, html[data-visual="modern"] .w-guia-i, html[data-visual="modern"] #app { --ah: 55; }
+html[data-visual="modern"] :is(.nav-i[data-p="ia"], .w-guia-i[data-go="ia"], #app:has(.nav-i.on[data-p="ia"])) { --ah: 295; }
+html[data-visual="modern"] :is(.nav-i[data-p="lib"], .w-guia-i[data-go="lib"], #app:has(.nav-i.on[data-p="lib"])) { --ah: 70; }
+html[data-visual="modern"] :is(.nav-i[data-p="tasks"], .w-guia-i[data-go="tasks"], #app:has(.nav-i.on[data-p="tasks"])) { --ah: 155; }
+html[data-visual="modern"] :is(.nav-i[data-p="rot"], .w-guia-i[data-go="rot"], #app:has(.nav-i.on[data-p="rot"])) { --ah: 15; }
+html[data-visual="modern"] :is(.nav-i[data-p="cal"], .w-guia-i[data-go="cal"], #app:has(.nav-i.on[data-p="cal"])) { --ah: 235; }
+html[data-visual="modern"] :is(.nav-i[data-p="clients"], .w-guia-i[data-go="clients"], #app:has(.nav-i.on[data-p="clients"])) { --ah: 275; }
+html[data-visual="modern"] :is(.nav-i[data-p="fin"], .w-guia-i[data-go="fin"], #app:has(.nav-i.on[data-p="fin"])) { --ah: 165; }
+html[data-visual="modern"] :is(.nav-i[data-p="trello"], #app:has(.nav-i.on[data-p="trello"])) { --ah: 250; }
+html[data-visual="modern"] :is(.nav-i[data-p="notion"], #app:has(.nav-i.on[data-p="notion"])) { --ah: 330; }
+html[data-visual="modern"] :is(.nav-i[data-p="tools"], #app:has(.nav-i.on[data-p="tools"])) { --ah: 200; }
+html[data-visual="modern"] :is(.nav-i[data-p="ach"], #app:has(.nav-i.on[data-p="ach"])) { --ah: 85; }
+html[data-visual="modern"] :is(.nav-i, .w-guia-i, #app) { --area: oklch(var(--area-l) var(--area-c) var(--ah)); }
+html[data-visual="modern"] #side :is(.nav-i[data-p="cfg"], .nav-i[data-p="trash"]) { --area: var(--ink-hint); }
+
+/* Lateral */
+html[data-visual="modern"] #side { background: var(--surface-side); width: 232px; gap: 12px; }
+html[data-visual="modern"] .brand .brand-modern { display: none; }
+html[data-visual="modern"] .brand .cube { display: block; animation: none; flex: none; scale: .84; margin: 4px 8px 4px 5px; }
+html[data-visual="modern"] .brand b { font: 800 18px/22px var(--f); letter-spacing: .05em; }
+html[data-visual="modern"] .brand small { color: var(--ink-hint); }
+html[data-visual="modern"] .nav-g {
+  margin: 14px 10px 4px; color: var(--ink-hint);
+  font: 700 11px/16px var(--f); text-transform: uppercase; letter-spacing: .07em;
+}
+html[data-visual="modern"] .nav-i { color: var(--ink-muted); font-weight: 550; gap: 10px; min-height: 34px; padding-block: 4px; }
+html[data-visual="modern"] .nav-i .em { color: var(--area); }
+html[data-visual="modern"] .nav-i:hover { color: var(--ink); }
+html[data-visual="modern"] .nav-i.on { background: var(--selected); color: var(--ink); font-weight: 700; }
+html[data-visual="modern"] .nav-i.on::before { background: var(--action); height: 20px; top: calc(50% - 10px); }
+html[data-visual="modern"] .nav-i .cnt { color: var(--ink-hint); }
+html[data-visual="modern"] .nav-i.on .cnt { color: var(--ink); }
+html[data-visual="modern"] .side-foot { border-top: 1px solid var(--line); padding-top: 12px; }
+html[data-visual="modern"] .side-foot .btn.big { min-height: 42px; font-weight: 700; border-radius: 10px; }
+html[data-visual="modern"] .side-foot .btn.ghost { background: none; border-color: var(--line-strong); color: var(--ink-muted); }
+html[data-visual="modern"] .side-foot .btn.ghost:hover { background: var(--hover); color: var(--ink); }
+html[data-visual="modern"] .side-foot .btn.big kbd { background: transparent; border-color: currentColor; color: inherit; }
+
+/* Topo: o título manda; o resto é apoio. */
+html[data-visual="modern"] #hud { background: var(--surface-app); border-bottom-color: var(--line); min-height: 64px; }
+html[data-visual="modern"] .hud-title { position: relative; padding-left: 16px; font: 750 28px/34px var(--f); color: var(--ink); }
+html[data-visual="modern"] .hud-title::before { content: ""; position: absolute; left: 2px; top: 6px; bottom: 6px; width: 5px; border-radius: 3px; background: var(--area); }
+html[data-visual="modern"] :is(.focus, .hud-chip, .tour-btn) { background: none; color: var(--ink-muted); border-color: var(--line); }
+html[data-visual="modern"] .tour-btn { border-color: transparent; color: var(--ink-hint); }
+html[data-visual="modern"] .tour-btn i { color: inherit; }
+html[data-visual="modern"] .nav-h { background: none; }
+html[data-visual="modern"] .focus b, html[data-visual="modern"] .hud-chip b { color: var(--ink); }
+html[data-visual="modern"] #hudStreak > span:first-child { color: oklch(var(--area-l) var(--area-c) 45); }
+html[data-visual="modern"] .hud-goal { color: var(--ink-hint); }
+html[data-visual="modern"] .lvl-badge { background: var(--second-bg); color: var(--second-ink); }
+html[data-visual="modern"] .xpbar i.on, html[data-visual="modern"] #xpbar[role="progressbar"] i { background: var(--second); }
+html[data-visual="modern"] #goalSlots[role="progressbar"] i { background: var(--ok); }
+html[data-visual="modern"] .lvl-info b { font-weight: 700; }
+html[data-visual="modern"] .lvl-info small { color: var(--ink-hint); }
+
+/* Botões em quatro pesos: principal, secundário (contorno), discreto, IA. */
+html[data-visual="modern"] :is(.btn, .btn.big, .btn.sm):not(.ghost, .danger, .violet, .fin-e, .fin-s) { font-weight: 700; }
+html[data-visual="modern"] .btn.ghost { background: transparent; border-color: var(--line-strong); color: var(--ink-muted); }
+html[data-visual="modern"] .btn.ghost:hover { background: var(--hover); color: var(--ink); border-color: var(--control-edge); }
+html[data-visual="modern"] :is(.icon-btn, .mic-in, .g-zoom button) { background: transparent; color: var(--ink-muted); }
+html[data-visual="modern"] :is(.icon-btn, .mic-in, .g-zoom button):hover { color: var(--ink); }
+html[data-visual="modern"] .btn.violet { background: var(--second-bg); color: var(--second-ink); border-color: color-mix(in srgb, var(--second) 45%, transparent); font-weight: 700; }
+html[data-visual="modern"] .btn.violet:hover { background: color-mix(in srgb, var(--second-bg) 80%, var(--second)); color: var(--second-ink); }
+html[data-visual="modern"] .btn.ghost:is([aria-pressed="true"], .on) { background: var(--selected); color: var(--accent-ink); border-color: transparent; }
+html[data-visual="modern"] .btn:disabled { background: var(--surface-inset); color: var(--ink-hint); border-color: var(--line); }
+
+/* Filtro, aba e alternador são coisas diferentes: aba sublinhada, alternador em cápsula, filtro em pílula. */
+html[data-visual="modern"] .seg { background: var(--surface-inset); border-color: var(--line); }
+html[data-visual="modern"] .seg button { color: var(--ink-muted); min-height: 32px; }
+html[data-visual="modern"] .seg button.on { background: var(--surface-pop); color: var(--ink); box-shadow: 0 1px 3px #0003, inset 0 0 0 1px var(--line-strong); font-weight: 700; }
+html[data-visual="modern"] :is(.lib-topo .hotbar, #cliF) { border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; gap: 2px; background: none; }
+html[data-visual="modern"] :is(.lib-topo .hotbar, #cliF) .slot { border-radius: 8px 8px 0 0; background: none; color: var(--ink-muted); padding: 8px 12px; position: relative; }
+html[data-visual="modern"] :is(.lib-topo .hotbar, #cliF) .slot.on { background: none; color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px var(--action); }
+html[data-visual="modern"] .lib-topo .hotbar .slot.on { background: none; color: var(--ink); box-shadow: inset 0 -3px var(--action); }
+html[data-visual="modern"] .hotbar .slot .n { color: var(--ink-hint); }
+html[data-visual="modern"] :is(.rep-dias, .cal-ver) .chip-b { border-radius: 999px; background: none; border-color: var(--line-strong); color: var(--ink-muted); }
+html[data-visual="modern"] :is(.rep-dias, .cal-ver) .chip-b.on { background: var(--selected); color: var(--ink); border-color: color-mix(in srgb, var(--action) 55%, transparent); box-shadow: none; }
+html[data-visual="modern"] :is(#tLs, #fG) { background: none; border: 0; padding: 0; }
+html[data-visual="modern"] :is(#tLs, #fG) .slot { border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--ink-muted); }
+html[data-visual="modern"] :is(#tLs, #fG) .slot.on { background: var(--selected); color: var(--ink); border-color: color-mix(in srgb, var(--action) 55%, transparent); box-shadow: none; }
+
+/* Blocos: título forte, explicação fraca, itens rebaixados. */
+html[data-visual="modern"] :is(.panel, .stat, .wdg > .panel, .card, .qc, .tnova) { background: var(--surface-panel); border-color: var(--line); }
+html[data-visual="modern"] :is(.panel h4, .wdg h4, .rot-grid h4, .fin-grid .panel h4) { color: var(--ink); font: 700 17px/24px var(--f); letter-spacing: -.01em; }
+html[data-visual="modern"] :is(.panel h4, .wdg h4, .rot-grid h4) > .mc-icon { color: var(--area); }
+html[data-visual="modern"] :is(.panel h4, .wdg h4) a { font: 600 13px/20px var(--f); color: var(--accent-ink); }
+html[data-visual="modern"] :is(.fld label, .lbl) { color: var(--ink-muted); font: 600 13px/18px var(--f); }
+html[data-visual="modern"] .hint { color: var(--ink-hint); }
+html[data-visual="modern"] .card { transition: border-color .12s, box-shadow .12s, transform .12s; }
+html[data-visual="modern"] .card:hover { border-color: var(--line-strong); box-shadow: var(--pop-shadow); }
+html[data-visual="modern"] .card h3 { font: 700 16px/22px var(--f); color: var(--ink); }
+html[data-visual="modern"] .card :is(.desc, p) { color: var(--ink-muted); }
+html[data-visual="modern"] .card .tag { color: var(--ink-hint); background: var(--surface-inset); border-color: transparent; }
+html[data-visual="modern"] #libres .card .badge { background: color-mix(in srgb, var(--c, var(--action)) var(--area-bg), transparent); color: var(--ink); border-color: transparent; font-weight: 650; }
+html[data-visual="modern"] #libres .card .colec { color: var(--ink-hint); }
+html[data-visual="modern"] #libres .card .favbtn.on { background: none; }
+html[data-visual="modern"] #libres .prog i { background: var(--second); }
+
+/* Início: um destaque, depois a ação, depois o apoio. */
+html[data-visual="modern"] .home-g .hero {
+  background: linear-gradient(115deg, var(--hero-a), var(--surface-panel) 52%, var(--hero-b));
+  border: 1px solid var(--line-strong); padding: 24px 28px;
+}
+html[data-visual="modern"] .hero h1 { font: 780 34px/40px var(--f); letter-spacing: -.03em; }
+html[data-visual="modern"] .hero .pix { display: none; }
+html[data-visual="modern"] .hero .hero-data { color: var(--ink-muted); }
+html[data-visual="modern"] .hero .mini > div { background: color-mix(in srgb, var(--surface-panel) 72%, transparent); border-color: var(--line); font: 750 18px/22px var(--f); padding: 10px 14px; }
+html[data-visual="modern"] .hero .mini small { font: 500 12px/16px var(--f); color: var(--ink-hint); }
+html[data-visual="modern"] .hero .ring { background: conic-gradient(var(--ok) calc(var(--p) * 1%), var(--line-strong) 0); }
+html[data-visual="modern"] .hero .ring::before { background: var(--surface-panel); }
+html[data-visual="modern"] .hero .ring span { background: none; }
+html[data-visual="modern"] .w-guia-i { background: var(--surface-inset); border-color: var(--line); }
+html[data-visual="modern"] .w-guia-i .em { color: var(--area); background: color-mix(in srgb, var(--area) var(--area-bg), transparent); border-radius: 9px; padding: 8px; }
+html[data-visual="modern"] .w-guia-i b { font-weight: 700; color: var(--ink); }
+html[data-visual="modern"] .w-guia-i small { color: var(--ink-hint); }
+html[data-visual="modern"] .w-guia-i:hover { border-color: var(--area); background: var(--hover); }
+html[data-visual="modern"] .qc-copy h2 { font: 760 26px/32px var(--f); }
+html[data-visual="modern"] .qc-tipos button { background: var(--surface-inset); border-color: var(--line-strong); color: var(--ink-muted); }
+html[data-visual="modern"] .qc-tipos button.on { background: var(--selected); color: var(--ink); border-color: var(--action); box-shadow: none; }
+html[data-visual="modern"] .qc .qc-dir textarea { background: var(--surface-inset); border-color: var(--control-edge); }
+html[data-visual="modern"] .wdg .g-box { background: var(--surface-inset); }
+html[data-visual="modern"] .quest { background: var(--surface-inset); }
+
+/* Tarefas */
+html[data-visual="modern"] .tnova { border-color: var(--line-strong); }
+html[data-visual="modern"] .tgroup > h4 { border-inline-start: 0; color: var(--ink); font: 700 17px/24px var(--f); padding-inline: 4px; border-bottom: 2px solid var(--line-strong); border-radius: 0; }
+html[data-visual="modern"] .tgroup.late > h4 { border-bottom-color: var(--danger); color: var(--danger); }
+html[data-visual="modern"] .tgroup.today > h4, html[data-visual="modern"] .tgroup.hoje > h4 { border-bottom-color: var(--action); }
+html[data-visual="modern"] .tgroup.feitas > h4 { border-bottom-color: var(--ok); color: var(--ink-muted); }
+html[data-visual="modern"] .task { background: var(--surface-panel); border-color: var(--line); }
+html[data-visual="modern"] .task .tx { font-weight: 650; color: var(--ink); font-size: 15px; }
+html[data-visual="modern"] .task .tmeta { color: var(--ink-hint); }
+html[data-visual="modern"] .task .tmeta .tag { border-color: transparent; background: var(--surface-inset); color: var(--ink-muted); }
+html[data-visual="modern"] .task .tmeta .btn, html[data-visual="modern"] .task .tmeta button { border-color: transparent; background: none; color: var(--ink-hint); }
+html[data-visual="modern"] .task .prio { background: color-mix(in srgb, var(--pc, var(--ink-hint)) var(--area-bg), transparent); border: 0; color: var(--ink); font: 650 12px/18px var(--f); }
+html[data-visual="modern"] .task .xbtn { color: var(--ink-hint); }
+html[data-visual="modern"] .task .xbtn:hover { color: var(--danger); }
+html[data-visual="modern"] .task.done { background: none; }
+html[data-visual="modern"] .task.done .tx { color: var(--ink-hint); font-weight: 500; }
+
+/* Calendário */
+html[data-visual="modern"] .cal .day { background: var(--surface-panel); border-color: var(--line); }
+html[data-visual="modern"] .cal .day.we { background: var(--surface-inset); }
+html[data-visual="modern"] .cal .day.out { background: none; }
+html[data-visual="modern"] .cal .dow { color: var(--ink-hint); }
+html[data-visual="modern"] .cal .day .dn { color: var(--ink-muted); }
+html[data-visual="modern"] .cal .day.today { border-color: var(--action); background: var(--selected); box-shadow: none; }
+html[data-visual="modern"] .cal .day.today .dn { background: var(--action); color: var(--action-ink); }
+
+/* Financeiro: o saldo é o número da tela. */
+html[data-visual="modern"] .fin-resumo .stat { background: var(--surface-panel); border-color: var(--line); }
+html[data-visual="modern"] .fin-resumo .fr-saldo { background: linear-gradient(120deg, var(--hero-a), var(--surface-panel) 70%); border-color: var(--line-strong); }
+html[data-visual="modern"] .fin-resumo .fr-saldo b { font: 780 34px/40px var(--f); }
+html[data-visual="modern"] .fin-resumo .fr-t { color: var(--ink-hint); font: 650 13px/18px var(--f); }
+html[data-visual="modern"] .fin-resumo small { color: var(--ink-hint); }
+html[data-visual="modern"] .fin-row .fx small { color: var(--ink-hint); }
+html[data-visual="modern"] .fin-row .fv { font-weight: 700; }
+html[data-visual="modern"] .fin-row.ok .fx b { color: var(--ink); }
+
+/* Clientes e ferramentas */
+html[data-visual="modern"] .tool.card { border-inline-start-width: 1px; }
+html[data-visual="modern"] .tool.card .btn:not(.ghost) { background: var(--selected); color: var(--accent-ink); }
+html[data-visual="modern"] .tool.card .btn:not(.ghost):hover { background: var(--action); color: var(--action-ink); }
+
+/* Configurações */
+html[data-visual="modern"] .cfg-gt { color: var(--ink-hint); font: 700 11px/16px var(--f); text-transform: uppercase; letter-spacing: .07em; }
+html[data-visual="modern"] .cfg-menu button { color: var(--ink-muted); }
+html[data-visual="modern"] .cfg-menu button.on { color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 var(--action); }
+html[data-visual="modern"] .cfg-topo h2 { font: 750 24px/30px var(--f); }
+html[data-visual="modern"] .cfg-topo p { color: var(--ink-hint); }
+
+/* Janelas */
+html[data-visual="modern"] .modal-h h2 { font: 750 20px/26px var(--f); }
+html[data-visual="modern"] #overlay .modal :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), select, textarea) { background: var(--surface-inset); border-color: var(--control-edge); }
+html[data-visual="modern"] #overlay .modal :is(input, select, textarea):focus { border-color: var(--focus); }
+html[data-visual="modern"] #eTypes .slot { background: none; border-color: var(--line); color: var(--ink-muted); }
+html[data-visual="modern"] #eTypes .slot.on { background: var(--selected); color: var(--ink); border-color: var(--action); box-shadow: none; }
+
+/* Barras de ferramentas: filtros numa linha; utilitários discretos, separados da ação. */
+html[data-visual="modern"] #view #cliF .slot, html[data-visual="modern"] #view #cliF .slot.on { border: 0; border-radius: 8px 8px 0 0; background: none; }
+html[data-visual="modern"] #view #cliF .slot.on { box-shadow: inset 0 -3px var(--action); color: var(--ink); }
+html[data-visual="modern"] #view #cliF { max-width: none; }
+@media (min-width: 901px) {
+  html[data-visual="modern"] .toolbar.barra:has(#fq) #fq { flex: 1 1 140px; max-width: 280px; }
+  html[data-visual="modern"] .toolbar.barra:has(#fq) select { flex: 0 1 158px; min-width: 0; max-width: 158px; }
+  html[data-visual="modern"] .fin-h > .grow { flex: 1 0 100% !important; height: 0; }
+  html[data-visual="modern"] .fin-h > .grow ~ .btn { border-color: transparent; background: none; padding-inline: 8px; font-size: 13px; min-height: 32px !important; }
+  html[data-visual="modern"] .fin-h > .grow ~ .btn:hover { background: var(--hover); }
+}
+
+/* Celular */
+@media (max-width: 700px) {
+  html[data-visual="modern"] .hud-title { font-size: 22px; line-height: 28px; }
+  html[data-visual="modern"] .home-g .hero { padding: 18px; }
+  html[data-visual="modern"] .hero .pix { display: none; }
+  html[data-visual="modern"] .hero h1 { font-size: 27px; line-height: 33px; }
+  html[data-visual="modern"] .fin-resumo .fr-saldo b { font-size: 28px; line-height: 34px; }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  html[data-visual="modern"] .fin-h > .grow ~ .btn { min-height: var(--modern-touch-target, 44px) !important; }
+  html[data-visual="modern"] .nav-i, html[data-visual="modern"] .seg button { min-height: var(--modern-touch-target, 44px); }
+}
+@media (prefers-reduced-motion: reduce) { html[data-visual="modern"] .card { transition: none; } }

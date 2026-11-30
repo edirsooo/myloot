@@ -219,7 +219,7 @@
   }
 
   function visoes() {
-    return `<div class="seg" id="cliV" style="display:flex;flex-wrap:wrap">${[['cards', '▦ Cartões'], ['funil', '▥ Funil'], ['opps', '💼 Oportunidades']].map(([k, n]) =>
+    return `<div class="seg" id="cliV" style="display:flex;flex-wrap:wrap">${[['cards', M.uiIc('grade', '▦', { size: 16 }) + ' Cartões'], ['funil', M.uiIc('quadro', '▥', { size: 16 }) + ' Funil'], ['opps', M.uiIc('fin', '💼', { size: 16 }) + ' Oportunidades']].map(([k, n]) =>
       `<button type="button" data-v="${k}" class="${modo === k ? 'on' : ''}" style="${toque};flex:0 0 auto;white-space:nowrap">${n}</button>`).join('')}</div>`;
   }
 
@@ -286,7 +286,7 @@
         <b>${(CANAIS.find(([id]) => id === x.canal) || CANAIS.at(-1))[1]}</b>
         <small>${esc(new Date(x.em).toLocaleString('pt-BR'))}</small><br>${esc(x.resumo)}
         <button class="btn ghost" data-cont-del="${esc(x.id)}" aria-label="Remover contato" style="${toque}">🗑️</button></li>`).join('')}</ul>
-      <h4>💼 Oportunidades</h4>
+      <h4>${M.uiIc('fin', '💼', { size: 16 })} Oportunidades</h4>
       ${opps().filter((o) => o.client === c.id).map((o) => linhaOpp(o, true)).join('')}
       <button class="btn ghost" id="cOppNovo" style="${toque}">＋ Nova oportunidade</button>
     </section>`;
@@ -317,7 +317,7 @@
       <div class="hotbar" id="cliF" data-lab="Status"><div class="slot ${!filtro ? 'on' : ''}" data-f="">${M.uiIc('clients', '👥', { size: 16 })} Todos <span class="n">${C.length}</span></div>${COLS.map((s) => `<div class="slot ${filtro === s.id ? 'on' : ''}" data-f="${esc(s.id)}" style="--c:${s.color}">${statusIcon(s)} ${esc(s.name)} <span class="n">${cnt(s.id)}</span></div>`).join('')}<div class="slot col-mais" data-colnova="1" title="Criar uma coluna nova no funil">${M.uiIc('novo', '＋', { size: 15 })} Coluna</div></div>
       <div class="toolbar"><button class="btn" id="cliNovo">${M.uiIc('novo', '＋', { size: 16 })} Novo cliente</button>${M.opcBtn('cliCampos', 'Campos da ficha')}
         <input class="search" id="cliQ" type="search" placeholder="Buscar cliente…" value="${esc(busca)}">
-        <button class="btn ghost" id="cliAcao" style="${toque}" aria-pressed="${soAcoes}">⏰ Ação hoje/atrasada</button><span class="grow"></span><div class="cli-visao" style="max-width:100%;flex-wrap:wrap">${visoes()}${M.hint('Cartões: todos os clientes lado a lado. Funil: uma coluna por status, como no Trello. Arraste o cliente de uma coluna para outra; crie colunas em “＋ Nova coluna”, edite ou apague no ⋯ da coluna e arraste o título para mudar a ordem.')}</div></div>
+        <button class="btn ghost" id="cliAcao" style="${toque}" aria-pressed="${soAcoes}"><span class="mc-voxel" style="display:contents">⏰ Ação hoje/atrasada</span><span class="mc-icon" hidden>${window.Icone?.('relogio', { size: 16 }) || ''} Ação hoje/atrasada</span></button><span class="grow"></span><div class="cli-visao" style="max-width:100%;flex-wrap:wrap">${visoes()}${M.hint('Cartões: todos os clientes lado a lado. Funil: uma coluna por status, como no Trello. Arraste o cliente de uma coluna para outra; crie colunas em “＋ Nova coluna”, edite ou apague no ⋯ da coluna e arraste o título para mudar a ordem.')}</div></div>
       <div id="cliRes">${!C.length ? `<div class="empty"><div class="big">👥</div><h3>Nenhum cliente ainda</h3><p>Guarde contato, status, link do Trello e a pasta de cada cliente,<br>e junte as tarefas e os itens dele num lugar só.</p><button class="btn" data-novo="1" style="margin-top:12px">${M.uiIc('novo', '＋', { size: 16 })} Cadastrar o primeiro</button></div>`
         : modo === 'funil' ? `<div class="board">${COLS.map((s) => { const cs = L.filter((c) => colDe(c) === s.id); return `<div class="col" data-col="${esc(s.id)}" style="--c:${s.color}"><h4 class="col-h" data-colh="${esc(s.id)}" draggable="true" title="Arraste para mudar a ordem"><span class="col-nm">${statusIcon(s)} ${esc(s.name)}</span><span class="n">${cs.length}</span><button type="button" class="col-mn" data-coled="${esc(s.id)}" title="Editar, mover ou apagar a coluna" aria-label="Opções da coluna ${esc(s.name)}">${M.uiIc('mais', '⋯', { size: 16 })}</button></h4><div class="cards">${cs.map(cardHTML).join('')}</div><button type="button" class="col-add" data-novo-em="${esc(s.id)}">${M.uiIc('novo', '＋', { size: 14 })} Cliente aqui</button></div>`; }).join('')}<div class="col col-nova"><button type="button" class="btn ghost" data-colnova="1">${M.uiIc('novo', '＋', { size: 15 })} Nova coluna</button></div></div>`
         : L.length ? `<div class="grid">${L.map(cardHTML).join('')}${L.length < 4 ? `<div class="cli-dica">${M.uiIc('info', '💡', { size: 16 })} <span><b>Dica:</b> abra a ficha para ver as tarefas, os materiais e os pagamentos do cliente.</span></div>` : ''}</div>` : '<div class="empty"><div class="big">🔎</div><h3>Ninguém encontrado</h3></div>'}</div>`;

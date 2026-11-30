@@ -132,6 +132,25 @@
     if (k === 'trash') out.sort((x, y) => (y.at || 0) - (x.at || 0));
     return out;
   }
+  // temas próprios não têm Lixeira: mudança feita lá nunca some. O tema apagado aqui e mudado lá volta; a mesma cor mudada nos dois vira dois temas
+  function juntarTemas(b, l, s) {
+    const arr = (a) => (Array.isArray(a) ? a : []), bom = (t) => t && typeof t === 'object' && typeof t.id === 'string';
+    const [B, L, S] = [b, l, s].map((a) => arr(a).filter(bom)), de = (A, id) => A.find((t) => t.id === id);
+    const mais = [];
+    for (const so of S) {
+      const bo = de(B, so.id), lo = de(L, so.id);
+      if (!bo || J(so) === J(bo)) { if (bo || !lo || J(lo) === J(so)) continue; }
+      if (!lo) { mais.push(JSON.parse(J(so))); continue; }
+      const choque = ['nome', 'claro', 'escuro'].some((x) => lo[x] !== so[x] && (!bo || (lo[x] !== bo[x] && so[x] !== bo[x])));
+      if (!choque) continue;
+      let h = 0; for (const c of J(so)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      mais.push({ ...JSON.parse(J(so)), id: so.id.slice(0, 60) + '-' + h.toString(36), nome: String(so.nome).slice(0, 32) + ' (cópia)' });
+    }
+    const out = juntarLista('temasProprios', B, L, S);
+    for (const t of mais) if (!de(out, t.id)) out.push(t);
+    for (const t of [...arr(l), ...arr(s)]) if (!bom(t) && !out.some((o) => J(o) === J(t))) out.push(t);
+    return out;
+  }
   function juntar(b, l, s) { // b = base, l = este aparelho (mudado no lugar), s = servidor
     for (const k of new Set([...Object.keys(s), ...Object.keys(l)])) {
       const bv = b[k], lv = l[k], sv = s[k];
@@ -144,7 +163,9 @@
       else if (lv && sv && typeof lv === 'object' && typeof sv === 'object' && !Array.isArray(lv)) {
         for (const x of new Set([...Object.keys(sv), ...Object.keys(lv)])) {
           const bb = (bv || {})[x];
-          if (k === 'settings' && x === 'finFiltros' &&
+          if (k === 'settings' && x === 'temasProprios' && (Array.isArray(lv[x]) || Array.isArray(sv[x]))) {
+            if (J(sv[x]) !== J(bb)) lv[x] = juntarTemas(bb, lv[x], sv[x]);
+          } else if (k === 'settings' && x === 'finFiltros' &&
             [bb, lv[x], sv[x]].every((a) => a == null || Array.isArray(a))) {
             lv[x] = juntarLista(x, bb, lv[x], sv[x]);
           } else if (J(lv[x]) === J(bb) && x in sv) lv[x] = sv[x];
