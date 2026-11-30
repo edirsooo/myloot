@@ -6,7 +6,9 @@
 
 Sem conta, sem nuvem, sem mensalidade. Seus dados ficam numa pasta sua. Funciona no **Windows, Mac e Linux** e abre só no seu computador.
 
-🌐 **Site:** https://myloot.prestesdesign.com.br · ![Versão atual](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fedirsooo%2Fmyloot%2Fmain%2Fversao.json&query=%24.versao&label=vers%C3%A3o&color=ff7e00)
+🌐 **Site:** https://myloot.prestesdesign.com.br · ![Versão atual](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fedirsooo%2Fmyloot%2Festavel%2Fversao.json&query=%24.versao&label=vers%C3%A3o&color=ff7e00)
+
+⬇️ **[Baixar o MyLoot 3.0 (ZIP)](https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip)** · Já usa a 2.x? Leia [como passar para a 3.0](#já-usa-a-2x-como-passar-para-a-30) antes.
 
 [![Veja o MyLoot 2.15 apresentado pelos mascotes](docs/site/video/apresentacao-2-15.jpg)](docs/site/video/apresentacao-2-15.mp4)
 
@@ -15,6 +17,38 @@ Sem conta, sem nuvem, sem mensalidade. Seus dados ficam numa pasta sua. Funciona
 ⭐ Curtiu? Deixe uma estrela no repositório: ajuda outras pessoas a encontrarem o projeto.
 
 ![Tela inicial](docs/site/telas/inicio.webp)
+
+## Já usa a 2.x? Como passar para a 3.0
+
+A 3.0 **não chega pelo botão “Atualizar agora”** da 2.x: a sua versão continua como está até você querer mudar. Não há prazo para passar. Em cada computador:
+
+1. No MyLoot que você usa hoje: **Configurações → Dados e backup → Backup completo (com anexos)**. Guarde o arquivo fora da pasta do app.
+2. Desligue o MyLoot (no Windows: botão direito no baú perto do relógio → **Fechar MyLoot**).
+3. [Baixe a 3.0](https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip) e extraia numa **pasta nova**. Não copie por cima da antiga.
+4. **Antes de abrir**, copie a pasta `data` da instalação antiga para dentro da pasta nova.
+5. Instale pela pasta nova (`Instalar.bat`, `Instalar.command` ou `sh instalar.sh`) e confira seus itens e anexos. Só pela 3.0 a partir daqui.
+6. **Guarde a pasta antiga** até conferir tudo. Ela é a sua volta: o que você fizer na 3.0 não aparece nela.
+
+- **Usava a sincronização?** Ela saiu na 3.0. Depois de abrir, vá em **Configurações → Dados e backup → Trazer todos os anexos para este computador** e não apague a pasta da nuvem antes de conferir todos os computadores. Para passar dados entre computadores: Backup completo num e **Trazer ou restaurar → Juntar** no outro.
+- **Sem a pasta antiga à mão?** Instale a 3.0 e restaure o backup completo do passo 1. O histórico de versões das fichas não vai nesse caminho.
+- **Mexeu nos arquivos do app?** A pasta nova não leva essas mudanças. Elas continuam na antiga.
+- **Instalou com `git clone`?** A 3.0 está no ramo `estavel`: `git clone -b estavel https://github.com/edirsooo/myloot.git` numa pasta nova.
+
+## Novidades da versão 3.0
+
+- 💬 Aba IA: converse com o Claude Code, o Codex e o Antigravity instalados no seu computador, com pastas, arquivar e apagar, vários agentes e a escolha de acesso, modelo e esforço
+- 👥 O MyLoot procura sozinho outras contas do Claude e do Codex neste computador e avisa quando há mais de uma
+- 🎬 Edição de vídeo: escolha um quadro do Trello ou uma pasta, veja os quadros enquanto o vídeo é feito e peça correções durante e depois
+- 📱 Pelo celular (com o Tailscale): acompanhe e mande pedidos com o computador ligado. Começa desligado ([guia](docs/acesso-celular.md))
+- 📓 Notion com rolagem lateral, blocos e pastas
+- 🐾 Mascotes com versões feminina e masculina e personalização
+- 🤝 CRM com oportunidades e 💰 Financeiro com importação de CSV e filtros salvos
+- 📚 Biblioteca, Tarefas, Calendário (.ics) e modo foco ampliados
+- 🔀 Trazer do outro computador: junta o backup de outro PC com o daqui sem trocar nem apagar o que você tem
+- 🛟 Atualização mais segura: a versão nova vai para uma pasta separada e dá para voltar
+- ☁️ A sincronização entre computadores saiu
+
+Testada só no **Windows 11**. No Mac e no Linux as telas e ferramentas novas ainda não foram testadas, e o acesso pelo celular ainda não foi testado num aparelho de verdade.
 
 ## Novidades da versão 2.30
 
@@ -128,7 +162,7 @@ Sem conta, sem nuvem, sem mensalidade. Seus dados ficam numa pasta sua. Funciona
 - 🚦 Prioridades das tarefas personalizáveis: crie a sua (ex.: Urgente), mude nome, cor e ordem
 - 💰 Financeiro: categorias e formas de pagamento suas (ex.: Cartão Nubank). Renomear muda também os lançamentos que já usam
 - 🧰 Grupos próprios para organizar “Minhas ferramentas”
-- ⚙️ Tudo isso também em Configurações → Personalizar, e sincroniza entre os seus computadores
+- ⚙️ Tudo isso também em Configurações → Personalizar
 
 ## Novidades da versão 2.19
 
@@ -154,7 +188,7 @@ Sem conta, sem nuvem, sem mensalidade. Seus dados ficam numa pasta sua. Funciona
 
 ## Novidades da versão 2.16
 
-- 🔄 Sincronizar entre computadores: usa o MyLoot em mais de um PC? Ligue em Configurações → Google Drive e os dois ficam com os mesmos itens, tarefas, clientes, lançamentos e anexos, pela pasta do Google Drive (ou OneDrive, Dropbox). Se os dois mudarem o mesmo item, fica a mudança mais nova, campo a campo, e o que for apagado vai para a Lixeira do outro (precisa do Google Drive para computador instalado em todos os PCs)
+- 🔄 **Recurso encerrado** (saiu depois da 2.30; para passar dados de um computador para o outro, use Configurações → Dados e backup → “Trazer ou restaurar”). Era assim: Sincronizar entre computadores: usa o MyLoot em mais de um PC? Ligava-se em Configurações → Google Drive e os dois ficavam com os mesmos itens, tarefas, clientes, lançamentos e anexos, pela pasta do Google Drive (ou OneDrive, Dropbox). Se os dois mudassem o mesmo item, ficava a mudança mais nova, campo a campo, e o que fosse apagado ia para a Lixeira do outro
 
 ## Novidades da versão 2.15.2
 
@@ -273,9 +307,13 @@ Esta versão aplica uma revisão completa das funções do app (o que dá para c
 - **Modo foco:** timer que continua contando com o navegador fechado e avisa na área de trabalho.
 - **Joguinho:** XP, níveis, meta do dia, missões, sequência de dias e conquistas. Tudo pode ser desligado.
 - **IA (opcional): Claude, Codex ou Gemini.** Peça para melhorar, corrigir ou resumir qualquer texto. O MyLoot acha sozinho o [Claude Code](https://claude.com/claude-code), o [Codex](https://developers.openai.com/codex) e o [Gemini CLI](https://github.com/google-gemini/gemini-cli) instalados no seu PC e usa a sua própria assinatura, sem chave e sem custo extra. Na primeira vez, ele pergunta quais você quer usar. Sem nenhum deles, dá para colar uma chave de API do Claude, do Gemini ou do ChatGPT.
+- **Acesso pelo celular (opcional, via Tailscale):** com o computador ligado e o MyLoot aberto, acompanhe conversas e quadros da edição de vídeo, mande pedidos e, nas respostas que você pediu pelo celular, responda perguntas e negue ações. Vem desligado, usa a sua rede privada do Tailscale, pareia por código e cada aparelho só vê o que você escolher. Permitir ferramentas, confirmar certos pedidos e começar ou cancelar uma correção de vídeo continuam no computador. [Guia passo a passo](docs/acesso-celular.md).
 - **Notion e Trello (opcional):** veja e mexa nos seus quadros do Trello e nas bases do Notion dentro do MyLoot, e envie qualquer item para eles com um clique.
 - **Google Drive (opcional):** copia tudo como arquivos `.md` para a sua pasta do Drive. O que você editar direto no Drive não é apagado: vai para a pasta `_substituidos`.
-- **Sincronizar entre computadores (opcional):** quem usa o MyLoot em dois ou mais PCs liga em Configurações → Google Drive → *Sincronizar entre computadores*. Cada PC grava só o próprio arquivo na pasta `MyLoot-sync` do Drive e lê o dos outros ao abrir, a cada minuto e logo depois de salvar. Mudança no mesmo item: fica a mais nova, campo a campo; apagado vai para a Lixeira dos outros; antes da primeira junção o app guarda uma cópia automática. Precisa do **Google Drive para computador** (ou OneDrive, Dropbox) instalado e aberto em todos os PCs, com a mesma conta, e do relógio dos PCs certo. Configurações, XP e chaves (`data/segredos.json`) não vão para a nuvem.
+- **Trazer do outro computador:** quem usa o MyLoot em dois ou mais PCs passa os dados por um arquivo. No PC 1, Configurações → Dados e backup → *Backup completo (com anexos)*. No PC 2, no mesmo lugar, *Trazer ou restaurar* e escolha o arquivo. **Juntar** (o padrão) acrescenta o que falta e nunca apaga nem troca nada do PC 2: o mesmo registro com conteúdo diferente fica nas duas versões, a que veio marcada com “(do outro computador)” (no Financeiro ela não entra nas contas até você conferir). Trazer o mesmo arquivo duas vezes não duplica, e a prévia mostra o que vai entrar antes de confirmar. **Substituir tudo** é o restaurar, com cópia automática antes. As chaves (IA, Notion, Trello) não vão no backup. *A sincronização automática entre computadores, que existiu até a 2.30, saiu.*
+- **Quem usava a sincronização (até a 2.30):** ela acabou no computador atualizado. O MyLoot não grava, não apaga e não junta mais nada pela pasta da nuvem, e o que mudar no outro computador não chega mais sozinho: baixe o backup lá e use *Trazer ou restaurar*. Antes de atualizar ou logo depois, confira o outro computador. O anexo que só existe na pasta antiga continua abrindo, baixando e entrando no Backup completo, só por leitura. Em Configurações → Dados e backup, **Trazer todos os anexos para este computador** copia cada um com conferência, sem trocar nenhum arquivo daqui, e mostra o resultado. **Não apague a pasta da nuvem** antes disso e de conferir todos os computadores.
+- **Arquivos da antiga sincronização:** o `.json` em `MyLoot-sync/aparelhos` traz os registros de um computador que não abre mais. O anexo de um registro trazido assim não é ligado sozinho: o MyLoot mostra onde há um arquivo com o mesmo nome, e você confere e anexa. Se o outro computador abrir, prefira o **Backup completo (com anexos)** dele.
+- **Backup que não conseguiu incluir algum anexo:** o MyLoot avisa antes de baixar e põe a lista em `ANEXOS-QUE-FALTARAM.txt`, dentro do .zip.
 - **Exportar para o Obsidian:** baixa um ZIP com tudo em Markdown (itens, anexos, clientes e tarefas), pronto para abrir como cofre.
 - **Backup:** completo (`.zip` com os registros e os anexos, restaurável em outro computador), só dos registros (`.json` ou `.myloot` com senha, AES-256) e cópias automáticas de cada dia, restauráveis pela tela.
 - **Central de ferramentas:** 80 recomendadas (IAs de vídeo, imagem, voz e música, assistentes, código aberto e o pacote ArtCraft), cada uma com o que dá para usar de graça, mais as suas próprias ferramentas, com busca e filtro de preço.
@@ -310,7 +348,7 @@ Esta versão aplica uma revisão completa das funções do app (o que dá para c
 ▶️ **[Veja o vídeo de instalação passo a passo (55 s)](docs/video/myloot-como-instalar.mp4)** (gravado antes da 2.15.1: no fim ele abre no navegador; hoje abre numa janela própria, como explicado abaixo)
 
 1. Instale o **Node.js** (versão LTS): https://nodejs.org — é só avançar até o fim.
-2. Nesta página, clique no botão verde **Code → Download ZIP** e extraia a pasta onde quiser.
+2. [Baixe o ZIP da 3.0](https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip) e extraia a pasta onde quiser.
 3. Dê dois cliques em **`Instalar.bat`**. Ele cria o atalho "MyLoot" na área de trabalho e abre o app.
 
 Pronto. Nas próximas vezes, é só abrir pelo atalho.
@@ -328,7 +366,7 @@ Usa o Edge, que já vem no Windows (ou o Chrome, se não tiver o Edge). Não ins
 ## Como instalar (Mac)
 
 1. Instale o **Node.js** (versão LTS): https://nodejs.org
-2. Baixe o ZIP (botão verde **Code → Download ZIP**) e extraia.
+2. [Baixe o ZIP da 3.0](https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip) e extraia.
 3. Clique com o **botão direito** em **`Instalar.command`** → **Abrir** → **Abrir** de novo (o Mac pede essa confirmação na primeira vez porque o arquivo veio da internet).
 
 Ele cria o app **MyLoot** na Mesa, com o ícone do baú, e já abre.
@@ -336,12 +374,12 @@ Ele cria o app **MyLoot** na Mesa, com o ícone do baú, e já abre.
 ## Como instalar (Linux)
 
 1. Instale o **Node.js** (versão LTS) pelo site ou pelo gerenciador de pacotes.
-2. Baixe o ZIP e extraia.
+2. [Baixe o ZIP da 3.0](https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip) e extraia.
 3. No terminal, dentro da pasta: `sh instalar.sh`
 
 Ele coloca o MyLoot no menu de aplicativos e na área de trabalho.
 
-> Antes se chamava **Mochila**. Se você já usava, é só copiar a versão nova por cima: seus dados continuam iguais.
+> Antes se chamava **Mochila**. Se você já usava, siga [como passar para a 3.0](#já-usa-a-2x-como-passar-para-a-30): seus dados continuam iguais.
 
 > Não precisa de `npm install`: o app usa só o que já vem com o Node.
 
@@ -368,17 +406,17 @@ Tudo fica na pasta `data/`, dentro da pasta do app:
 
 As chaves de API da IA (Claude, Gemini, ChatGPT) e as do Notion e do Trello ficam em `data/segredos.json`, fora do backup e do GitHub.
 
-Nada sai do seu computador, a não ser que você ligue o Drive (cópia ou sincronização entre computadores), use a IA ou envie um item para o Notion/Trello.
+Nada sai do seu computador, a não ser que você ligue a cópia para o Drive, use a IA ou envie um item para o Notion/Trello.
 
 ## Como atualizar
 
-A partir da versão 2.2, **o próprio MyLoot avisa** quando sai versão nova: é só clicar em **Atualizar agora**. Ele baixa do GitHub, troca só os arquivos do app e reabre sozinho, sem mexer nos seus itens. Dá para procurar na hora em **Configurações → Versão**. Quem instalou com `git clone` (ou pediu para uma IA instalar) usa o mesmo botão desde a 2.17.1: nesse caso o app roda o `git pull` sozinho.
+A partir da 3.0, quando sai versão nova **o próprio MyLoot avisa**: clique em **Atualizar agora**. A versão nova é baixada para uma pasta separada, conferida e só então ligada, sem mexer nos seus itens nem nos arquivos que você alterou. Dá para voltar à anterior e para procurar na hora em **Configurações → Versão**.
 
-Se você tem uma versão mais antiga (ou ainda a Mochila), baixe o ZIP novo uma última vez e copie por cima, **menos a pasta `data/`**. Seus dados são migrados sozinhos ao abrir.
+Se você tem a 2.x (ou ainda a Mochila), siga [como passar para a 3.0](#já-usa-a-2x-como-passar-para-a-30).
 
 ## Por dentro
 
-- Servidor: Node.js puro (`server.js`, `atualizar.js`, `celular.js`, `conexoes.js`, `exportar.js`, `integracoes.js`, `nuvem.js`), sem dependências. Só em `127.0.0.1:4321`: nenhum outro aparelho da rede alcança o MyLoot.
+- Servidor: Node.js puro (`server.js`, `atualizar.js`, `celular.js`, `conexoes.js`, `exportar.js`, `integracoes.js`, `juntar.js`, `saida-nuvem.js`), sem dependências. Só em `127.0.0.1:4321`: nenhum outro aparelho da rede alcança o MyLoot (o acesso pelo celular, desligado por padrão, abre outra porta, também só em `127.0.0.1`, que o Tailscale Serve entrega à sua rede privada; veja o [guia](docs/acesso-celular.md)).
 - Interface: HTML, CSS e JavaScript puros em `public/`.
 - Conteúdo inicial: arquivos em `exemplos/` (cada `.json` é um pacote que entra uma vez só).
 
