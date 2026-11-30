@@ -22,7 +22,7 @@
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Logo do MyLoot com os seis mascotes voxel: Grátis, Sem conta, Código aberto">
+<meta property="og:image:alt" content="MyLoot com telas da Biblioteca, da aba IA e do visual Voxel">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MyLoot: seu inventário pessoal, grátis e de código aberto">
 <meta name="twitter:description" content="Guarde prompts, links, tarefas, clientes e finanças num app só, no seu computador.">
@@ -36,16 +36,16 @@
   "applicationCategory":"ProductivityApplication","applicationSubCategory":"Organização pessoal","operatingSystem":"Windows, macOS, Linux",
   "inLanguage":"pt-BR","isAccessibleForFree":true,"license":"https://opensource.org/licenses/MIT",
   "downloadUrl":"https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip","installUrl":"https://myloot.prestesdesign.com.br/#baixar","codeRepository":"https://github.com/edirsooo/myloot",
-  "image":"https://myloot.prestesdesign.com.br/site/share.jpg","screenshot":["https://myloot.prestesdesign.com.br/site/telas/inicio.webp?v=20261125c","https://myloot.prestesdesign.com.br/site/telas/biblioteca.webp?v=20261125c","https://myloot.prestesdesign.com.br/site/telas/tarefas.webp?v=20261125c","https://myloot.prestesdesign.com.br/site/telas/financeiro.webp?v=20261125c"],
-  "featureList":["Biblioteca de prompts, links, notas e PDFs","Busca com Ctrl K","Tarefas, calendário, rotina e modo foco","Clientes e financeiro","IA com Claude Code ou Codex pela própria assinatura","Google Drive, Notion e Trello","XP, conquistas, mascotes e música","Desfazer, histórico, lixeira e backup completo"],
+  "image":"https://myloot.prestesdesign.com.br/site/share.jpg","screenshot":["https://myloot.prestesdesign.com.br/site/telas/inicio.webp?v=31","https://myloot.prestesdesign.com.br/site/telas/biblioteca.webp?v=31","https://myloot.prestesdesign.com.br/site/telas/tarefas.webp?v=31","https://myloot.prestesdesign.com.br/site/telas/financeiro.webp?v=31"],
+  "featureList":["Biblioteca de prompts, links, notas e PDFs","Busca com Ctrl K","Tarefas, calendário, rotina e modo foco","Clientes e financeiro","Aba IA com Claude Code, Codex e Antigravity (Gemini) pela própria assinatura","Edição de vídeo com acompanhamento","Acesso pelo celular via Tailscale","CRM com funil e oportunidades","Estilos Voxel e Moderno com oito temas de cor","Notion e Trello","XP, conquistas, mascotes e música","Desfazer, histórico, lixeira e backup completo"],
   "offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},
   "author":{"@type":"Organization","name":"Prestes Design","url":"https://prestesdesign.com.br"}},
- {"@type":"VideoObject","name":"MyLoot: apresentação geral","description":"Os seis mascotes do MyLoot apresentam Guardar, Organizar, Trabalho, Conectar, Diversão e Segurança, com as telas reais do app.","thumbnailUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-2-15.jpg?v=5","contentUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-2-15.mp4?v=5","uploadDate":"2026-11-17","duration":"PT2M19S","inLanguage":"pt-BR"},
+ {"@type":"VideoObject","name":"MyLoot: apresentação da versão 2.15","description":"Os seis mascotes do MyLoot apresentam Guardar, Organizar, Trabalho, Conectar, Diversão e Segurança, com as telas reais do app.","thumbnailUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-2-15.jpg?v=5","contentUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-2-15.mp4?v=5","uploadDate":"2026-11-17","duration":"PT2M19S","inLanguage":"pt-BR"},
  {"@type":"WebSite","name":"MyLoot","url":"https://myloot.prestesdesign.com.br/","inLanguage":"pt-BR","publisher":{"@type":"Organization","name":"Prestes Design","url":"https://prestesdesign.com.br","logo":"https://myloot.prestesdesign.com.br/site/prestes.png"}}
 ]}
 </script>
 <link rel="preload" href="site/fonts/Poppins-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site/site.css?v=20261125c">
+<link rel="stylesheet" href="site/site.css?v=31">
 </head>
 <body>
 <a class="pular" href="#guardar">Pular para o conteúdo</a>
@@ -54,7 +54,7 @@
   <div class="wrap topo-in">
     <a class="marca" href="#inicio" aria-label="MyLoot, início"><img src="site/icon.png" alt="" width="34" height="34"><b>MyLoot</b></a>
     <nav class="menu" id="menu" aria-label="Seções">
-      <a href="#guardar">Guardar</a><a href="#organizar">Organizar</a><a href="#trabalho">Trabalho</a><a href="#conectar">Conectar</a><a href="#diversao">Diversão</a><a href="#seguranca">Segurança</a>
+      <a href="#guardar">Guardar</a><a href="#organizar">Organizar</a><a href="#trabalho">Trabalho</a><a href="#conectar">Conectar</a><a href="#aparencia">Aparência</a><a href="#diversao">Diversão</a><a href="#seguranca">Segurança</a>
       <a class="btn btn-sol menu-baixar" href="#baixar">Baixar grátis</a>
     </nav>
     <div class="som-box"><button class="som" type="button" aria-pressed="false" aria-label="Tocar a música" title="Tocar a música"><span aria-hidden="true">♪</span></button><input class="vol" type="range" min="0" max="100" value="35" aria-label="Volume da música"></div>
@@ -71,7 +71,7 @@
   <section class="hero" id="inicio" data-faixa="game-loop" data-palco="claude,gpt,gemini,pinguim,coruja,slime" data-chega="chao" data-tam="1.15" aria-labelledby="h-hero">
     <div class="cubos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="wrap hero-in">
-      <p class="selo"><span id="versao" hidden></span> Windows, Mac e Linux · só no seu computador</p>
+      <p class="selo"><span id="versao" hidden></span> Windows, Mac e Linux · seus dados no computador</p>
       <h1 id="h-hero"><span class="logo-txt">MyLoot</span><span class="h1-frase">Seu inventário pessoal para guardar, organizar e trabalhar.</span></h1>
       <p class="lead">Prompts, links, notas, tarefas, clientes e o financeiro num app que roda no seu computador, com XP, conquistas e seis mascotes que andam pela tela.</p>
       <div class="acoes">
@@ -87,8 +87,8 @@
   <!-- Vídeo de apresentação 2.15 (versão leve para web; o original fica no projeto de motion) -->
   <section class="assista" id="video" data-faixa="" aria-labelledby="h-video">
     <div class="wrap">
-      <h2 id="h-video">Veja o MyLoot em 2 minutos</h2>
-      <p class="lead">Cada mascote apresenta a sua parte do app, com voz própria e as telas de verdade.</p>
+      <h2 id="h-video">Conheça o MyLoot pelos mascotes</h2>
+      <p class="lead">Apresentação gravada na versão 2.15. Cada mascote mostra uma parte do app.</p>
       <div class="tela-video">
         <video controls preload="none" playsinline poster="site/video/apresentacao-2-15.jpg?v=5" width="1280" height="720" aria-label="Vídeo de apresentação do MyLoot">
           <source src="site/video/apresentacao-2-15-vertical.mp4?v=5" type="video/mp4" media="(max-width: 700px) and (orientation: portrait)">
@@ -113,13 +113,13 @@
             <button role="tab" data-tela="ficha" data-piso data-fala="Ficha completinha!"><b>Ficha</b><span>Checklist, links e anexos</span></button>
           </div>
           <ul class="mini">
-            <li><b>📕</b> 6 guias de IA em PDF, com videoaula, já vêm dentro do app</li>
+            <li><b>📕</b> Guias de IA em PDF e videoaulas dentro do app</li>
             <li><b>🗂️</b> Pastas dentro de pastas e um mapa dos itens, como no Obsidian</li>
           </ul>
         </div>
         <figure class="janela" data-piso data-fala="Boa vista daqui!|Gostei dessa tela!">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
-          <img src="site/telas/inicio.webp?v=20261125c" width="1600" height="900" alt="Tela Início do MyLoot com o bloco “O que você quer guardar?” e o mapa de conexões" loading="lazy" decoding="async">
+          <img src="site/telas/inicio.webp?v=31" width="1600" height="900" alt="Tela Início do MyLoot com o bloco “O que você quer guardar?” e o mapa de conexões" loading="lazy" decoding="async">
         </figure>
       </div>
     </div>
@@ -142,7 +142,7 @@
         </div>
         <figure class="janela" data-piso data-fala="Anotando…|Tec tec tec…">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
-          <img src="site/telas/tarefas.webp?v=20261125c" width="1600" height="900" alt="Tela Tarefas com as colunas Hoje, Próximas e Concluídas" loading="lazy" decoding="async">
+          <img src="site/telas/tarefas.webp?v=31" width="1600" height="900" alt="Tela Tarefas com as colunas Hoje, Próximas e Concluídas" loading="lazy" decoding="async">
         </figure>
       </div>
     </div>
@@ -154,10 +154,11 @@
       <p class="palavra" aria-hidden="true"><span class="num">03</span><span class="pl" data-letras>Trabalho</span></p>
       <div class="grade">
         <div class="texto">
-          <h2 id="h-trabalho">Clientes e financeiro para quem trabalha sozinho</h2>
-          <p class="lead">Cada cliente tem ficha com contato, status, anotações e pagamentos. O Financeiro mostra o saldo do mês, contas fixas, parcelas e o que ainda vai entrar.</p>
+          <h2 id="h-trabalho">CRM e financeiro para o seu trabalho</h2>
+          <p class="lead">Organize clientes no funil e acompanhe negociações por etapa em Oportunidades. Controle entradas, saídas e parcelas no Financeiro.</p>
           <div class="abas" role="tablist" aria-label="Telas de Trabalho">
-            <button role="tab" data-tela="cliente" data-piso data-fala="Cliente bom esse!|Vamos cuidar bem dele." aria-selected="true"><b>Clientes</b><span>Funil com colunas, ficha e pagamentos</span></button>
+            <button role="tab" data-tela="funil" data-piso data-fala="Cliente bom esse!|Vamos cuidar bem dele." aria-selected="true"><b>Clientes</b><span>Funil com colunas personalizáveis</span></button>
+            <button role="tab" data-tela="oportunidades" data-piso data-fala="Boa negociação!"><b>Oportunidades</b><span>Valor, etapa e previsão</span></button>
             <button role="tab" data-tela="financeiro" data-piso data-fala="Saldo positivo!|Hmm, as contas…"><b>Financeiro</b><span>Entradas, saídas e contas fixas</span></button>
           </div>
           <ul class="mini">
@@ -167,30 +168,61 @@
         </div>
         <figure class="janela" data-piso data-fala="Hmm, interessante…|Deixa eu ver…">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
-          <img src="site/telas/cliente.webp?v=20261125c" width="1600" height="900" alt="Ficha da cliente Ana Souza com status, contato e anotações" loading="lazy" decoding="async">
+          <img src="site/telas/funil.webp?v=31" width="1600" height="900" alt="Funil com clientes distribuídos por etapa" loading="lazy" decoding="async">
         </figure>
       </div>
     </div>
   </section>
 
   <!-- 04 Conectar · GPT -->
-  <section class="secao par" id="conectar" data-palco="gpt" data-inicio="0.22" data-jeito="pensa" data-faixa="arcade-rush" data-parte="4" data-sub="Ferramentas · IA · Drive · Notion" style="--cor:#28c8a0" data-oi="Tudo conectado!" aria-labelledby="h-conectar">
+  <section class="secao par" id="conectar" data-palco="gpt" data-inicio="0.22" data-jeito="pensa" data-faixa="arcade-rush" data-parte="4" data-sub="IA · Vídeo · Celular · Integrações" style="--cor:#28c8a0" data-oi="Tudo conectado!" aria-labelledby="h-conectar">
     <div class="wrap">
       <p class="palavra" aria-hidden="true"><span class="num">04</span><span class="pl" data-letras>Conectar</span></p>
       <div class="grade">
         <div class="texto">
-          <h2 id="h-conectar">IA, Drive, Notion e Trello ligados ao MyLoot</h2>
-          <p class="lead">Use o Claude Code, o Codex ou o Gemini CLI pela sua própria assinatura, sem pagar API. Copie tudo para a pasta do Google Drive e mexa nos seus quadros do Trello e nas bases do Notion sem sair do MyLoot.</p>
+          <h2 id="h-conectar">IA, vídeo e integrações em um só lugar</h2>
+          <p class="lead">Converse na aba IA com o Claude Code, o Codex ou o Antigravity (Gemini) instalados no computador, pela sua própria assinatura. Comece uma edição de vídeo a partir de um quadro do Trello ou de uma pasta, acompanhe os quadros e peça correções.</p>
           <div class="abas" role="tablist" aria-label="Telas de Conectar">
-            <button role="tab" data-tela="ia" data-piso data-fala="Pensando com você…" aria-selected="true"><b>IA</b><span>Claude Code, Codex ou Gemini CLI</span></button>
-            <button role="tab" data-tela="ferramentas_rec" data-piso data-fala="Quanta ferramenta!"><b>Ferramentas</b><span>80 recomendadas e quanto cada uma dá de graça</span></button>
-            <button role="tab" data-tela="drive" data-piso data-fala="Pro Drive!"><b>Google Drive</b><span>Cópia de tudo em arquivos de texto</span></button>
-            <button role="tab" data-tela="enviar" data-piso data-fala="Mandei!"><b>Notion e Trello</b><span>Quadros e bases dentro do MyLoot</span></button>
+            <button role="tab" data-tela="ia" data-piso data-fala="Pensando com você…" aria-selected="true"><b>Aba IA</b><span>Conversas organizadas por pasta</span></button>
+            <button role="tab" data-tela="contas" data-piso data-fala="Tudo pronto para conversar!"><b>Contas e ferramentas</b><span>Use as ferramentas instaladas no PC</span></button>
+            <button role="tab" data-tela="video" data-piso data-fala="Vamos revisar esse quadro!"><b>Edição de vídeo</b><span>Acompanhe a edição e peça correções</span></button>
+            <button role="tab" data-tela="celular" data-piso data-fala="Dá para acompanhar daqui!"><b>Acesso pelo celular</b><span>Pareie por QR Code via Tailscale</span></button>
           </div>
+          <p>O acesso pelo celular começa desligado. Com o PC ligado, acompanhe a IA e os vídeos pelo celular. Pedidos que exigem confirmação ficam no PC. <a href="https://github.com/edirsooo/myloot/blob/estavel/docs/acesso-celular.md">Guia de pareamento</a>.</p>
+          <p>No Trello, veja quadros, mova cartões e edite checklists. No Notion, abra suas bases em quadro ou tabela e edite páginas e blocos.</p>
         </div>
         <figure class="janela" data-piso data-fala="Deixa a IA pensar…|Conexão boa!">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
-          <img src="site/telas/ia.webp?v=20261125c" width="1600" height="900" alt="Ficha de prompt com o painel da IA para melhorar, resumir e traduzir" loading="lazy" decoding="async">
+          <img src="site/telas/ia.webp?v=31" width="1600" height="900" alt="Conversa de exemplo na aba IA do MyLoot" loading="lazy" decoding="async">
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="aparencia" id="aparencia" data-faixa="bossa-em-16-bit" aria-labelledby="h-aparencia">
+    <div class="wrap">
+      <h2 id="h-aparencia">Dois visuais, oito temas de cor</h2>
+      <p class="lead"><strong>Na versão 3.1</strong>, escolha Voxel ou Moderno e uma cor para cada modo, claro e escuro. Use um dos oito temas prontos ou crie o seu. Ajuste contraste e fonte em Configurações → Aparência.</p>
+      <div class="temas-grade">
+        <figure>
+          <img src="site/telas/voxel-claro.webp?v=31" width="1600" height="900" loading="lazy" decoding="async" alt="O visual voxel com a paleta Ametista.">
+          <figcaption>Voxel claro</figcaption>
+        </figure>
+        <figure>
+          <img src="site/telas/voxel-escuro.webp?v=31" width="1600" height="900" loading="lazy" decoding="async" alt="O visual voxel com a paleta Mata.">
+          <figcaption>Voxel escuro</figcaption>
+        </figure>
+        <figure>
+          <img src="site/telas/moderno-claro.webp?v=31" width="1600" height="900" loading="lazy" decoding="async" alt="O visual moderno com a paleta Lagoa.">
+          <figcaption>Moderno claro</figcaption>
+        </figure>
+        <figure>
+          <img src="site/telas/moderno-escuro.webp?v=31" width="1600" height="900" loading="lazy" decoding="async" alt="O visual moderno com a paleta Loot.">
+          <figcaption>Moderno escuro</figcaption>
+        </figure>
+        <figure>
+          <img src="site/telas/temas.webp?v=31" width="1600" height="900" loading="lazy" decoding="async" alt="Seleção de cores e ajustes de leitura.">
+          <figcaption>Configurações de Aparência</figcaption>
         </figure>
       </div>
     </div>
@@ -218,7 +250,7 @@
         </div>
         <figure class="janela" data-piso data-fala="Que festa!|Uhuu!">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
-          <img src="site/telas/conquistas.webp?v=20261125c" width="1600" height="900" alt="Tela Conquistas com XP dos últimos 7 dias e as medalhas" loading="lazy" decoding="async">
+          <img src="site/telas/conquistas.webp?v=31" width="1600" height="900" alt="Tela Conquistas com XP dos últimos 7 dias e as medalhas" loading="lazy" decoding="async">
         </figure>
       </div>
     </div>
@@ -230,19 +262,19 @@
       <p class="palavra" aria-hidden="true"><span class="num">06</span><span class="pl" data-letras>Segurança</span></p>
       <div class="grade">
         <div class="texto">
-          <h2 id="h-seguranca">Nada se perde: desfaça, recupere e leve tudo junto</h2>
-          <p class="lead">Seus dados ficam numa pasta sua. Todo aviso tem Desfazer, o histórico volta qualquer ação e a lixeira guarda o que foi apagado. O backup leva os anexos e o app se atualiza sozinho.</p>
+          <h2 id="h-seguranca">Dados locais, histórico e backup</h2>
+          <p class="lead">Seus dados ficam na pasta do app. Use a lixeira e o histórico para recuperar itens e faça um backup completo com anexos. Para atualizar, confirme quando o MyLoot avisar sobre a nova versão.</p>
           <div class="abas" role="tablist" aria-label="Telas de Segurança">
-            <button role="tab" data-tela="desfazer" data-piso data-fala="Ctrl Z!|Desfeito!" aria-selected="true"><b>Desfazer</b><span>Cinco segundos em todo aviso</span></button>
-            <button role="tab" data-tela="historico" data-piso data-fala="Voltei no tempo!"><b>Histórico</b><span>Desfazer e refazer cada ação</span></button>
+            <button role="tab" data-tela="desfazer" data-piso data-fala="Ctrl Z!|Desfeito!" aria-selected="true"><b>Desfazer</b><span>Desfaça ações pelo aviso</span></button>
+            <button role="tab" data-tela="historico" data-piso data-fala="Voltei no tempo!"><b>Histórico</b><span>Revise ações recentes</span></button>
             <button role="tab" data-tela="lixeira" data-piso data-fala="Restaura isso!"><b>Lixeira</b><span>Itens, hábitos, metas e ferramentas</span></button>
             <button role="tab" data-tela="backup" data-piso data-fala="Backup feito!"><b>Backup</b><span>Um .zip com os anexos</span></button>
-            <button role="tab" data-tela="novidades" data-piso data-fala="Versão nova!"><b>Atualização</b><span>Automática, com as novidades</span></button>
+            <button role="tab" data-tela="versao" data-piso data-fala="Versão nova!"><b>Atualização</b><span>Aviso de versão nova e opção de voltar</span></button>
           </div>
         </div>
         <figure class="janela" data-piso data-fala="Tudo guardadinho.|Seguro aqui em cima!">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
-          <img src="site/telas/desfazer.webp?v=20261125c" width="1600" height="900" alt="Aviso de tarefa concluída com o botão Desfazer" loading="lazy" decoding="async">
+          <img src="site/telas/desfazer.webp?v=31" width="1600" height="900" alt="Aviso de tarefa concluída com o botão Desfazer" loading="lazy" decoding="async">
         </figure>
       </div>
     </div>
@@ -258,7 +290,7 @@
         <a class="btn btn-sol btn-g" id="btnBaixar" href="https://github.com/edirsooo/myloot/archive/refs/heads/estavel.zip" data-piso data-festa data-fala="Bora instalar!|Uhuu!">Baixar o ZIP</a>
         <a class="btn btn-linha btn-g" href="https://github.com/edirsooo/myloot">Ver no GitHub</a>
       </div>
-      <p class="lead">Já usa a versão 2.x? <a href="https://github.com/edirsooo/myloot#já-usa-a-2x-como-passar-para-a-30">Faça o backup e siga o passo a passo</a> antes de instalar a 3.0.</p>
+      <p class="lead">Já usa a versão 2.x? <a href="https://github.com/edirsooo/myloot/blob/estavel/README.md#já-usa-a-2x-como-passar-para-a-30">Faça o backup e siga o passo a passo</a> antes de instalar a versão atual.</p>
       <div class="instalar" data-piso data-fala="É rapidinho!">
         <div class="so" role="tablist" aria-label="Sistema">
           <button role="tab" id="so-win" aria-controls="p-win" aria-selected="true"><img src="site/icones/windows.svg" alt="" width="20" height="20">Windows</button>
@@ -289,13 +321,13 @@
 <footer class="rodape">
   <div class="wrap rodape-in">
     <a class="marca" href="#inicio"><img src="site/icon.png" alt="" width="28" height="28"><b>MyLoot</b></a>
-    <p>Licença MIT · <a href="https://github.com/edirsooo/myloot">Código no GitHub</a> · <a href="https://github.com/edirsooo/myloot/blob/main/docs/video/myloot-tutorial.mp4">Tutorial em vídeo</a></p>
+    <p>Licença MIT · <a href="https://github.com/edirsooo/myloot">Código no GitHub</a> · <a href="https://github.com/edirsooo/myloot/blob/main/docs/video/myloot-tutorial.mp4">Tutorial das versões anteriores</a></p>
     <p class="feito"><a href="https://prestesdesign.com.br">Feito por <img src="site/prestes.png" alt="" width="18" height="18"> prestes design</a></p>
   </div>
 </footer>
 
 <script src="site/voxel.js?v=20261125c" defer></script>
 <script src="site/mascote.js?v=20261125c" defer></script>
-<script src="site/site.js?v=20261130" defer></script>
+<script src="site/site.js?v=31" defer></script>
 </body>
 </html>
