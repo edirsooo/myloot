@@ -17,6 +17,13 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 - **Acompanhar pelo celular.** O recurso vem desligado. Para usar, pareie pelo QR Code via Tailscale e mantenha o computador ligado. Os pedidos que exigem confirmação ficam no PC. [Guia de acesso pelo celular](docs/acesso-celular.md).
 - **Conectar e personalizar.** Trabalhe com quadros do Trello e bases do Notion. Escolha o visual Voxel ou Moderno, com modo claro, escuro ou automático. Mascotes, XP e música são opcionais.
 
+## Novidades da 3.3
+
+- **36 mascotes novos.** Claude, GPT, Gemini, Pinguim, Coruja e Slime ganham quatro opções cada. Gato, Cachorro e Coelho chegam com quatro cada. Os 12 de antes continuam, e a sua escolha também. Em **Configurações → Diversão**.
+- **Mascote no Chat e na Edição de vídeo.** Ele anda por cima da caixa de escrever, sobe nas mensagens e nos cartões e evita parar na frente do que você está lendo.
+
+![Escolha do mascote nas configurações](docs/site/telas/mascote.webp)
+
 ## Novidades da 3.2
 
 - **Chat com uma caixa só.** IA, modelo, esforço, velocidade e permissão num botão. Anexos, microfone e voz ao vivo ao lado.

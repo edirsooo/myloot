@@ -20,7 +20,6 @@
 .vd-topo .ia-tit b { font-size: 15px; }
 .vd-rolo { flex: 1; min-height: 0; overflow: auto; overflow-x: hidden; }
 .vd-rolo:focus { outline: none; }
-body:has(#pet) .ml-video[data-l="p"] .vd-rolo::after { content: ""; display: block; height: 52px; } /* o mascote anda acima da caixa e não pode cobrir o último botão */
 .vd-fala { max-width: 860px; margin: 0 auto; padding: 18px 18px 24px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .vd-log { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .vd-compor .ia-aviso { justify-content: space-between; flex-wrap: nowrap; }
@@ -28,8 +27,6 @@ body:has(#pet) .ml-video[data-l="p"] .vd-rolo::after { content: ""; display: blo
 .vd-compor .ia-aviso .icon-btn { flex: none; border-color: transparent; background: none; box-shadow: none; }
 .vd-aviso.vd-error { border-color: var(--red); color: var(--text); }
 .vd-compor > .vd-field, .vd-compor > .vd-fields { margin-bottom: 8px; }
-.ml-video[data-gaveta] .vd-compor { z-index: auto; }
-body:has(.ml-video[data-gaveta]) #pet:not(.pego) { visibility: hidden; } /* o mascote não cobre a gaveta */
 .ml-video[data-l="p"] .vd-topo.vd-topo [data-v=caminho]:not(.novo) { display: none; }
 
 /* nova edição */

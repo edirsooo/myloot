@@ -1,7 +1,8 @@
 /* Mascote (pet.js): bichinho voxel que anda pela tela */
 #pet{position:fixed;left:0;top:0;width:0;height:0;z-index:290;pointer-events:none;will-change:transform}
 #pet[hidden]{display:none}
-.pet-cv{position:absolute;pointer-events:none}
+.pet-cv{position:absolute;pointer-events:none;transition:opacity .3s}
+#pet.leve .pet-cv{opacity:.45}
 .pet-hit{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;border-radius:12px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #pet.pego .pet-hit{cursor:grabbing}
 .pet-fala{position:absolute;left:0;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#141826;font-weight:700;font-size:12.5px;line-height:1.2;padding:6px 10px;border-radius:10px;border:2px solid #141826;box-shadow:0 3px 0 #0006;pointer-events:none}
@@ -17,6 +18,7 @@
 .pet-grupo{min-width:0;padding:8px;border:1px solid var(--edge);border-radius:12px}
 .pet-grupo>b{display:block;margin:0 0 6px;font-size:13px}
 .pet-par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pet-boas .pet-grupos{max-height:min(46vh,430px);overflow:auto;overscroll-behavior:contain;padding-right:4px}
 .pet-esc button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:4px;border-radius:9px;border:2px solid var(--edge);background:var(--bg2);color:var(--text);cursor:pointer;font-weight:700;font-size:12px;overflow-wrap:anywhere}
 .pet-esc button:hover{border-color:var(--edge2)}
 .pet-esc button.on{border-color:var(--accent);background:var(--accent-soft)}

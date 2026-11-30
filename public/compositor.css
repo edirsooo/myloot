@@ -57,7 +57,7 @@ html[data-visual="modern"] .cx-enviar { background: var(--action, var(--accent))
 .cx-levar[aria-pressed="true"] .cx-cx { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .cx-cx .cx-ic { width: 12px; height: 12px; stroke-width: 2.6; }
 
-.cx-mencoes { position: absolute; left: 0; bottom: calc(100% - 2px); z-index: 20; width: min(420px, 100%); max-height: 264px; overflow: auto; padding: 5px; border: 1px solid var(--edge2); border-radius: 12px; background: var(--surface-pop, var(--panel)); box-shadow: 0 10px 34px #0006; }
+.cx-mencoes { position: absolute; left: 0; bottom: calc(100% - 2px); z-index: 292; width: min(420px, 100%); max-height: 264px; overflow: auto; padding: 5px; border: 1px solid var(--edge2); border-radius: 12px; background: var(--surface-pop, var(--panel)); box-shadow: 0 10px 34px #0006; }
 .cx-men { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 4px 9px; border-radius: var(--cx-item); cursor: pointer; }
 .cx-men.on { background: var(--accent-soft); }
 .cx-men b { font-weight: 600; flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

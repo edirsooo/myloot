@@ -95,10 +95,10 @@ body.light .ia-fer[data-s="done"] .ia-fer-s { color: #14633f; }
 .ia-linha.ruim { color: var(--text); border: 1px solid var(--red); border-radius: 10px; padding: 10px 12px; background: var(--panel); }
 
 .ia-compor { flex: none; width: 100%; max-width: 896px; margin: 0 auto; padding: 8px 18px 10px; }
-/* o mascote anda por cima da tela: a caixa fica acima dele, e qualquer janela ou gaveta fica acima da caixa */
+/* o mascote anda em cima da caixa (pet.js): o fim da conversa guarda a altura dele para a última linha não ficar tampada */
 #app:has(> #main > #view > .ia) { z-index: auto; }
-.ia-compor { position: relative; z-index: 291; background: var(--bg); }
-body:has(#overlay.on) .ia-compor, body.menu .ia-compor, .ia-chat.aberto .ia-compor { z-index: auto; }
+.ia-compor { position: relative; background: var(--bg); }
+body:has(#pet:not([hidden])) :is(.ia-fala:has(.ia-msg), .vd-fala)::after { content: ""; flex: none; height: calc(var(--pet-alt, 58px) - 14px); }
 .ia-citacoes { max-height: 100px; overflow: auto; }
 .ia-citacao { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; align-items: center; border: 1px solid var(--edge); background: var(--panel2); padding: 6px 8px; margin-bottom: 6px; border-radius: 8px; font-size: 13px; }
 .ia-citacao pre, .ia-sua details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
