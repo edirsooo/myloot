@@ -251,7 +251,6 @@ module.exports = function createCodex(opts) {
       conferir(ctx);
       // As pastas adicionais entram só no turno. O Codex guarda as da sessão e as soma em toda retomada: depois de tirar uma pasta
       // (ou de voltar para a 3.1, ou pelo celular) a conversa abriria com escrita a mais e seria recusada para sempre.
-      const extraDirs = mode?.id === 'workspace-write' ? ctx.extraDirs || [] : [];
       const options = mode ? { sandbox: mode.id, approvalPolicy: mode.approvalPolicy,
         ...(mode.id === 'workspace-write' ? { config: workspaceConfig } : {}) } : {};
       if (ctx.resume) {
@@ -265,6 +264,8 @@ module.exports = function createCodex(opts) {
       if (!nativeId(sid) || (ctx.resume && sid !== nativeSessionId) || !mesmaPasta(r.thread.cwd, cwd)) throw erro('provider_protocol', 'O Codex devolveu uma sessão incompatível.', 502);
       const sandbox = r.sandbox ?? r.sandboxPolicy;
       const effective = sandbox?.type;
+      const doUsuario = mode?.id === 'workspace-write' ? ctx.extraDirs || [] : [];
+      const extraDirs = effective === 'workspaceWrite' ? [...doUsuario, ...(ctx.revisionDir ? [ctx.revisionDir] : [])] : [];
       if (r.approvalsReviewer !== 'user') throw erro('permission_unsupported', 'O Codex não confirmou que só você decide os pedidos de permissão.');
       if (mode && (r.approvalPolicy !== mode.approvalPolicy || !confereSandbox(sandbox, mode))) {
         const windows = WIN && mode.id === 'workspace-write' && effective === 'readOnly';
@@ -292,7 +293,7 @@ module.exports = function createCodex(opts) {
         for (const a of ctx.attachments || []) if (a.meta.type.startsWith('image/')) input.push({ type: 'localImage', path: a.path });
         const response = await rpc.request('turn/start', { threadId: sid, input,
           ...(ctx.modelId ? { model: ctx.modelId } : {}), ...(effort ? { effort } : {}),
-          ...(extraDirs.length ? { sandboxPolicy: { ...sandbox, writableRoots: extraDirs } } : {}),
+          ...(extraDirs.length ? { sandboxPolicy: { ...sandbox, writableRoots: [...new Set([...(sandbox.writableRoots || []), ...extraDirs])] } } : {}),
           ...(ctx.speed !== undefined ? { [speedField]: speed } : {}) }, prazos.abertura || 90000);
         if (!run.active) return;
         if (!nativeId(response?.turn?.id) || (tid && tid !== response.turn.id)) throw erro('provider_protocol', 'O Codex devolveu uma resposta incompatível.', 502);

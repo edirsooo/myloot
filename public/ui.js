@@ -327,9 +327,9 @@
   });
 
   // pergunta com várias respostas. opcoes = [{ k, t, perigo, fraco }]; devolve o k escolhido, ou null em Cancelar, ✕, Esc ou clique fora
-  M.escolha = (msg, opcoes, titulo) => new Promise((res) => {
+  M.escolha = (msg, opcoes, titulo, extra) => new Promise((res) => {
     let feito = false; const fim = (v) => { if (feito) return; feito = true; res(v); };
-    const m = M.modal(`<div class="modal-h"><h2>${esc(titulo || 'O que você quer fazer?')}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div><div class="modal-b"><div style="font-size:15px">${esc(msg)}</div><div class="escolha">${opcoes.map((o) => `<button type="button" class="btn ${o.perigo ? 'danger' : o.fraco ? 'ghost' : ''}" data-k="${esc(o.k)}">${esc(o.t)}</button>`).join('')}<button type="button" class="btn ghost" data-k="">Cancelar</button></div></div>`, { small: true, onClose: () => fim(null) });
+    const m = M.modal(`<div class="modal-h"><h2>${esc(titulo || 'O que você quer fazer?')}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc('fechar', '✕')}</button></div><div class="modal-b">${extra?.icone ? `<div class="escolha-topo"><span class="escolha-ic" aria-hidden="true">${esc(extra.icone)}</span><div>${esc(msg)}</div></div>` : `<div style="font-size:15px">${esc(msg)}</div>`}${extra?.caminhos?.length ? `<div class="escolha-caminhos">${extra.caminhos.map((c) => `<code>${esc(c)}</code>`).join('')}</div>` : ''}<div class="escolha">${opcoes.map((o) => `<button type="button" class="btn ${o.perigo ? 'danger' : o.fraco ? 'ghost' : ''}" data-k="${esc(o.k)}">${esc(o.t)}</button>`).join('')}<button type="button" class="btn ghost" data-k="">Cancelar</button></div></div>`, { small: true, onClose: () => fim(null) });
     $('#x', m).onclick = M.closeModal;
     m.querySelector('.escolha').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; fim(b.dataset.k || null); M.closeModal(); };
   });

@@ -124,6 +124,17 @@ test('3.2 pastas adicionais pedem confirmação exata, mudam marca, persistem e 
   assert.deepEqual((await pegar(b, s)).participants[0].extraDirs, [extra, outra]);
 });
 
+test('Vídeo: Codex herdado só acrescenta a revisão às pastas graváveis', async () => {
+  const revisao = pasta(), extra = pasta();
+  const a = await subir({ rpc: true, videoEdicao: { pastaDoTurno: () => revisao } });
+  rpcEstado(a, { catalogo32: true });
+  const { j: s } = await por(a, (await provedores(a)).codex, { extraDirs: [extra] });
+  assert.equal((await confiar(a, s, s.participants[0], [extra])).s, 200);
+  const r = await enviar(a, s, 'Editar vídeo');
+  assert.equal((await fimDe(a, s, r.j.runs[0].id)).data.status, 'completed');
+  assert.deepEqual(rpcLog(a).find((x) => x.event === 'start').sandboxPolicy.writableRoots, [revisao]);
+});
+
 test('3.2 Codex confere extraDirs no sandbox, envia localImage e seleciona a velocidade por turno', async () => {
   const a = await subir({ rpc: true });
   rpcEstado(a, { catalogo32: true });

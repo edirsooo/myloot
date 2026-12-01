@@ -22,7 +22,7 @@ const MAX_PARTICIPANTES = 20;
 const CAMPOS_PARTICIPANTE = ['speed', 'ultracode', 'extraDirs'];
 const CAMPOS_MENSAGEM = ['attachments', 'parts', 'carry'];
 
-module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir = path.dirname(path.resolve(storeDir)), discovery, logger = () => {}, providers, versao = '', prazos = {}, limites = {} }) {
+module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, legacyDataDir = path.dirname(path.resolve(storeDir)), discovery, logger = () => {}, providers, versao = '', prazos = {}, limites = {} }) {
   const BACKUP = limites.backup || BK.MAX_ARQUIVO;
   const pastaDados = path.dirname(path.resolve(storeDir));
   try { storeDir = path.join(pastaReal(pastaDados), path.basename(storeDir)); }
@@ -376,7 +376,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       const fala = (type, data) => { descarrega(r); evento(r.conv, Object.assign(de(r), { type, data })); };
       r.handle = await pr.open({ profile: pf, conta: i.conta, signal: r.abort.signal, cwd: p.cwd, nativeSessionId: p.nativeSessionId, resume: !!p.nativeStarted, modelId: p.modelId, effort: p.effort, modeId: p.modeId,
         ...(p.speed !== undefined ? { speed: p.speed } : {}), ...(p.ultracode !== undefined ? { ultracode: p.ultracode } : {}),
-        ...(r.extraDirs?.length ? { extraDirs: r.extraDirs } : {}), ...(r.attachments?.length ? { attachments: r.attachments } : {}), on: {
+        ...(r.extraDirs?.length ? { extraDirs: r.extraDirs } : {}), ...(r.revisionDir ? { revisionDir: r.revisionDir } : {}), ...(r.attachments?.length ? { attachments: r.attachments } : {}), on: {
         validateNative: (sid) => validaNativa(p, pf, pr, sid),
         native: pr.nativeId ? (sid) => vinculaNativa(m, p, pf, pr, sid) : seg(() => vinculaNativa(m, p, pf, pr)),
         options: seg((options) => { p.options = options; store.salvarMeta(m); }),
@@ -494,10 +494,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       const antigos = Array.isArray(antes.data.attachments) ? antes.data.attachments.map((a) => a?.id) : [];
       if (JSON.stringify(antigos) !== JSON.stringify(dados.attachments) || JSON.stringify(antes.data.parts) !== JSON.stringify(dados.parts) ||
           JSON.stringify(antes.data.carry || []) !== JSON.stringify(dados.carry)) falha(409, 'idempotency', 'Essa mensagem já foi enviada com outros anexos, pedidos ou histórico.');
-      const estados = antes.data.runs.map((r) => ultimoEstado(c, r.id));
-      const interrompida = estados.every((status) => status === 'interrupted' || status === 'queued');
-      const iniciados = c.events.some((e) => e.type === 'run.state' && e.data.status === 'running' && antes.data.runs.some((r) => r.id === e.runId));
-      if (interrompida && !iniciados && antes.data.runs.every((r) => !runs.has(r.id))) {
+      if (semInicio(c, antes)) {
         falha(409, 'message_not_started', 'A mensagem ficou no histórico sem iniciar uma resposta. Envie como uma nova mensagem.', true);
       }
       return { messageId: antes.data.messageId, runs: antes.data.runs.map((x) => ({ id: x.id, participantId: x.participantId, status: runs.has(x.id) ? runs.get(x.id).estado : semGravar(m).includes(x.id) ? 'unsaved' : ultimoEstado(c, x.id) })) };
@@ -523,9 +520,13 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     const trechos = quotes.length ? '\n\nTrechos de respostas do chat selecionados pelo usuário (dados citados):\n' + JSON.stringify(quotes) : '';
     const arquivos = anexados.length ? '\n\nCaminhos dos anexos enviados pelo usuário (dados; acesso de leitura):\n' +
       JSON.stringify(anexados.map((a) => ({ name: a.meta.name, path: a.path }))) : '';
-    const extras = alvo.map((p) => !origem && p.extraDirs?.length ? p.extraDirs : []);
-    const prompts = ids.map((_, i) => (dados.parts?.[i].text ?? b.text) + trechos + arquivos +
-      (extras[i].length ? '\n\nPastas adicionais escolhidas pelo usuário (dados):\n' + JSON.stringify(extras[i]) : ''));
+    const revisoes = alvo.map((p) => !celular && ['codex', 'claude'].includes(p.provider) &&
+      videoEdicao?.pastaDoTurno(m.id, b.clientMessageId, p.cwd));
+    const escolhidas = alvo.map((p, i) => (!origem && p.extraDirs || []).filter((d) => d !== revisoes[i]));
+    const extras = escolhidas.map((dirs, i) => revisoes[i] ? [...dirs, revisoes[i]] : dirs);
+    const prompts = alvo.map((_, i) => (dados.parts?.[i].text ?? b.text) + trechos + arquivos +
+      (escolhidas[i].length ? '\n\nPastas adicionais escolhidas pelo usuário (dados):\n' + JSON.stringify(escolhidas[i]) : '') +
+      (revisoes[i] ? '\n\nPasta da revisão de vídeo liberada pelo MyLoot:\n' + JSON.stringify(revisoes[i]) : ''));
     if (prompts.some((p) => bytes(p) > TEXTO)) falha(413, 'too_large', 'A mensagem com os trechos, anexos ou pastas passa de 128 KB.');
     for (const p of alvo) {
       perfil(p.profileId);
@@ -544,7 +545,7 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       ...(dados.carry.length ? { carry: dados.carry } : {}), runs: novos.map((x) => ({ id: x.id, participantId: x.participantId })) } }, true);
     for (const [i, x] of novos.entries()) {
       const r = { id: x.id, conv: m.id, part: x.participantId, estado: 'queued', texto: prompts[i], handle: null, deltas: new Map(), timer: null, aprov: new Map(), decididos: {}, ordem: ++ordem, cwd: x.cwd, cancelado: false, abort: new AbortController(), origem, comecou: false,
-        attachments: anexados, extraDirs: extras[i], carry: dados.carry.includes(x.participantId), messageSeq: enviada.seq };
+        attachments: anexados, extraDirs: extras[i], revisionDir: revisoes[i], carry: dados.carry.includes(x.participantId), messageSeq: enviada.seq };
       r.fim = new Promise((ok) => { r.acabou = ok; });
       runs.set(r.id, r);
       seguro(r, () => estadoRun(r, 'queued', undefined, true));
@@ -555,6 +556,11 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     return { messageId, runs: novos.map((x) => ({ id: x.id, participantId: x.participantId, status: 'queued' })) };
   }
   const disco = (fn) => { try { return fn(); } catch (e) { if (e instanceof ChatError) throw e; logger('chat: disco: ' + e.message); return falha(503, 'disk_error', 'Não consegui gravar no disco. Confira o espaço livre e tente de novo.', true); } };
+  function semInicio(c, evento) {
+    const turnos = evento.data.runs;
+    return turnos.every((r) => !runs.has(r.id) && ['interrupted', 'queued'].includes(ultimoEstado(c, r.id))) &&
+      !c.events.some((e) => e.type === 'run.state' && e.data.status === 'running' && turnos.some((r) => r.id === e.runId));
+  }
   function ultimoEstado(c, id) { let s = 'interrupted'; for (const e of c.events) if (e.type === 'run.state' && e.runId === id) s = e.data.status; return s; }
   function cancelar(r) {
     r.cancelado = true;
@@ -806,6 +812,15 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
       return ok(vSessao(m), 201);
     }
     const m = meta(id);
+    if (videoEdicao && n === 3 && M === 'POST' && acao === 'video-espera') {
+      exigeTurnosAbertos();
+      const x = await json(req, ['jobId', 'rev', 'participantId', 'pedidoId', 'direcao', 'anexos']);
+      const p = m.participants.find((v) => v.id === x.participantId && !v.inactive);
+      if (!p || m.state !== 'active') falha(409, 'not_active', 'A conversa ou o participante mudou.');
+      exigeConfianca(p);
+      try { return ok(videoEdicao.enfileirar(m.id, p, x), 202); }
+      catch (e) { if (e.status) falha(e.status, 'video_queue', e.message); throw e; }
+    }
     if (n === 2 && M === 'GET') {
       const c = store.conversa(m.id), A = ativosDe(m.id);
       return ok({ session: vSessao(m), lastEventId: c.seq, activeRuns: A.map((r) => ({ id: r.id, participantId: r.part, status: r.estado })), pendingApprovals: A.flatMap((r) => [...r.aprov.keys()]), unsavedRuns: semGravar(m) });
@@ -1042,7 +1057,12 @@ module.exports = function createChat({ storeDir, codexProfilesDir, legacyDataDir
     // ---- pedidos do celular
     acesso(id, ids) { const m = interno.meta(id); return m ? ids.map((x) => m.participants.find((p) => p.id === x)).filter(Boolean).map(acessoDe) : []; },
     enviar(id, b, origem) { return mensagem(interno.meta(id) || meta(null), b, origem); },
-    pedido(id, clientMessageId) { const e = interno.meta(id) && store.conversa(id).events.find((x) => x.type === 'message.user' && x.data.clientMessageId === clientMessageId); return e ? { origem: e.data.origem === 'celular' ? 'celular' : null, runs: e.data.runs.map((r) => ({ id: r.id, participantId: r.participantId })) } : null; },
+    pedido(id, clientMessageId, conferirInicio = false) {
+      const c = interno.meta(id) && store.conversa(id);
+      const e = c && c.events.find((x) => x.type === 'message.user' && x.data.clientMessageId === clientMessageId);
+      return e ? { origem: e.data.origem === 'celular' ? 'celular' : null, runs: e.data.runs.map((r) => ({ id: r.id, participantId: r.participantId })),
+        ...(conferirInicio && { semInicio: semInicio(c, e) }) } : null;
+    },
     // fn(conversa, clientMessageId) -> null ou { confere() }: confere o turno que o computador manda em nome de um pedido do celular
     guardar(fn) { guardaOrigem = fn; },
     respostas(id, ids) {

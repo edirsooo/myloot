@@ -52,6 +52,9 @@ function fixtures(f, materiais, app, seletor) {
       if (bin !== 'powershell.exe' || args.some((a) => a.includes(opts.env.MYLOOT_PICK_TITLE)) || opts.timeout !== 600000 || !opts.signal) throw new Error('protocolo de seletor');
       return promisify(execFile)(process.execPath, [${JSON.stringify(seletor)}], opts);
     } });
+    const moduloVideo = require.resolve(${JSON.stringify(path.join(app, 'video'))});
+    const criarVideo = require(moduloVideo);
+    require.cache[moduloVideo].exports = (deps) => criarVideo({ ...deps, abrir: (arquivo) => fs.writeFileSync(require('path').join(deps.data, 'mostrar-teste.txt'), arquivo) });
     const fakes = ${JSON.stringify(fakes)};
     https.request = (o, cb) => Object.assign(new EventEmitter(), { end() {
       const d = fakes[o.path?.split('?')[0]];
@@ -186,6 +189,11 @@ async function cdp(tmp) {
     });
   }
   await cmd('Runtime.enable'); await cmd('Page.enable');
+  // a confiança na pasta é pedida numa janela do MyLoot (não no aviso do navegador): a rodada confirma e conta
+  await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `setInterval(() => {
+    const b = [...document.querySelectorAll('#overlay.on .escolha [data-k="s"]')].find((x) => x.textContent.startsWith('Confio'));
+    if (b) { sessionStorage.setItem('ml-teste-confiou', String(Number(sessionStorage.getItem('ml-teste-confiou') || 0) + 1)); b.click(); }
+  }, 60);` });
   const js = async (expression) => {
     const r = await cmd('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
@@ -213,12 +221,28 @@ async function testarRange(rota) {
   assert.equal(invalido.status, 200);
   assert.deepEqual(Buffer.from(await invalido.arrayBuffer()), inteiro);
 }
+// Contêiner mínimo para os testes de estrutura e duração, sem anexos reais.
+function mp4DeTeste() {
+  const caixa = (tipo, corpo) => {
+    const h = Buffer.alloc(8); h.writeUInt32BE(8 + corpo.length); h.write(tipo, 4);
+    return Buffer.concat([h, corpo]);
+  };
+  const mvhd = Buffer.alloc(100);
+  mvhd.writeUInt32BE(1000, 12); mvhd.writeUInt32BE(2000, 16);
+  return Buffer.concat([caixa('ftyp', Buffer.from('isom0000')), caixa('moov', caixa('mvhd', mvhd)), caixa('mdat', Buffer.alloc(4))]);
+}
 async function regressoesServidor(tmp, materiais, app) {
   const resultados = [];
   async function caso(nome, fn) {
     try { await fn(); check(nome); }
     catch (e) { console.error('FALHOU ' + nome + ': ' + e.message); resultados.push(nome); }
   }
+  await caso('11: turno simulado do Codex herdado recebe escrita extra só na pasta da revisão', () => {
+    const teste = spawnSync(process.execPath, ['--test', '--test-name-pattern=Codex herdado só acrescenta',
+      path.join(repo, 'test', 'chat', 'motor32.test.js')], { encoding: 'utf8', windowsHide: true });
+    assert.equal(teste.status, 0, teste.stderr || teste.stdout);
+    assert.match(teste.stdout, /Codex herdado só acrescenta/);
+  });
   await caso('Contrato do Chat, renovação de token e perfis disponíveis', async () => {
     const M = {};
     const chamadas = [];
@@ -312,13 +336,51 @@ async function regressoesServidor(tmp, materiais, app) {
     assert(!v.promptInicial.includes('não incluir.md'));
     assert.match(v.promptInicial, /a menos que a pessoa peça/);
     assert.match(v.promptInicial, /9:16/);
-    const mp4 = Buffer.from('0000ftypTEST');
+    const mp4 = mp4DeTeste();
     fs.writeFileSync(path.join(v.pastaRevisao, 'saida.mp4'), mp4);
     fs.writeFileSync(path.join(v.pastaRevisao, 'estado.json'), JSON.stringify({ rev: 1, estado: 'done' }));
+    const ocupado = path.join(pastaVideo, 'MyLoot-' + job.id.slice(3) + '-v1.mp4');
+    fs.writeFileSync(ocupado, 'arquivo do usuário');
+    const esperado = ocupado.slice(0, -4) + '-2.mp4';
+    await esperar(() => fs.existsSync(esperado));
+    assert.equal(fs.readFileSync(ocupado, 'utf8'), 'arquivo do usuário');
     const [entrega, mesma] = await Promise.all([api(prefixo + '/entregar', { rev: 1 }), api(prefixo + '/entregar', { rev: 1 })]);
     assert.equal(path.dirname(entrega.caminho), pastaVideo);
     assert.equal(entrega.caminho, mesma.caminho);
     assert.deepEqual(fs.readFileSync(entrega.caminho), mp4);
+    assert.equal(entrega.caminho, esperado);
+    const mostrado = path.join(tmp, 'dados', 'mostrar-teste.txt');
+    await api(prefixo + '/abrir', { rev: 1, alvo: 'mostrar-saida' });
+    assert.equal(fs.readFileSync(mostrado, 'utf8'), esperado);
+    fs.renameSync(esperado, esperado + '.movido');
+    await api(prefixo + '/abrir', { rev: 1, alvo: 'mostrar-saida' });
+    assert.equal(fs.readFileSync(mostrado, 'utf8'), path.join(v.pastaRevisao, 'saida.mp4'));
+    assert(!(await api(prefixo)).job.entregasLocais[1]);
+    assert.equal((await api(prefixo + '/entregar', { rev: 1 })).caminho, esperado);
+    const corrigir = (t, tFim) => api(prefixo + '/corrigir', { rev: 1, texto: 'Trecho', modo: 'enfileirar', escopo: 'trecho', t, tFim });
+    for (const [a, b] of [[-1, 1], [0, -1], ['1', 2], [0, '1'], [1, 1], [1, 0.5], [2.06, 3], [0, 2.051]]) await assert.rejects(corrigir(a, b));
+    await corrigir(0, 2.05);
+    const pedir = (escopo, t, tFim) => api(prefixo + '/corrigir', { rev: 1, texto: 'Escopo', modo: 'enfileirar', escopo, t, tFim });
+    assert.equal((await pedir('geral', -1, 200)).t, null);
+    assert.equal((await pedir('instante', 1, 0)).tFim, null);
+    await assert.rejects(pedir('instante', 10, null), /além/);
+    check('F: campos ocultos são ignorados e o instante visível respeita a duração');
+    const outro = Buffer.from(mp4);
+    outro[outro.length - 1] ^= 1;
+    fs.writeFileSync(path.join(v.pastaRevisao, 'saida.mp4'), outro);
+    const novo = ocupado.slice(0, -4) + '-3.mp4';
+    await esperar(() => fs.existsSync(novo));
+    assert.deepEqual(fs.readFileSync(esperado), mp4);
+    assert.deepEqual(fs.readFileSync(novo), outro);
+    await api(prefixo + '/abrir', { rev: 1, alvo: 'mostrar-saida' });
+    assert.equal(fs.readFileSync(mostrado, 'utf8'), novo);
+    const registro = path.join(tmp, 'dados', 'video-jobs', job.id, 'job.json');
+    const legado = JSON.parse(fs.readFileSync(registro));
+    delete legado.entregasOrigem; delete legado.entregasLocais;
+    fs.writeFileSync(registro, JSON.stringify(legado));
+    assert.equal((await api(prefixo + '/entregar', { rev: 1 })).caminho, novo);
+    assert(!fs.existsSync(ocupado.slice(0, -4) + '-4.mp4'));
+    check('D: revisão refeita preserva a cópia anterior e adota MP4 legado idêntico');
     await assert.rejects(api(prefixo + '/entregar', { rev: 2 }), /Revisão inválida/);
   });
   await caso('Caminho com aspas curvas, de rede, só a letra e disco desconectado', async () => {
@@ -351,14 +413,16 @@ async function regressoesServidor(tmp, materiais, app) {
     await api(r + '/turno-chat', { rev: 1, runId });
     await api(r + '/fim-chat', { rev: 1, runId, status: 'completed' });
     assert.equal((await api(r)).estado.semVideo, 'completed');
-    const pronto = (dir, rev) => {
-      fs.writeFileSync(path.join(dir, 'saida.mp4'), '0000ftypTEST');
+    const pronto = async (dir, rev) => {
+      fs.writeFileSync(path.join(dir, 'saida.mp4'), mp4DeTeste());
       fs.writeFileSync(path.join(dir, 'estado.json'), JSON.stringify({ rev, estado: 'done' }));
     };
-    pronto(v.pastaRevisao, 1);
+    await pronto(v.pastaRevisao, 1);
+    await esperar(async () => (await api(r)).estado.saida);
     const pedir = (texto) => api(r + '/corrigir', { texto, escopo: 'geral', rev: 1, modo: 'aplicar_agora' });
     const primeiro = await pedir('Legenda maior');
-    pronto((await api(r + '/iniciar', { pedidoId: primeiro.id })).pastaRevisao, 2);
+    await pronto((await api(r + '/iniciar', { pedidoId: primeiro.id })).pastaRevisao, 2);
+    await esperar(async () => (await api(r)).estado.saida);
     const segundo = await pedir('Outra cor');
     await api(r + '/iniciar', { pedidoId: segundo.id });
     const p = (await api(r)).pedidos.find((x) => x.id === primeiro.id);
@@ -422,6 +486,7 @@ async function regressoesServidor(tmp, materiais, app) {
       assert.deepEqual(espera.donos, [primeira.split('/').pop()]);
       assert.equal(fs.readFileSync(arq, 'utf8'), antes);
       assert.equal((await api(primeira + '/liberar', { clientMessageId: r.clientMessageId })).estado.estado, 'idle');
+      assert.equal((await api(terceira + '/iniciar', {})).fila, 1);
       const andamento = await api(segunda + '/iniciar', {});
       assert(andamento.pastaRevisao);
       const j = andamento.job;
@@ -444,7 +509,241 @@ async function regressoesServidor(tmp, materiais, app) {
       fs.writeFileSync(path.join(r.pastaRevisao, 'estado.json'), JSON.stringify({ rev: 1, estado: 'running' }));
       await api(rota + '/fim-chat', { rev: 1, runId, status: 'completed' });
       assert.equal((await api(rota)).estado.estado, 'running');
+      const antigo = new Date(Date.now() - 120000).toISOString();
+      const estado = path.join(r.pastaRevisao, 'estado.json');
+      const gravar = (mais) => fs.writeFileSync(estado, JSON.stringify({ rev: 1, estado: 'running', atualizadoEm: antigo, ...mais }));
+      gravar({ pid: process.pid, pidMotor: process.pid });
+      assert.equal((await api(rota)).estado.estado, 'running');
+      const batimento = spawnSync(process.execPath, [path.join(app, '_ferramentas', 'video-runner.js'), 'state', '--dir', r.pastaRevisao, '--rev', '1']);
+      assert.equal(batimento.status, 0);
+      const pulso = JSON.parse(fs.readFileSync(estado, 'utf8'));
+      assert.equal(pulso.pid, process.pid); assert.equal(pulso.pidMotor, process.pid); assert.equal(pulso.pidDesde, antigo); assert.equal(pulso.pulsoAvulso, false);
+      check('5: pulso sem --pid conserva o motor declarado e a data de declaração'); assert(Number.isFinite(Date.parse(pulso.atualizadoEm)));
+      gravar({ pid: batimento.pid, pidMotor: process.pid });
+      assert.equal((await api(rota)).estado.estado, 'running');
+      gravar({ pid: batimento.pid, atualizadoEm: new Date().toISOString() });
+      assert.equal((await api(rota)).estado.estado, 'running');
+      gravar({ pid: process.pid, atualizadoEm: '2000-01-01T00:00:00.000Z' });
+      assert.match((await api(rota)).estado.erro, /A IA parou/);
+      check('B: PID encerrado com pulso recente e PID de antes do último boot');
+      gravar({ pid: batimento.pid });
+      assert.match((await api(rota)).estado.erro, /A IA parou/);
+      gravar({});
+      assert.match((await api(rota)).estado.erro, /A IA parou/);
+      fs.writeFileSync(path.join(r.pastaRevisao, 'ultimo.json'), '{}');
+      assert.equal((await api(rota)).estado.estado, 'running');
+      fs.writeFileSync(path.join(r.pastaRevisao, 'saida.mp4'), mp4DeTeste().subarray(0, -3));
+      const falhou = spawnSync(process.execPath, [path.join(app, '_ferramentas', 'video-runner.js'), 'done', '--dir', r.pastaRevisao, '--rev', '1']);
+      assert.equal(falhou.status, 1);
+      assert.match((await api(rota)).estado.erro, /MP4 está incompleto/);
+      fs.writeFileSync(estado, JSON.stringify({ rev: 1, estado: 'done' }));
+      assert.equal((await api(rota)).estado.estado, 'failed');
     } finally { await api(rota + '/cancelar', { rev: 1, confirmado: true }); }
+  });
+  await caso('Fila persistida, envio único sem aba, pasta da revisão e fim do chat sem POST', async () => {
+    const data = path.join(tmp, 'fila-isolada'), base = path.join(data, 'video-jobs');
+    const sid = crypto.randomUUID(), participante = { id: crypto.randomUUID(), profileId: crypto.randomUUID(), cwd: materiais };
+    const jid = 'vj-' + crypto.randomBytes(12).toString('hex'), raiz = path.join(base, jid);
+    const dir = path.join(raiz, 'revisoes', 'rev-001'), arq = path.join(raiz, 'job.json');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(arq, JSON.stringify({ id: jid, titulo: 'Teste', direcao: 'Editar', revisao: 1, pastaTrabalho: materiais, chatSessionId: sid }));
+    const lerJob = () => JSON.parse(fs.readFileSync(arq, 'utf8'));
+    let envios = 0, ocupado = true, texto, arquivoEnviado;
+    const runId = crypto.randomUUID();
+    const chat = { meta: () => ({ id: sid, participants: [participante] }), ativos: () => ocupado ? [{}] : [],
+      pedido: () => null, respostas: () => [{ status: 'completed', gravado: true }],
+      enviar(id, b) { assert.equal(id, sid); envios++; texto = b.text; arquivoEnviado = b.attachments[0]; return { runs: [{ id: runId }] }; } };
+    const criarVideo = require(path.join(app, 'video'));
+    const modulo = criarVideo({ data, root: app, readBody: async () => Buffer.from('{"rev":1}'), chat: () => chat, send: (_, status, d) => d });
+    const video = modulo.interno;
+    const consultar = () => modulo({ method: 'GET', headers: { host: '127.0.0.1:6541' }, socket: { localPort: 6541 } }, {},
+      new URL('http://127.0.0.1:6541/api/video/jobs/' + jid));
+    const anexo = crypto.randomUUID(), x = { jobId: jid, rev: 1, anexos: [anexo], direcao: 'Direção nova' };
+    video.enfileirar(sid, participante, x);
+    video.enfileirar(sid, participante, x);
+    assert.deepEqual(lerJob().esperaVideo.pedido.anexos, [anexo]);
+    assert.equal(video.pastaDoTurno(sid, null, materiais), fs.realpathSync(dir));
+    assert.equal(video.pastaDoTurno(crypto.randomUUID(), null, materiais), null);
+    await pausa(1700);
+    assert.equal(envios, 0);
+    const outroId = 'vj-' + crypto.randomBytes(12).toString('hex'), outra = path.join(base, outroId);
+    fs.mkdirSync(outra);
+    fs.writeFileSync(path.join(outra, 'job.json'), JSON.stringify({ id: outroId, revisao: 1, execucao: { rev: 1, solicitadaEm: new Date().toISOString() } }));
+    assert.equal((await consultar()).fila, 1);
+    fs.writeFileSync(path.join(outra, 'job.json'), JSON.stringify({ id: outroId, revisao: 1, titulo: 'Próxima edição', pastaTrabalho: materiais }));
+    assert.equal((await consultar()).fila, 0);
+    check('E: a posição do pedido guardado muda quando a edição à frente libera a vez');
+    ocupado = false;
+    const estadoFile = path.join(dir, 'estado.json');
+    fs.writeFileSync(estadoFile, JSON.stringify({ rev: 1, estado: 'running' }));
+    await pausa(1600);
+    assert(lerJob().esperaVideo && !lerJob().execucao);
+    fs.renameSync(estadoFile, estadoFile + '.anterior');
+    const enviarNormal = chat.enviar;
+    let semInicio;
+    const instantes = [];
+    for (const code of ['closing', 'queue_full', 'disk_error']) {
+      let chamadas = 0;
+      chat.enviar = (_, b) => {
+        chamadas++; instantes.push(Date.now());
+        if (code === 'disk_error') semInicio = b.clientMessageId;
+        throw Object.assign(new Error('erro simulado'), { code });
+      };
+      await esperar(() => chamadas > 0);
+      assert(lerJob().esperaVideo && !lerJob().execucao && !lerJob().erroFila);
+    }
+    assert(instantes[2] - instantes[1] >= 2900);
+    assert.match((await consultar()).avisoFila, /pedido continua guardado/);
+    const operar = (id, acao) => modulo({ method: 'POST', headers: { host: '127.0.0.1:6541' }, socket: { localPort: 6541 } }, {},
+      new URL(url + '/api/video/jobs/' + id + '/' + acao));
+    assert((await operar(outroId, 'iniciar')).clientMessageId);
+    await operar(outroId, 'cancelar');
+    check('3: recuo crescente avisa, mantém o pedido e deixa a próxima edição começar');
+    chat.pedido = (_, mid) => mid === semInicio ? { semInicio: true, runs: [{ id: crypto.randomUUID() }] } : null;
+    chat.enviar = (id, b) => { assert.notEqual(b.clientMessageId, semInicio); return enviarNormal(id, b); };
+    await esperar(() => lerJob().execucao?.fim === 'completed');
+    assert.equal(envios, 1); assert.equal(arquivoEnviado, anexo);
+    assert(texto.includes('Direção nova'));
+    assert.equal(lerJob().execucao.runId, runId); assert(!lerJob().esperaVideo);
+    const final = fs.readFileSync(arq, 'utf8');
+    await pausa(1700);
+    assert.equal(fs.readFileSync(arq, 'utf8'), final);
+    video.enfileirar(sid, participante, x);
+    const meta = chat.meta;
+    chat.meta = () => null;
+    await esperar(() => lerJob().erroFila);
+    chat.meta = meta;
+    assert.equal(lerJob().erroFila.texto, x.direcao);
+    assert.deepEqual(lerJob().erroFila.pedido.anexos, [anexo]);
+    video.enfileirar(sid, participante, x);
+    assert.equal(lerJob().erroFila.texto, x.direcao);
+    const cancelado = await operar(jid, 'cancelar');
+    assert.equal(cancelado.job.erroFila.texto, x.direcao);
+    assert.deepEqual(cancelado.job.erroFila.pedido.anexos, [anexo]);
+    const ped = { id: 'ped-' + crypto.randomBytes(12).toString('hex'), criadoEm: new Date().toISOString(), status: 'pendente', texto: 'Mover legenda', escopo: 'instante' };
+    fs.writeFileSync(path.join(raiz, 'pedidos.jsonl'), JSON.stringify(ped) + '\n');
+    video.enfileirar(sid, participante, { ...x, direcao: '', pedidoId: ped.id });
+    chat.meta = () => null;
+    await esperar(() => lerJob().erroFila?.emMudancas);
+    assert.equal(lerJob().erroFila.texto, '');
+    assert((await consultar()).pedidos.some((p) => p.id === ped.id && p.status === 'pendente'));
+    const geral = { ...ped, id: 'ped-' + crypto.randomBytes(12).toString('hex'), escopo: 'geral', texto: 'Nova versão' };
+    fs.appendFileSync(path.join(raiz, 'pedidos.jsonl'), JSON.stringify(geral) + '\n');
+    video.enfileirar(sid, participante, { ...x, direcao: '', pedidoId: geral.id });
+    const parado = await operar(jid, 'cancelar');
+    assert.equal(parado.job.erroFila.texto, geral.texto);
+    assert.equal(parado.pedidos.find((p) => p.id === geral.id).status, 'cancelado');
+    chat.meta = meta;
+    check('1 e 4: pedido de ponto fica em Mudanças e Parar devolve direção e anexos da fila');
+    check('A: erro passageiro mantém fila sem reserva, falha definitiva conserva texto e anexo após novo envio');
+    fs.writeFileSync(estadoFile, JSON.stringify({ rev: 1, estado: 'running', atualizadoEm: '2000-01-01' }));
+    const antigo = { ...lerJob(), execucao: null };
+    assert.equal(video.estado(antigo).estado, 'interrompido');
+    assert.equal(video.estado({ ...antigo, chatSessionId: null }).estado, 'interrompido');
+    chat.meta = () => null;
+    assert.equal(video.estado(antigo).estado, 'interrompido');
+    chat.meta = () => { throw new Error('consulta indisponível'); };
+    assert.equal(video.estado(antigo).estado, 'interrompido');
+    fs.writeFileSync(estadoFile, JSON.stringify({ rev: 1, estado: 'interrompido' }));
+    assert.equal(video.estado(antigo).estado, 'interrompido');
+    fs.writeFileSync(estadoFile, JSON.stringify({ rev: 1, estado: 'running', pid: process.pid, atualizadoEm: new Date(Date.now() - 180000).toISOString() }));
+    await esperar(() => video.estado(antigo).estado === 'interrompido');
+    // O processo existe desde antes deste novo registro e continua vivo depois de um pulso longo.
+    fs.writeFileSync(estadoFile, JSON.stringify({ rev: 1, estado: 'running', pid: process.pid, atualizadoEm: new Date().toISOString() }));
+    const agora = Date.now, kill = process.kill;
+    try {
+      Date.now = () => agora() + 120000;
+      assert.equal(video.estado(antigo).estado, 'running');
+      process.kill = () => { throw Object.assign(new Error(), { code: 'EPERM' }); };
+      assert.equal(video.estado(antigo).estado, 'interrompido');
+    } finally { process.kill = kill; Date.now = agora; }
+    const cp = require('node:child_process'), execFile = cp.execFile;
+    const inicio = agora(), pidTeste = 12345678;
+    let relogio = inicio + 120000, consultas = 0;
+    fs.writeFileSync(estadoFile, JSON.stringify({ rev: 1, estado: 'running', pid: pidTeste, atualizadoEm: new Date(inicio).toISOString() }));
+    try {
+      Date.now = () => relogio;
+      process.kill = () => true;
+      cp.execFile = (...args) => {
+        if (++consultas === 1) throw new Error('Consulta indisponível');
+        args.at(-1)(null, new Date(inicio - 5000).toISOString());
+      };
+      assert.equal(video.estado(antigo).estado, 'running');
+      relogio += 11000;
+      assert.equal(video.estado(antigo).estado, 'running');
+      relogio += 30000;
+      assert.equal(video.estado(antigo).estado, 'running'); assert.equal(consultas, 2);
+      relogio += 31000;
+      assert.equal(video.estado(antigo).estado, 'running'); assert.equal(consultas, 3);
+    } finally { cp.execFile = execFile; process.kill = kill; Date.now = agora; }
+    check('6 a 8: consulta que lança pode repetir, conversa ociosa libera o render e identidade válida dura um minuto');
+    check('B: identidade do processo no mesmo boot, motor vivo sem novo quadro e PID com EPERM');
+    check('C: render órfão é liberado sem conversa, na lixeira e com consulta indisponível');
+  });
+  await caso('D: publicação interrompida, três tentativas, retomada manual e adoção no arranque', async () => {
+    const data = path.join(tmp, 'entrega-isolada'), pastaVideo = path.join(tmp, 'cópias de teste');
+    const jid = 'vj-' + crypto.randomBytes(12).toString('hex'), raiz = path.join(data, 'video-jobs', jid);
+    const dir = path.join(raiz, 'revisoes', 'rev-001'), arq = path.join(raiz, 'job.json');
+    const origem = path.join(dir, 'saida.mp4'), bytes = mp4DeTeste();
+    fs.mkdirSync(dir, { recursive: true }); fs.mkdirSync(pastaVideo);
+    const original = { id: jid, revisao: 1, execucao: { rev: 1, fim: 'completed' }, pastaVideo };
+    const escrever = (p, x) => fs.writeFileSync(p, JSON.stringify(x));
+    escrever(arq, original); escrever(path.join(dir, 'estado.json'), { rev: 1, estado: 'done' });
+    fs.writeFileSync(origem, bytes); fs.utimesSync(origem, 100000, 100000);
+    const alvo = path.join(pastaVideo, 'MyLoot-' + jid.slice(3) + '-v1.mp4');
+    const ler = () => JSON.parse(fs.readFileSync(arq));
+    const criar = require(path.join(app, 'video'));
+    let tique;
+    const iniciar = () => {
+      const intervalo = global.setInterval;
+      global.setInterval = (fn) => { tique = fn; return { unref() {} }; };
+      try { return criar({ data, root: app, readBody: async () => Buffer.from('{"rev":1}'), send: (_, status, d) => ({ status, ...d }) }); }
+      finally { global.setInterval = intervalo; }
+    };
+    fs.writeFileSync(alvo, bytes);
+    const h = iniciar(); tique();
+    await esperar(() => ler().entregasLocais?.[1] === alvo);
+    assert.deepEqual(fs.readdirSync(pastaVideo), [path.basename(alvo)]);
+    const novo = Buffer.from(bytes); novo[novo.length - 1] ^= 1;
+    fs.writeFileSync(origem, novo); fs.utimesSync(origem, 100000, 100000);
+    const copiar = fs.promises.copyFile, nomeNovo = alvo.slice(0, -4) + '-2.mp4';
+    let tentativas = 0;
+    fs.promises.copyFile = async (de, para, ...mais) => {
+      if (de !== origem) return copiar(de, para, ...mais);
+      tentativas++;
+      assert.equal(ler().parciais[1].nome, path.basename(para));
+      assert(para.endsWith('.parcial'));
+      fs.writeFileSync(para, novo.subarray(0, 4));
+      assert(!fs.existsSync(nomeNovo));
+      throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+    };
+    const agora = Date.now;
+    try {
+      for (let i = 1; i <= 4; i++) {
+        Date.now = () => agora() + i * 61000;
+        tique();
+        if (i < 4) await esperar(() => ler().falhasEntrega?.[1].tentativas === i);
+      }
+      assert.equal(tentativas, 3);
+      assert.match(ler().falhasEntrega[1].mensagem, /espaço livre/);
+      assert.deepEqual(fs.readdirSync(pastaVideo), [path.basename(alvo)]);
+    } finally { Date.now = agora; fs.promises.copyFile = copiar; }
+    const resposta = await h({ method: 'POST', headers: { host: '127.0.0.1:6541' }, socket: { localPort: 6541 } }, {},
+      new URL(url + '/api/video/jobs/' + jid + '/entregar'));
+    assert.equal(resposta.caminho, nomeNovo);
+    assert(!ler().falhasEntrega[1]); assert.deepEqual(fs.readFileSync(nomeNovo), novo);
+    assert.deepEqual(fs.readFileSync(alvo), bytes);
+    const sobra = '.myloot-' + crypto.randomUUID() + '.parcial', alheio = '.myloot-' + crypto.randomUUID() + '.parcial';
+    for (const nome of [sobra, alheio]) fs.writeFileSync(path.join(pastaVideo, nome), 'preservar');
+    const info = fs.statSync(path.join(pastaVideo, sobra), { bigint: true });
+    escrever(arq, { ...original, entregasLocais: { 1: nomeNovo },
+      parciais: { 1: { nome: sobra, dev: String(info.dev), ino: String(info.ino), criado: String(info.birthtimeNs) } } });
+    fs.renameSync(nomeNovo, nomeNovo + '.movido');
+    iniciar(); tique(); await pausa(250);
+    assert(!fs.existsSync(path.join(pastaVideo, sobra)));
+    assert.equal(fs.readFileSync(path.join(pastaVideo, alheio), 'utf8'), 'preservar');
+    assert(!fs.existsSync(nomeNovo)); assert(!ler().entregasOrigem);
+    check('9 e 10: arranque respeita entrega legada movida e limpa apenas o parcial registrado');
   });
   await caso('localhost orienta abrir pelo mesmo endereço do Chat', async () => {
     const r = await new Promise((resolve, reject) => {
@@ -527,9 +826,15 @@ async function main() {
   assert(!originais.some((nome) => nome.endsWith('.part')));
   assert(originais.some((nome) => /vazio\.md\.incompleto$/.test(nome)));
   check('Trello e Notion simulados, renovação após 403, cópia sem sobrescrever, tipos de anexo e download incompleto');
-  const mp4 = path.join(app, 'exemplos', 'guias', '07 - Guia - IA na prática.mp4');
-  const encontrarMp4 = (dir) => fs.readdirSync(dir, { recursive: true }).find((f) => f.endsWith('.mp4'));
-  const filme = fs.existsSync(mp4) ? mp4 : path.join(app, 'exemplos', encontrarMp4(path.join(app, 'exemplos')));
+  const filme = path.join(tmp, 'teste.mp4');
+  const exemplos = path.join(app, 'exemplos');
+  const relativo = fs.readdirSync(exemplos, { recursive: true }).find((f) => f.endsWith('.mp4'));
+  const nomeMiniatura = path.basename(relativo);
+  const miniatura = fs.readFileSync(path.join(exemplos, relativo));
+  // O ajudante leve acrescenta o nome após a última caixa do clipe sintético.
+  const nomeEmBytes = Buffer.from(nomeMiniatura);
+  assert(miniatura.subarray(-nomeEmBytes.length).equals(nomeEmBytes));
+  fs.writeFileSync(filme, miniatura.subarray(0, -nomeEmBytes.length));
   const rota = '/api/video/jobs/' + d.job.id;
 
   const stream = await fetch(url + rota + '/stream');
@@ -700,6 +1005,7 @@ async function main() {
       fs.writeFileSync(falharChat, 'falhar');
       await enviarCaixa('Iniciar pela narração.');
       await esperar(() => partida('aviso', 'Modelo simulado indisponível'));
+      assert(Number(await js("sessionStorage.getItem('ml-teste-confiou')")) >= 1, 'A confiança na pasta deve ser pedida na janela do MyLoot.');
       const falhou = (await api('/api/video/jobs')).jobs.find((x) => x.titulo === 'Página de teste' && x.id !== d.job.id);
       await esperar(async () => (await api('/api/video/jobs/' + falhou.id)).estado.estado === 'idle');
       fs.renameSync(falharChat, falharChat + '-simulada');
@@ -742,7 +1048,22 @@ async function main() {
       assert.equal((await api(jrota + '/cancelar', { rev: 2 })).estado.estado, 'parando');
       await cmd('Page.reload');
       await esperar(() => partida('estado', 'Cancelado'));
-      if (compositor) await enviarCaixa('Mensagem extra simulada');
+      if (compositor) {
+        const registro = path.join(data, 'video-jobs', j.id, 'job.json');
+        const job = JSON.parse(fs.readFileSync(registro));
+        job.erroFila = { id: crypto.randomUUID(), texto: 'Mensagem extra simulada', mensagem: 'Falha anterior', pedido: { anexos: [] } };
+        fs.writeFileSync(registro, JSON.stringify(job));
+        await esperar(() => js("document.querySelector('[data-v=caixa] textarea').value === 'Mensagem extra simulada'"));
+        await js('window.__antesDoReenvio = true'); await cmd('Page.reload');
+        await esperar(() => js("!window.__antesDoReenvio && document.querySelector('[data-v=caixa] textarea')?.value === 'Mensagem extra simulada'"));
+        await enviarCaixa('Mensagem extra simulada');
+        await esperar(async () => !(await api(jrota)).job.erroFila);
+        await js('window.__depoisDoReenvio = true'); await cmd('Page.reload');
+        await esperar(() => js("!window.__depoisDoReenvio && document.querySelector('[data-v=caixa] textarea') && document.querySelector('[data-v=estado]')?.textContent.includes('v3')"));
+        assert.equal(await js("document.querySelector('[data-v=caixa] textarea').value"), '');
+        assert(!await partida('statusIA', 'Falha anterior'));
+        check('2: pedido recuperado, reaberto e reenviado sai da caixa e do status');
+      }
       else {
         await set('mensagem', 'Mensagem extra simulada');
         await js("document.querySelector('[data-v=extra]').requestSubmit()");
@@ -758,13 +1079,66 @@ async function main() {
       await click('cancel');
       await esperar(async () => (await api(jrota)).estado.estado === 'cancelled');
       await esperar(() => partida('passo', 'Você parou a versão 3.'));
+      if (compositor) {
+        const arquivo = path.join(data, 'video-jobs', j.id, 'job.json');
+        const alterar = (fn) => { const registro = JSON.parse(fs.readFileSync(arquivo)); fn(registro); fs.writeFileSync(arquivo, JSON.stringify(registro)); };
+        const caixa = "document.querySelector('[data-v=caixa] textarea')";
+        await js(caixa + ".value = 'Rascunho atual'");
+        const dono = (await api('/api/video/jobs', { direcao: 'Manter a fila ocupada' })).job.id;
+        await api('/api/video/jobs/' + dono + '/iniciar', {});
+        alterar((r) => { r.esperaVideo = { pedido: { rev: 3 } }; });
+        await esperar(() => partida('statusIA', '1 edição à frente'));
+        await api('/api/video/jobs/' + dono + '/cancelar', { rev: 1 });
+        const falha = { id: crypto.randomUUID(), mensagem: 'A IA da edição mudou.', pedido: { direcao: 'Pedido guardado', anexos: [crypto.randomUUID()] } };
+        alterar((r) => { delete r.esperaVideo; r.erroFila = falha; });
+        await esperar(() => partida('statusIA', 'A IA da edição mudou'));
+        assert.equal(await js(caixa + '.value'), 'Rascunho atual');
+        await click('recuperarFila');
+        assert.equal(await js(caixa + '.value'), 'Rascunho atual\n\nPedido guardado');
+        await esperar(() => partida('caixa', 'Anexo do pedido'));
+        await click('confirmarFila'); await esperar(async () => !(await api(jrota)).job.erroFila);
+        const anterior = path.join(data, 'video-jobs', d.job.id, 'job.json');
+        const semRascunho = JSON.parse(fs.readFileSync(anterior));
+        semRascunho.erroFila = { ...falha, id: crypto.randomUUID(), texto: 'Pedido devolvido automaticamente' };
+        fs.writeFileSync(anterior, JSON.stringify(semRascunho));
+        await js("document.querySelector('[data-job=\"" + d.job.id + "\"]').click()");
+        await esperar(() => js(caixa + ".value === 'Pedido devolvido automaticamente'"));
+        assert(await partida('caixa', 'Anexo do pedido'));
+        check('Chrome A/E: posição na tela e recuperação de texto e anexo preservando o rascunho');
+      }
       check('Chrome: erro de confiança no formato real, rejeição libera a fila, cancelamento após reload e mensagem que cria versão nova');
       await js("document.querySelector('[data-job=\"" + d.job.id + "\"]').click()");
       await esperar(() => tem('saida', '2'));
       await select('saida', '2');
       await esperar(() => js("document.querySelector('[data-v=player]').readyState >= 2"));
-      await js("document.querySelector('[data-v=player]').currentTime = 0.25");
-      await esperar(() => js("!document.querySelector('[data-v=player]').seeking"));
+      // tira de quadros: clicar num quadro leva o player ao instante e marca o início do pedido
+      await esperar(() => js("document.querySelectorAll('[data-v=tira] button canvas').length >= 4 && !document.querySelector('[data-v=tira]').hidden"));
+      assert(await js("[...document.querySelectorAll('[data-v=tira] canvas')].every(c => c.width > 1 && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(x => x > 0))"), 'Os quadros da tira devem ter imagem.');
+      await select('escopo', 'geral');
+      await select('saida', '1'); await select('saida', '2');
+      await esperar(() => js("document.querySelectorAll('[data-v=tira] button').length >= 4"));
+      assert(await js("document.querySelector('[data-v=tira]').hidden && document.querySelector('[data-v=dicaPonto]').hidden"));
+      await select('escopo', 'trecho'); await set('tf', '0.01');
+      await js("document.querySelectorAll('[data-v=tira] button')[2].click()");
+      assert.equal(await js("document.querySelector('[data-v=tf]').value"), '');
+      await select('escopo', 'instante');
+      check('12 e 13: troca de versão respeita escopo geral e novo início limpa fim vencido');
+      const alvoTira = await js("(() => { const b = document.querySelectorAll('[data-v=tira] button')[1]; b.click(); return Number(b.dataset.t); })()");
+      await esperar(() => js(`(() => { const p = document.querySelector('[data-v=player]'); return !p.seeking && p.paused && Math.abs(p.currentTime - ${alvoTira}) < 0.05 && Math.abs(Number(document.querySelector('[data-v=t]').value) - ${alvoTira}) < 0.05 && !document.querySelector('[data-v=ponto]').hidden && document.querySelectorAll('[data-v=tira] button.on').length === 1; })()`));
+      assert(await js("document.querySelector('[data-v=correcoes]').open"), 'Clicar num quadro abre o pedido de mudança.');
+      await print('tira-de-quadros-1440');
+      // o pedido de mudança que ainda está sendo escrito volta depois de recarregar
+      await js("(() => { const n = document.querySelector('[data-v=pedido]'); n.value = 'Mudança ainda em rascunho'; n.dispatchEvent(new Event('input', { bubbles: true })); })()");
+      await esperar(() => js(`JSON.parse(localStorage.getItem('ml-video-rascunho') || '{}')[${JSON.stringify(d.job.id)}]?.ponto?.texto === 'Mudança ainda em rascunho'`));
+      await cmd('Page.reload');
+      await esperar(() => js(`document.querySelector('[data-v=pedido]')?.value === 'Mudança ainda em rascunho' && document.querySelector('[data-v=correcoes]').open && Math.abs(Number(document.querySelector('[data-v=t]').value) - ${alvoTira}) < 0.05`));
+      await esperar(() => tem('saida', '2')); await select('saida', '2');
+      await esperar(() => js("document.querySelector('[data-v=player]').readyState >= 2"));
+      await set('t', '40'); await click('enfileirar');
+      await esperar(() => partida('aviso', 'Escolha um ponto dentro do vídeo'));
+      // o aviso deixa o foco no campo do instante; quem mexe no player tira o foco de lá
+      await js("document.activeElement.blur(); document.querySelector('[data-v=player]').currentTime = 0.25");
+      await esperar(() => js("!document.querySelector('[data-v=player]').seeking && Math.abs(Number(document.querySelector('[data-v=t]').value) - 0.25) < 0.05"));
       await set('pedido', 'Ajustar este instante do MP4.');
       await click('enfileirar');
       await esperar(() => partida('pedidos', 'Ajustar este instante do MP4.'));
@@ -781,9 +1155,20 @@ async function main() {
           }
         }
       }
+      const registro = path.join(data, 'video-jobs', d.job.id, 'job.json'), legado = JSON.parse(fs.readFileSync(registro));
+      legado.pastaVideo = materiais;
+      legado.falhasEntrega = { 2: { tentativas: 3, mensagem: 'Confira o espaço livre no disco.' } };
+      fs.writeFileSync(registro, JSON.stringify(legado));
+      await esperar(() => partida('passo', 'Confira o espaço livre'));
+      await js("[...document.querySelectorAll('[data-v=passo] button')].find(b => b.textContent === 'Tentar copiar novamente').click()");
+      await esperar(async () => !!(await api(rota)).job.entregasLocais?.[2]);
+      check('Chrome D: aviso de falha e nova tentativa de cópia pela tela');
       assert.deepEqual(b.erros, []);
       check('Chrome: Trello e Notion, chat simulado, prévia, congelar, parar e refazer, seek e correção pós-render. Zero exceções JS.');
       check(compositor ? 'Chrome: envio pela caixa compartilhada' : 'Chrome: envio pelo formulário simples de reserva');
+    } catch (erro) {
+      console.error('Painel de vídeo:', await b.js("['aviso', 'estado', 'statusIA'].map(n => document.querySelector('[data-v=' + n + ']')?.textContent).join(' | ')").catch(() => ''), b.erros);
+      throw erro;
     } finally { await b.fechar(); }
   }
 }

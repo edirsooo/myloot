@@ -24,6 +24,8 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 
 ![Escolha do mascote nas configurações](docs/site/telas/mascote.webp)
 
+**3.3.1 · Edição de vídeo revisada.** Tira de quadros para escolher o instante exato de uma mudança, pedido da fila guardado mesmo com a tela fechada, vídeo pronto copiado para a sua pasta sem sobrescrever nada e janela de confiança na pasta dentro do app.
+
 ## Novidades da 3.2
 
 - **Chat com uma caixa só.** IA, modelo, esforço, velocidade e permissão num botão. Anexos, microfone e voz ao vivo ao lado.
@@ -51,7 +53,7 @@ Dois visuais, oito temas prontos, cores independentes para claro e escuro e opç
 2. **Windows** · Abra [Instalar.bat](Instalar.bat). **macOS** · Clique com o botão direito em [Instalar.command](Instalar.command) → **Abrir** → **Abrir**. **Linux** · Na pasta extraída, execute `sh instalar.sh`.
 3. Nas próximas vezes, abra pelo atalho. No Windows, o baú perto do relógio permite reabrir a janela ou desligar o app.
 
-[Vídeo de instalação no Windows](docs/video/myloot-como-instalar.mp4). O MyLoot foi testado no Windows 11. As funções novas ainda precisam de validação em macOS, Linux e num celular físico.
+[Vídeo de instalação no Windows](docs/video/myloot-como-instalar.mp4) · [Apresentação da 3.3 em vídeo](https://myloot.prestesdesign.com.br/#video). O MyLoot foi testado no Windows 11. As funções novas ainda precisam de validação em macOS, Linux e num celular físico.
 
 ## Já usa a 2.x? Como passar para a 3.0
 

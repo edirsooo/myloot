@@ -1,12 +1,19 @@
 {
-  "versao": "3.3.0",
-  "data": "2026-11-30",
+  "versao": "3.3.1",
+  "data": "2026-12-01",
   "novidades": [
+    "🎞️ Edição de vídeo: abaixo do vídeo pronto aparece uma tira de quadros. Clique num quadro, ou pause no ponto certo, e o pedido de mudança já sai com o instante e a miniatura",
+    "🛟 O pedido que espera na fila fica guardado: sai mesmo com a tela fechada e, se algo falhar ou você parar, o texto e os anexos voltam para a caixa",
+    "📁 O vídeo pronto é copiado para a sua pasta sem depender da tela aberta e sem sobrescrever nada. Se a cópia falhar, o MyLoot avisa e deixa tentar de novo",
+    "🔓 Edição que ficava presa em “rodando” quando a IA parava agora libera a fila sozinha",
+    "🪟 A pergunta de confiança na pasta virou uma janela do MyLoot, no meio da tela, com o caminho em destaque"
+  ],
+  "historico": {
+    "3.3.0": [
     "🐾 36 mascotes novos: quatro opções a mais para Claude, GPT, Gemini, Pinguim, Coruja e Slime, e três turmas novas (Gato, Cachorro e Coelho). Os antigos continuam, e a sua escolha também",
     "💬 O mascote agora anda por cima da caixa de escrever, sobe nas mensagens, nos cartões e nas pastas do Chat e da Edição de vídeo, e não some mais atrás deles",
     "👀 Parado na frente de um texto ou botão, ele procura outro lugar. Se não houver, fica transparente para você ler"
-  ],
-  "historico": {
+    ],
     "3.2.0": [
     "💬 Chat com uma caixa só: anexos, microfone e um botão com a IA, o modelo e o esforço. O menu tem busca, favoritos, velocidade e permissão",
     "🏷️ Use @ para pedir coisas diferentes ao Claude, ao Codex e ao Antigravity na mesma mensagem",

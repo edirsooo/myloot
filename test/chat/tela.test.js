@@ -14,7 +14,6 @@ const porta = async (de) => { for (let p = de; p < 6900; p++) if (await livre(p)
 let srv, nav, ws, seq = 0, sess;
 const pend = new Map();
 const jsErrors = [];
-const dialogs = [];
 const cmd = (method, params = {}, sessionId = sess) => new Promise((ok, no) => { const id = ++seq; pend.set(id, { ok, no }); ws.send(JSON.stringify({ id, method, params, sessionId })); });
 async function js(expr) {
   const r = await cmd('Runtime.evaluate', { expression: '(async () => { ' + expr + ' })()', awaitPromise: true, returnByValue: true });
@@ -78,7 +77,6 @@ before(async () => {
   ws.onmessage = (m) => {
     const o = JSON.parse(m.data), e = pend.get(o.id);
     if (o.method === 'Runtime.exceptionThrown' && o.sessionId === sess) jsErrors.push(o.params.exceptionDetails.exception?.description || o.params.exceptionDetails.text);
-    if (o.method === 'Page.javascriptDialogOpening' && o.sessionId === sess) dialogs.push(o.params);
     if (!e) return;
     pend.delete(o.id); if (o.error) e.no(new Error(o.error.message)); else e.ok(o.result);
   };
@@ -142,10 +140,9 @@ test('INT edição de vídeo pede confiança, acompanha o turno e reabre a mesma
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     const enviar = document.querySelector('[data-v=caixa] .cx-enviar') || document.querySelector('[data-v=comecar]');
     setTimeout(() => enviar.click(), 0);`);
-  const dialog = await ate(() => dialogs.shift(), 30000);
-  assert.match(dialog.message, /confia nos arquivos/);
-  assert.match(dialog.message, /int-video & edição/);
-  await cmd('Page.handleJavaScriptDialog', { accept: true });
+  await quando("document.querySelector('#overlay.on .escolha-caminhos code')", 30000);
+  assert.equal(await js("return document.querySelector('#overlay.on .escolha-caminhos code').textContent"), cwd);
+  await clica('Confio nesta pasta');
   await quando('document.querySelector("[data-v=chat]")?.textContent.includes("Recebi:")', 30000);
   const idEdicao = await js('return localStorage.getItem("ml-video-edicao") || document.querySelector("[data-v=jobs]")?.value;');
   assert.ok(idEdicao);

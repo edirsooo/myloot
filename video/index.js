@@ -22,13 +22,10 @@ function falha(msg, status = 400) {
 function texto(s, max) {
   return typeof s === 'string' ? s.trim().slice(0, max) : '';
 }
-function mp4(dir) {
-  const file = arquivoReal(dir, 'saida.mp4');
-  if (!file) return null;
-  const fd = fs.openSync(file, 'r'), h = Buffer.alloc(12);
-  try { return fs.readSync(fd, h, 0, 12, 0) === 12 && h.toString('ascii', 4, 8) === 'ftyp' ? file : null; }
-  finally { fs.closeSync(fd); }
-}
+const { inspecionar, ESTABILIDADE } = require('./mp4');
+const mp4 = (dir) => inspecionar(dir)?.arquivo;
+const opcoesFila = (p) => [p.profileId, p.modeId, p.modelId, p.effort, p.speed, !!p.ultracode, p.extraDirs || []];
+const FINS_CHAT = new Set(['completed', 'cancelled', 'failed', 'interrupted']);
 module.exports = function video(deps) {
   const { data, root, settings, readSecrets, send, readBody, serveFile, abrir } = deps;
   const fontes = require('./fontes')(deps);
@@ -47,7 +44,21 @@ module.exports = function video(deps) {
   const entregando = new Map();
   const seletor = criarSeletor();
   const filaDeEspera = new Map();
+  const esperasSalvas = new Set();
+  const recuos = new Map();
+  function adiar(j) {
+    const n = (recuos.get(j.id)?.n || 0) + 1;
+    recuos.set(j.id, { n, tentarEm: agoraMs() + Math.min(60000, 1500 * 2 ** Math.min(6, n - 1)) });
+  }
+  const porConversa = new Map();
+  function vinculo(j) {
+    if (!j.chatSessionId) return;
+    if (!porConversa.has(j.chatSessionId)) porConversa.set(j.chatSessionId, new Set());
+    porConversa.get(j.chatSessionId).add(j.id);
+  }
   const agoraMs = () => Date.now();
+  const acompanhadas = new Map();
+  const acompanhar = (j, rev = j.revisao) => acompanhadas.set(j.id + ':' + rev, { jid: j.id, rev });
   let timer;
 
   function gravar(j) {
@@ -73,14 +84,56 @@ module.exports = function video(deps) {
     return { id: j.id, titulo: j.titulo, revisao: j.revisao, atualizadoEm: j.atualizadoEm, criadoEm: j.criadoEm,
       pastaTrabalho: j.pastaTrabalho, pastaDoUsuario: !!(j.pastaVideo || j.pastaMateriais) };
   }
+  // O Windows pode entregar o mesmo número a outro processo ainda neste boot.
+  // Consulta fora do polling síncrono e renova a identidade mesmo quando o PID segue respondendo.
+  const nascimentos = new Map();
+  function motorVivo(pid, declaradoEm) {
+    if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 2147483647) return false;
+    try { process.kill(pid, 0); } catch { return false; }
+    if (declaradoEm < Date.now() - require('os').uptime() * 1000 - 1000) return false;
+    const anterior = nascimentos.get(pid);
+    if (!anterior || Date.now() >= anterior.ate) {
+      const entrada = { inicio: anterior?.inicio, ate: Infinity };
+      nascimentos.set(pid, entrada);
+      const win = process.platform === 'win32';
+      const args = win ? ['-NoProfile', '-NonInteractive', '-Command',
+        '(Get-Process -Id ' + pid + ' -ErrorAction Stop).StartTime.ToUniversalTime().ToString("o")'] :
+        ['-p', String(pid), '-o', 'lstart='];
+      const concluir = (erro, stdout) => {
+        const inicio = erro ? NaN : Date.parse(stdout.trim());
+        if (Number.isFinite(inicio)) entrada.inicio = inicio;
+        const validade = Number.isFinite(inicio) ? 60000 : 10000;
+        entrada.ate = Date.now() + validade;
+        setTimeout(() => { if (nascimentos.get(pid) === entrada) nascimentos.delete(pid); }, validade + 5000).unref();
+      };
+      try {
+        require('child_process').execFile(win ? 'powershell.exe' : 'ps', args,
+          { windowsHide: true, timeout: 5000, env: { ...process.env, LC_ALL: 'C' } }, concluir);
+      } catch (erro) { concluir(erro); }
+    }
+    const inicio = nascimentos.get(pid).inicio;
+    return inicio === undefined || inicio <= declaradoEm;
+  }
   function estado(j, rev = j.revisao) {
     const dir = revisao(j, rev);
     const runtime = ler(path.join(dir, 'estado.json'), 16384);
     const exec = j.execucao;
     const iniciou = exec?.rev === rev && (exec.runId || (!exec.liberadaEm && agoraMs() - Date.parse(exec.solicitadaEm) < PRAZO_RESERVA));
     const cancelamento = ler(path.join(dir, 'cancelar.json'), 1024);
-    const cancelado = cancelamento && (cancelamento.confirmado || (!j.chatSessionId && runtime?.rev === rev && runtime.estado === 'cancelled'));
-    const valido = runtime?.rev === rev && ['running', 'done', 'failed', 'cancelled'].includes(runtime.estado);
+    const valido = runtime?.rev === rev && ['running', 'done', 'failed', 'cancelled', 'interrompido'].includes(runtime.estado);
+    let semConversa = !j.chatSessionId, ativos = false;
+    if (!semConversa && (runtime?.estado === 'running' || cancelamento || exec?.fim)) {
+      try {
+        const chat = deps.chat?.();
+        semConversa = !chat?.meta(j.chatSessionId);
+        ativos = !semConversa && !!chat.ativos(j.chatSessionId)?.length;
+      } catch { semConversa = true; }
+    }
+    const conversaTerminou = exec?.rev === rev && !!exec.fim &&
+      !(j.turnosExtras || []).some((x) => x.rev === rev && !x.fim) && !ativos;
+    const cancelado = cancelamento && (cancelamento.confirmado ||
+      (runtime?.rev === rev && ['cancelled', 'interrompido'].includes(runtime.estado) && (semConversa || conversaTerminou)) ||
+      (conversaTerminou && (!valido || runtime.estado !== 'running')));
     let nome = valido ? runtime.estado : iniciou ? 'aguardando' : 'idle';
     if (cancelamento) nome = cancelado ? 'cancelled' : 'parando';
     let erro = valido ? texto(runtime.erro, 500) : '', semVideo = false;
@@ -89,10 +142,21 @@ module.exports = function video(deps) {
       semVideo = nome === 'failed';
       erro = nome === 'failed' ? 'A conversa terminou sem publicar o MP4. Confira a resposta da IA antes de refazer.' : '';
     }
-    const saida = nome === 'done' && mp4(dir);
-    if (nome === 'done' && !saida) { nome = 'failed'; erro = 'O render terminou sem entregar um MP4 válido.'; }
-    if (nome === 'running' && Number.isInteger(runtime.pid) && runtime.pid > 0 && agoraMs() - Date.parse(runtime.atualizadoEm) > 90000) {
-      try { process.kill(runtime.pid, 0); } catch (e) { if (e.code === 'ESRCH') nome = 'interrompido'; }
+    const filme = nome === 'done' && inspecionar(dir);
+    if (nome === 'done' && !filme) {
+      nome = 'failed'; erro = 'O MP4 está incompleto ou inválido. Finalize o arquivo e peça de novo.';
+    } else if (filme && agoraMs() - filme.mtime < ESTABILIDADE) nome = 'running';
+    const saida = nome === 'done' && filme;
+    const ociosa = !ativos && ![exec, ...(j.turnosExtras || [])].some((t) => t?.rev === rev && !t.fim && t.runId);
+    if ((nome === 'running' || nome === 'parando') && runtime?.rev === rev && runtime.estado === 'running' && (conversaTerminou || semConversa || ociosa)) {
+      const pids = runtime.pulsoAvulso ? [] : [runtime.pid, runtime.pidMotor].filter((p) => Number.isSafeInteger(p) && p > 0);
+      const modificado = (nome) => fs.statSync(path.join(dir, nome), { throwIfNoEntry: false })?.mtimeMs || 0;
+      const declaradoEm = Date.parse(runtime.atualizadoEm) || modificado('estado.json');
+      const pulso = Math.max(declaradoEm, modificado('ultimo.json'));
+      if (agoraMs() - pulso > 90000 && !pids.some((pid) => motorVivo(pid, Date.parse(runtime.pidDesde) || declaradoEm))) {
+        nome = cancelamento ? 'cancelled' : conversaTerminou ? 'failed' : 'interrompido';
+        if (!cancelamento) erro = 'A IA parou antes de terminar o vídeo. Peça de novo ou continue na conversa.';
+      }
     }
     return {
       ...(semVideo ? { semVideo: exec.fim } : {}), // a conversa acabou e nenhum render começou: dá para continuar na mesma versão
@@ -131,7 +195,11 @@ module.exports = function video(deps) {
   }
   function vista(j) {
     return {
-      job: j, estado: estado(j), ultimo: quadro(j)?.meta || null, pedidos: pedidosDe(j),
+      job: { ...j, ...(j.entregasLocais && { entregasLocais: Object.fromEntries(Object.entries(j.entregasLocais).filter(([rev]) => copiaLocal(j, rev))) }) }, estado: estado(j), ultimo: quadro(j)?.meta || null, pedidos: pedidosDe(j),
+      ...(j.esperaVideo && { fila: posicaoFila(j).fila, ...(recuos.get(j.id)?.n >= 3 && {
+        avisoFila: 'Ainda não consegui enviar. Seu pedido continua guardado e vou tentar novamente.'
+      }) }),
+      erroEntrega: (falhasEntrega.get(j.id + ':' + j.revisao) || j.falhasEntrega?.[j.revisao])?.mensagem,
       anexos: ler(path.join(pastaJob(j), 'originais', 'manifesto.json')) || [],
       contexto: ler(path.join(pastaJob(j), 'contexto.json')),
       entregas: revisoesSalvas(j).filter((n) => /^rev-\d+$/.test(n))
@@ -238,10 +306,8 @@ module.exports = function video(deps) {
       'Os arquivos originais e links estão no manifesto ' + path.join(originais, 'manifesto.json') + '.',
       j.skill ? 'Leia e use a skill selecionada em ' + j.skill.caminho : '',
       'Entregue nesta revisão: ' + path.join(d, 'saida.mp4') + '. Preserve as entregas anteriores. Gere em nome provisório e renomeie depois de fechar o arquivo.',
-      j.pastaVideo ? 'Depois de fechar o MP4, deixe também uma cópia na pasta do vídeo (' +
-        JSON.stringify(saidaNaPastaVideo(j, j.revisao)) + '), sem sobrescrever nenhum arquivo que já esteja lá. Se não puder copiar, preserve o MP4 da revisão e siga com o runner.' : '',
       'Para atualizar o painel enquanto renderiza, publique quadros JPEG, PNG ou WebP de até 960 px e 2 MB, no máximo 2 vezes/s, via ' + prefixo + ' frame' + comando + ' --arquivo "<quadro>" --t <segundos>.',
-      'Use ' + prefixo + ' state' + comando + ' --progresso <0 a 1> --t <segundos> durante a geração, ' + prefixo + ' done' + comando + ' ao finalizar ou fail para erro. Pare se aparecer cancelar.json na pasta da revisão.',
+      'Use ' + prefixo + ' state' + comando + ' --progresso <0 a 1> --t <segundos> durante a geração (ao iniciar um render externo, informe --pid <PID do motor que continua renderizando>), ' + prefixo + ' done' + comando + ' ao finalizar ou fail para erro. Pare se aparecer cancelar.json na pasta da revisão.',
       'Pedidos aguardando ficam em ' + diarioDe(j) + '. Depois de aplicar o pedido nesta revisão, marque com ' + prefixo + ' feito' + comando + ' ' + (ped?.id || '<id-do-pedido>') + ' "<resumo>".',
       portao && fs.existsSync(portao) ? 'Passe o render pesado pelo portão: python "' + portao + '" rodar --nome "MyLoot vídeo" -- <comando>. Publique os quadros também no MyLoot.' : '',
     ].filter(Boolean).join('\n\n');
@@ -304,37 +370,123 @@ module.exports = function video(deps) {
     } finally { preparando.delete(j.id); }
     return vista(j);
   }
+  function assinatura(j, rev) {
+    const arquivo = arquivoReal(revisao(j, rev), 'saida.mp4');
+    const st = arquivo && fs.statSync(arquivo, { throwIfNoEntry: false });
+    return st ? [st.size, st.mtimeMs, st.ctimeMs, st.ino].join(':') : null;
+  }
+  function copiaLocal(j, rev) {
+    const alvo = j.entregasLocais?.[rev];
+    if (!alvo || !j.pastaVideo || path.dirname(alvo) !== j.pastaVideo ||
+        (j.entregasOrigem?.[rev] !== undefined && j.entregasOrigem[rev] !== assinatura(j, rev))) return null;
+    return materiais.verificar(alvo, true, true).ok ? alvo : null;
+  }
+  async function hashArquivo(arquivo) {
+    const hash = crypto.createHash('sha256');
+    for await (const parte of fs.createReadStream(arquivo)) hash.update(parte);
+    return hash.digest('hex');
+  }
+  async function publicar(parcial, destino) {
+    try { await fs.promises.link(parcial, destino); }
+    catch (e) {
+      if (e.code === 'EEXIST' || process.platform !== 'win32') throw e;
+      // FAT/exFAT não têm hard links. File.Move no mesmo diretório também recusa substituir.
+      try {
+        await require('util').promisify(require('child_process').execFile)('powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', '$ErrorActionPreference="Stop"; [IO.File]::Move($env:ML_PARCIAL,$env:ML_DESTINO)'],
+          { windowsHide: true, env: { ...process.env, ML_PARCIAL: parcial, ML_DESTINO: destino } });
+      } catch (erro) {
+        if (fs.existsSync(destino)) erro.code = 'EEXIST';
+        throw erro;
+      }
+    }
+  }
+  const falhasEntrega = new Map();
+  function limparParcial(j, rev) {
+    const registro = j.parciais?.[rev];
+    if (!registro) return;
+    if (validarPasta(j.pastaVideo) !== j.pastaVideo) falha('A pasta do vídeo mudou de lugar.', 409);
+    const nome = registro.nome;
+    if (typeof nome === 'string' && nome.startsWith('.myloot-') && nome.endsWith('.parcial') && UUID.test(nome.slice(8, -8))) {
+      const arquivo = path.join(j.pastaVideo, nome);
+      const info = fs.lstatSync(arquivo, { bigint: true, throwIfNoEntry: false });
+      if (info?.isFile() && String(info.dev) === registro.dev && String(info.ino) === registro.ino && String(info.birthtimeNs) === registro.criado) fs.unlinkSync(arquivo);
+    }
+    delete j.parciais[rev];
+    jsonAtomico(arquivoJob(j.id), j);
+  }
   function entregar(j, rev) {
     if (!j.pastaVideo || !Number.isInteger(rev) || rev < 1 || rev > j.revisao) falha('Revisão inválida.');
-    const dir = validarPasta(j.pastaVideo);
-    if (dir !== j.pastaVideo) falha('A pasta do vídeo mudou de lugar.', 409);
-    const origem = estado(j, rev).saida && mp4(revisao(j, rev));
-    if (!origem) falha('Esta versão ainda não está pronta.', 409);
-    const alvo = saidaNaPastaVideo(j, rev);
+    if (!estado(j, rev).saida) falha('Esta versão ainda não está pronta.', 409);
     const chave = j.id + ':' + rev;
-    if (!entregando.has(chave)) {
-      entregando.set(chave, (async () => {
-        if (j.entregasLocais?.[rev] === alvo && fs.lstatSync(alvo, { throwIfNoEntry: false })?.isFile()) return { caminho: alvo };
-        try { await fs.promises.copyFile(origem, alvo, fs.constants.COPYFILE_EXCL); }
-        catch (e) {
-          if (e.code !== 'EEXIST') falha('O MP4 está pronto. Não consegui copiá-lo para a pasta do vídeo.', 409);
-          const antigo = materiais.verificar(alvo, true, true);
-          if (!antigo.ok || antigo.info.size !== fs.statSync(origem).size) falha('Já existe outro arquivo com o nome desta entrega na pasta do vídeo.', 409);
-          const hash = async (file) => {
-            const checksum = crypto.createHash('sha256');
-            for await (const chunk of fs.createReadStream(file)) checksum.update(chunk);
-            return checksum.digest('hex');
-          };
-          const [a, b] = await Promise.all([hash(origem), hash(alvo)]);
-          if (a !== b) falha('Já existe outro arquivo com o nome desta entrega na pasta do vídeo.', 409);
+    if (entregando.has(chave)) return entregando.get(chave);
+    const marca = assinatura(j, rev);
+    const tarefa = (async () => {
+      if (validarPasta(j.pastaVideo) !== j.pastaVideo) falha('A pasta do vídeo mudou de lugar.', 409);
+      limparParcial(job(j.id), rev);
+      const existente = copiaLocal(j, rev);
+      if (existente) return { caminho: existente };
+      const origem = mp4(revisao(j, rev)), alvo = saidaNaPastaVideo(j, rev);
+      let destino, parcial, hash;
+      const tamanho = fs.statSync(origem).size, prefixo = path.basename(alvo, '.mp4');
+      async function identico(caminho) {
+        const anterior = materiais.verificar(caminho, true, true);
+        if (!anterior.ok || anterior.info.size !== tamanho) return false;
+        hash ||= await hashArquivo(origem);
+        return hash === await hashArquivo(caminho);
+      }
+      try {
+        // Também adota cópias com sufixo quando o usuário moveu um dos nomes anteriores.
+        for (const nome of await fs.promises.readdir(j.pastaVideo)) {
+          if (!nome.startsWith(prefixo) || !/^(?:-[0-9]+)?\.mp4$/.test(nome.slice(prefixo.length))) continue;
+          const caminho = path.join(j.pastaVideo, nome);
+          if (await identico(caminho)) { destino = caminho; break; }
         }
+        for (let n = 1; !destino; n++) {
+          const candidato = n === 1 ? alvo : alvo.slice(0, -4) + '-' + n + '.mp4';
+          if (fs.lstatSync(candidato, { throwIfNoEntry: false })) continue;
+          if (!parcial) {
+            const tmp = path.join(j.pastaVideo, '.myloot-' + crypto.randomUUID() + '.parcial');
+            const fd = await fs.promises.open(tmp, 'wx');
+            parcial = tmp;
+            try {
+              const info = await fd.stat({ bigint: true }), dono = job(j.id);
+              (dono.parciais ||= {})[rev] = { nome: path.basename(tmp), dev: String(info.dev), ino: String(info.ino), criado: String(info.birthtimeNs) };
+              jsonAtomico(arquivoJob(j.id), dono);
+            } finally { await fd.close(); }
+            await fs.promises.copyFile(origem, parcial);
+          }
+          if (assinatura(j, rev) !== marca) falha('O vídeo mudou durante a cópia. Tente novamente.', 409);
+          try { await publicar(parcial, candidato); destino = candidato; }
+          catch (e) {
+            if (e.code !== 'EEXIST') throw e;
+            if (await identico(candidato)) destino = candidato;
+          }
+        }
+        if (assinatura(j, rev) !== marca) falha('O vídeo mudou durante a cópia. Tente novamente.', 409);
         const atual = job(j.id);
-        (atual.entregasLocais ||= {})[rev] = alvo;
-        gravar(atual);
-        return { caminho: alvo };
-      })().finally(() => entregando.delete(chave)));
-    }
-    return entregando.get(chave);
+        (atual.entregasLocais ||= {})[rev] = destino;
+        (atual.entregasOrigem ||= {})[rev] = marca;
+        if (atual.falhasEntrega) delete atual.falhasEntrega[rev];
+        jsonAtomico(arquivoJob(atual.id), atual);
+        acompanhar(atual, rev);
+        falhasEntrega.delete(chave);
+        return { caminho: destino };
+      } finally {
+        if (parcial) limparParcial(job(j.id), rev);
+      }
+    })().catch((erro) => {
+      const atual = job(j.id);
+      const anterior = falhasEntrega.get(chave) || atual.falhasEntrega?.[rev];
+      const falhaAtual = { marca, tentativas: 1 + (anterior?.marca === marca ? anterior.tentativas : 0),
+        tentarEm: Date.now() + 60000, mensagem: erro.status ? erro.message : 'Não consegui copiar o MP4. Confira a pasta, a permissão de escrita e o espaço livre.' };
+      falhasEntrega.set(chave, falhaAtual);
+      (atual.falhasEntrega ||= {})[rev] = falhaAtual;
+      jsonAtomico(arquivoJob(atual.id), atual);
+      falha(falhaAtual.mensagem, 409);
+    }).finally(() => entregando.delete(chave));
+    entregando.set(chave, tarefa);
+    return tarefa;
   }
   function aceitarDoCelular(j, ped) {
     if (ped.origem === 'celular' && !diario(diarioDe(j)).some((p) => p.id === ped.id)) acrescentar(diarioDe(j), ped);
@@ -346,7 +498,16 @@ module.exports = function video(deps) {
     const x = p && p.origem === 'celular' && p.status !== 'feito' ? confereOrigem(j.id, p.clienteId) : null;
     if (x) falha(x.message, 409);
   }
+  function posicaoFila(j) {
+    const agora = agoraMs();
+    for (const [id, entrada] of filaDeEspera) if (!esperasSalvas.has(id) && agora - entrada.visto > PRAZO_FILA) filaDeEspera.delete(id);
+    const lugar = [...filaDeEspera.keys()].indexOf(j.id);
+    const donos = todos().filter((v) => v.id !== j.id && ATIVOS.has(estado(v).estado)).map((v) => v.id);
+    const frente = [...filaDeEspera.keys()].slice(0, Math.max(0, lugar)).filter((id) => !recuos.has(id));
+    return { fila: new Set([...donos, ...frente]).size, donos, lugar: frente.length };
+  }
   function reservar(j, x) {
+    if (j.esperaVideo && !x.daFila) falha('Esta edição já está na fila.', 409);
     if (preparando.has(j.id)) falha('Espere terminar de preparar os anexos.', 409);
     const atual = estado(j);
     // envio que falhou numa correção: o botão "Iniciar" (sem pedidoId) retoma a mesma revisão
@@ -361,11 +522,9 @@ module.exports = function video(deps) {
       falha('Finalize o render atual antes de iniciar outra revisão.', 409);
     }
     const agora = agoraMs();
-    for (const [id, entrada] of filaDeEspera) if (agora - entrada.visto > PRAZO_FILA) filaDeEspera.delete(id);
     filaDeEspera.set(j.id, { visto: agora });
-    const lugar = [...filaDeEspera.keys()].indexOf(j.id);
-    const donos = todos().filter((v) => v.id !== j.id && ATIVOS.has(estado(v).estado)).map((v) => v.id);
-    if (donos.length || (lugar > 0 && atual.estado !== 'aguardando')) return { fila: lugar + 1, donos };
+    const { fila, donos, lugar } = posicaoFila(j);
+    if (donos.length || (lugar > 0 && atual.estado !== 'aguardando')) return { fila, donos };
     if (ped) {
       // a IA pode esquecer de marcar: se a versão deste pedido ficou pronta, ele já foi aplicado
       const aplicado = atual.estado === 'done' && j.execucao?.pedidoId !== ped.id && pedidosDe(j).find((p) => p.id === j.execucao?.pedidoId && p.status === 'pendente');
@@ -374,13 +533,14 @@ module.exports = function video(deps) {
     }
     if (!j.execucao) j.execucao = { rev: j.revisao };
     fs.mkdirSync(revisao(j), { recursive: true });
-    filaDeEspera.delete(j.id);
+    if (!x.daFila) filaDeEspera.delete(j.id);
     if (atual.estado !== 'aguardando' || !j.execucao.mensagem) {
       j.execucao.mensagem ||= crypto.randomUUID();
       j.execucao.solicitadaEm = new Date(agora).toISOString();
       delete j.execucao.liberadaEm;
-      gravar(j);
+      if (!x.daFila) gravar(j);
     }
+    if (!x.daFila) acompanhar(j);
     return { job: j, promptInicial: prompt(j, ped), clientMessageId: j.execucao.mensagem, pastaRevisao: revisao(j) };
   }
   function liberar(j, x) {
@@ -391,9 +551,28 @@ module.exports = function video(deps) {
     }
     return vista(j);
   }
+  function devolverFila(j, mensagem) {
+    const p = j.esperaVideo.pedido;
+    const ped = pedidosDe(j).find((v) => v.id === (p.pedidoId || j.execucao?.pedidoId));
+    let emMudancas = !!p.pedidoId && ped?.status === 'pendente';
+    if (emMudancas && ped.escopo === 'geral' && ped.origem !== 'celular' && j.execucao?.pedidoId !== ped.id) {
+      try { cancelarPedido(j, ped.id); emMudancas = false; } catch { /* Continua no diário de mudanças. */ }
+    }
+    const texto = emMudancas ? (p.direcao !== ped.texto ? p.direcao || '' : '') : p.direcao || ped?.texto || j.direcao;
+    if (j.erroFila) (j.errosFilaAnteriores ||= []).push(j.erroFila);
+    j.erroFila = { id: crypto.randomUUID(), pedido: p, texto, emMudancas,
+      mensagem: mensagem + (emMudancas ? ' O pedido continua guardado em Mudanças.' : '') };
+  }
   function cancelar(j, x) {
     if (j.revisao !== x.rev) falha('A revisão mudou. Atualize o painel.', 409);
+    if (j.esperaVideo) {
+      devolverFila(j, 'Pedido tirado da fila.');
+      delete j.esperaVideo;
+      gravar(j);
+    }
     filaDeEspera.delete(j.id);
+    esperasSalvas.delete(j.id);
+    recuos.delete(j.id);
     const e = estado(j);
     if (ATIVOS.has(e.estado) && (e.estado !== 'parando' || x.confirmado === true)) {
       const dir = revisao(j);
@@ -423,6 +602,11 @@ module.exports = function video(deps) {
     if (!Number.isInteger(x.rev) || x.rev < 1 || x.rev > j.revisao) falha('Revisão inválida.');
     if (x.escopo !== 'geral' && !instante(x.t)) falha('Congele ou pause o vídeo, ou informe o início em segundos.');
     if (x.escopo === 'trecho' && (!instante(x.tFim) || x.tFim <= x.t)) falha('O fim do trecho precisa ser depois do início.');
+    if (x.escopo !== 'geral') {
+      const dir = revisao(j, x.rev), runtime = ler(path.join(dir, 'estado.json'), 16384);
+      const duracao = inspecionar(dir)?.duracao ?? (runtime?.rev === x.rev ? runtime.duracao : null);
+      if (instante(duracao) && (x.t > duracao + 0.05 || (x.escopo === 'trecho' && x.tFim > duracao + 0.05))) falha('O ponto escolhido está além da duração desta revisão.');
+    }
     let salvo, pid = id('ped'), t = x.t;
     if (x.snapshot && x.escopo !== 'geral') {
       const ref = SNAP.test(x.snapshot) && ler(path.join(pastaJob(j), 'snapshots', x.snapshot + '.json'), 1024);
@@ -510,7 +694,15 @@ module.exports = function video(deps) {
       const pasta = pastaJob(j);
       if (!acao && get) return ok({ ...vista(j), pastaExiste: fs.existsSync(j.pastaTrabalho) });
       if (acao === 'stream' && get) return stream(req, res, j);
-      if (acao === 'iniciar' && post) { const x = await body(); return ok(reservar(job(jid), x)); }
+      if (acao === 'iniciar' && post) { const x = await body(); return ok(reservar(job(jid), { pedidoId: x.pedidoId })); }
+      if (acao === 'recuperado' && post) {
+        const { id } = await body(), atual = job(jid);
+        const chave = (e) => e.id || JSON.stringify(e.pedido);
+        if (atual.erroFila && chave(atual.erroFila) === id) delete atual.erroFila;
+        if (atual.errosFilaAnteriores) atual.errosFilaAnteriores = atual.errosFilaAnteriores.filter((e) => chave(e) !== id);
+        gravar(atual);
+        return ok(vista(atual));
+      }
       if (acao === 'entregar' && post) return ok(await entregar(job(jid), (await body()).rev));
       if (acao === 'liberar' && post) { const x = await body(); return ok(liberar(job(jid), x)); }
       if (acao === 'cancelar' && post) { const x = await body(); return ok(cancelar(job(jid), x)); }
@@ -519,6 +711,7 @@ module.exports = function video(deps) {
         if (!atual.chatSessionId || atual.revisao !== x.rev || !UUID.test(x.runId)) falha('Turno de vídeo inválido.', 409);
         if (acao === 'turno-chat' && x.extra === true) {
           const extras = atual.turnosExtras ||= [];
+          acompanhar(atual);
           if (!extras.some((e) => e.runId === x.runId)) {
             extras.push({ rev: x.rev, runId: x.runId });
             gravar(atual);
@@ -528,7 +721,8 @@ module.exports = function video(deps) {
         const extra = atual.turnosExtras?.find((e) => e.runId === x.runId);
         const exec = extra || ((!atual.execucao?.runId || atual.execucao.runId === x.runId) ? atual.execucao : null);
         if (!exec || exec.rev !== x.rev) falha('Turno de vídeo inválido.', 409);
-        const fim = acao === 'fim-chat' && ['completed', 'cancelled', 'failed', 'interrupted'].includes(x.status) ? x.status : exec.fim;
+        acompanhar(atual);
+        const fim = !exec.fim && acao === 'fim-chat' && ['completed', 'cancelled', 'failed', 'interrupted'].includes(x.status) ? x.status : exec.fim;
         if (exec.runId !== x.runId || exec.fim !== fim) {
           Object.assign(exec, { runId: x.runId, fim });
           gravar(atual);
@@ -538,7 +732,7 @@ module.exports = function video(deps) {
       if (acao === 'chat' && post) {
         const x = await body(), atual = job(jid);
         if (!UUID.test(x.chatSessionId) || (atual.chatSessionId && atual.chatSessionId !== x.chatSessionId)) falha('Conversa de vídeo inválida.', 409);
-        atual.chatSessionId = x.chatSessionId; gravar(atual);
+        atual.chatSessionId = x.chatSessionId; gravar(atual); vinculo(atual);
         return ok(resumo(atual));
       }
       if (acao === 'quadro' && get) {
@@ -580,6 +774,7 @@ module.exports = function video(deps) {
         if (alvo === 'saida' || alvo === 'mostrar-saida') {
           caminho = Number.isInteger(rev) && rev >= 1 && rev <= j.revisao && estado(j, rev).saida && mp4(revisao(j, rev));
         }
+        if (alvo === 'mostrar-saida' && Number.isInteger(rev) && rev >= 1 && rev <= j.revisao) caminho = copiaLocal(j, rev) || caminho;
         if (!caminho) falha('Não achei o arquivo ou a pasta.');
         abrir(caminho, alvo === 'mostrar-saida');
         return ok({ ok: true });
@@ -594,6 +789,39 @@ module.exports = function video(deps) {
   const baseComum = () => !fs.lstatSync(base, { throwIfNoEntry: false })?.isSymbolicLink();
   handle.interno = {
     base,
+    enfileirar(sid, participante, x) {
+      if (!baseComum()) falha('A pasta das edições mudou.', 409);
+      const j = job(x.jobId);
+      if (j.chatSessionId !== sid || j.revisao !== x.rev || j.pastaTrabalho !== participante.cwd) falha('A edição ou a conversa mudou.', 409);
+      if ((x.pedidoId != null && !SNAP.test(x.pedidoId)) || (x.direcao != null && (typeof x.direcao !== 'string' || x.direcao.length > 12000)) ||
+          !Array.isArray(x.anexos) || x.anexos.length > 20 || x.anexos.some((id) => !UUID.test(id))) falha('Pedido de vídeo inválido.');
+      const pedido = { rev: x.rev, participante: participante.id, opcoes: opcoesFila(participante), pedidoId: x.pedidoId || null, direcao: x.direcao || '', anexos: x.anexos };
+      if (j.esperaVideo) {
+        if (JSON.stringify(j.esperaVideo.pedido) !== JSON.stringify(pedido)) falha('Já há outro pedido nesta fila.', 409);
+      } else {
+        exigeOrigem(j, pedido.pedidoId);
+        j.esperaVideo = { pedido, criadoEm: agora() };
+        gravar(j);
+      }
+      filaDeEspera.set(j.id, { visto: agoraMs() });
+      esperasSalvas.add(j.id);
+      return { guardado: true };
+    },
+    pastaDoTurno(sid, mid, cwd) {
+      if (!baseComum()) return null;
+      const jobs = [];
+      for (const jid of porConversa.get(sid) || []) {
+        const j = handle.interno.job(jid);
+        if (j?.chatSessionId === sid && j.pastaTrabalho === cwd) jobs.push(j);
+      }
+      const j = jobs.find((v) => v.execucao?.mensagem === mid || (mid && v.esperaVideo?.envio?.mensagem === mid)) || (jobs.length === 1 && jobs[0]);
+      if (!j) return null;
+      const envio = j.esperaVideo?.envio;
+      const rev = envio && envio.mensagem === mid ? envio.rev : j.revisao;
+      if (!Number.isSafeInteger(rev) || rev < 1 || (rev !== j.revisao && rev !== j.revisao + 1)) return null;
+      const dir = revisao(j, rev);
+      try { return fs.realpathSync(dir) === dir && fs.statSync(dir).isDirectory() ? dir : null; } catch (_) { return null; }
+    },
     listar: () => (baseComum() ? todos().filter((j) => JOB.test(j.id)) : []),
     job(jid) { try { return baseComum() ? job(jid) : null; } catch (e) { if (e.status === 404) return null; throw e; } },
     estado,
@@ -607,12 +835,118 @@ module.exports = function video(deps) {
     // a edição e o pedido do celular que este turno vai aplicar, ou null
     origemDoTurno(mensagem) {
       for (const j of handle.interno.listar()) {
-        if (!j.execucao?.pedidoId || j.execucao.mensagem !== mensagem) continue;
-        const p = pedidosDe(j).find((v) => v.id === j.execucao.pedidoId);
+        const exec = mensagem && j.esperaVideo?.envio?.mensagem === mensagem ? j.esperaVideo.envio.execucao || j.execucao : j.execucao;
+        if (!exec?.pedidoId || exec.mensagem !== mensagem) continue;
+        const p = pedidosDe(j).find((v) => v.id === exec.pedidoId);
         if (p && p.origem === 'celular') return { item: j.id, clienteId: p.clienteId };
       }
       return null;
     },
   };
+  function reconciliar(j, rev) {
+    const chat = deps.chat?.();
+    if (!chat || !j.chatSessionId || !chat.meta(j.chatSessionId)) return;
+    let mudou = false;
+    for (const turno of [j.execucao, ...(j.turnosExtras || [])]) {
+      if (turno?.rev !== rev || turno.fim) continue;
+      if (!turno.runId && turno.mensagem) {
+        const run = chat.pedido(j.chatSessionId, turno.mensagem)?.runs[0];
+        if (run) { turno.runId = run.id; mudou = true; }
+      }
+      if (!turno.runId) continue;
+      const resposta = chat.respostas(j.chatSessionId, [turno.runId])[0];
+      if (resposta?.gravado && FINS_CHAT.has(resposta.status)) {
+        turno.fim = resposta.status; mudou = true;
+      }
+    }
+    if (mudou) gravar(j);
+  }
+  function despacharSalvo(j) {
+    const espera = j.esperaVideo;
+    if (!espera) { esperasSalvas.delete(j.id); return; }
+    const p = espera.pedido;
+    try {
+      const chat = deps.chat();
+      const m = chat.meta(j.chatSessionId);
+      let envio = espera.envio;
+      if (envio) {
+        const mudou = envio.execucao ? p.rev !== j.revisao : envio.rev !== j.revisao || j.execucao?.mensagem !== envio.mensagem;
+        if (mudou) falha('A revisão mudou. Confira o pedido antes de enviar.');
+      }
+      // Se o processo caiu depois do aceite, conclui o mesmo envio, inclusive se o perfil mudou.
+      let turno = envio && m && chat.pedido(m.id, envio.mensagem, true);
+      if (turno?.semInicio) {
+        // O diário recebeu a mensagem, mas a falha de disco impediu até o início do turno.
+        envio.mensagem = crypto.randomUUID();
+        (envio.execucao || j.execucao).mensagem = envio.mensagem;
+        gravar(j);
+        turno = null;
+      }
+      if (!turno) {
+        if (!m || !m.participants.some((v) => v.id === p.participante && !v.inactive && JSON.stringify(opcoesFila(v)) === JSON.stringify(p.opcoes) && v.cwd === j.pastaTrabalho)) falha('A IA da edição mudou. Confira a conversa e envie novamente.');
+        if (preparando.has(j.id) || chat.ativos(m.id).length || ['running', 'parando'].includes(estado(j).estado)) return;
+        if (!envio) {
+          if (p.rev !== j.revisao) falha('A revisão mudou. Confira o pedido antes de enviar.');
+          const proposta = structuredClone(j);
+          const r = reservar(proposta, { pedidoId: p.pedidoId, daFila: true });
+          if (r.fila) return;
+          envio = espera.envio = { rev: proposta.revisao, execucao: proposta.execucao, mensagem: r.clientMessageId,
+            texto: r.promptInicial + (p.direcao ? '\n\nDireção atualizada pelo usuário: ' + p.direcao : '') };
+          gravar(j);
+        } else if (posicaoFila(j).donos.length) return;
+        exigeOrigem(j, p.pedidoId);
+        turno = chat.enviar(m.id, { text: envio.texto, clientMessageId: envio.mensagem, participantIds: [p.participante],
+          ...(p.anexos.length ? { attachments: p.anexos } : {}) });
+      }
+      j.revisao = envio.rev;
+      j.execucao = { ...(envio.execucao || j.execucao), runId: turno.runs[0].id };
+      acompanhar(j);
+    } catch (e) {
+      // Falhas do sistema de arquivos também podem vir diretamente do Node.
+      if (e.retryable || ['closing', 'queue_full', 'disk_error'].includes(e.code) || !e.status) { adiar(j); return; }
+      devolverFila(j, e.message);
+      if (espera.envio && !j.execucao?.runId && j.execucao?.mensagem === espera.envio.mensagem) j.execucao.liberadaEm = agora();
+    }
+    delete j.esperaVideo;
+    gravar(j);
+    recuos.delete(j.id);
+    esperasSalvas.delete(j.id);
+    filaDeEspera.delete(j.id);
+  }
+  // O servidor acompanha reservas mesmo sem SSE. Ao reabrir, retoma as revisões do disco.
+  function acompanharPendentes() {
+    if (!baseComum()) return;
+    for (const jid of esperasSalvas) {
+      if (agoraMs() < (recuos.get(jid)?.tentarEm || 0)) continue;
+      try { despacharSalvo(job(jid)); }
+      catch (e) { if (e.status === 404) { esperasSalvas.delete(jid); filaDeEspera.delete(jid); recuos.delete(jid); } else adiar({ id: jid }); }
+    }
+    for (const [chave, acompanhamento] of acompanhadas) {
+      const { jid, rev } = acompanhamento;
+      try {
+        const j = job(jid);
+        if (j.revisao === rev && (j.execucao && !j.execucao.fim || j.turnosExtras?.some((t) => t.rev === rev && !t.fim))) {
+          try { reconciliar(j, rev); } catch { /* A entrega do arquivo independe do acesso à conversa. */ }
+        }
+        if (j.parciais?.[rev] && !entregando.has(chave)) limparParcial(j, rev);
+        if (j.entregasLocais?.[rev] && j.entregasOrigem?.[rev] === undefined) continue;
+        const marca = j.pastaVideo && assinatura(j, rev);
+        if (marca && j.entregasOrigem?.[rev] === marca) continue;
+        const e = estado(j, rev);
+        if (e.saida && j.pastaVideo) {
+          const erro = falhasEntrega.get(chave) || j.falhasEntrega?.[rev];
+          if (!erro || erro.marca !== marca || (erro.tentativas < 3 && agoraMs() >= erro.tentarEm)) entregar(j, rev).catch(() => {});
+        } else if (!j.entregasLocais?.[rev] && !ATIVOS.has(e.estado) && !(j.chatSessionId && [j.execucao, ...(j.turnosExtras || [])].some((t) => t?.rev === rev && !t.fim && t.runId))) acompanhadas.delete(chave);
+      } catch (e) { if (e.status === 404) acompanhadas.delete(chave); }
+    }
+  }
+  if (baseComum()) for (const j of todos().sort((a, b) => String(a.esperaVideo?.criadoEm).localeCompare(String(b.esperaVideo?.criadoEm)))) {
+    if (!JOB.test(j.id)) continue;
+    vinculo(j);
+    if (j.execucao) acompanhar(j);
+    for (const rev of new Set([...Object.keys(j.parciais || {}), ...Object.keys(j.entregasLocais || {})])) acompanhar(j, Number(rev));
+    if (j.esperaVideo) { esperasSalvas.add(j.id); filaDeEspera.set(j.id, { visto: agoraMs() }); }
+  }
+  setInterval(acompanharPendentes, 1500).unref();
   return handle;
 };

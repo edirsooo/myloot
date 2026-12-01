@@ -21,7 +21,7 @@ async function subir(opts = {}) {
     return opts.rpc ? [{ file: process.execPath, pre: [path.join(__dirname, 'rpc-falso.js'), nome, falso],
       ...(opts.rpcInstallationKey ? { installationKey: opts.rpcInstallationKey + ':' + nome } : {}) }] : [];
   };
-  const chat = createChat({ storeDir: dir, codexProfilesDir: path.join(BASE, 'codex-perfis'), logger: (m) => logs.push(m), versao: 'teste', prazos: Object.assign({ graca: 700, saida: 4000 }, opts.prazos), limites: opts.limites, providers: opts.providers, discovery: { pathCompleto: () => process.env.PATH || process.env.Path, candidatos, contas: opts.contas } });
+  const chat = createChat({ videoEdicao: opts.videoEdicao, storeDir: dir, codexProfilesDir: path.join(BASE, 'codex-perfis'), logger: (m) => logs.push(m), versao: 'teste', prazos: Object.assign({ graca: 700, saida: 4000 }, opts.prazos), limites: opts.limites, providers: opts.providers, discovery: { pathCompleto: () => process.env.PATH || process.env.Path, candidatos, contas: opts.contas } });
   const srv = http.createServer((q, r) => chat.handle(q, r, new URL(q.url, 'http://x')));
   // só portas 6800-6899; outro teste pode estar com a porta, então tenta a próxima
   for (let p = 6800, k = process.pid % 100; ; p++) {

@@ -883,7 +883,7 @@ function juntarConferido(x) {
 const https = require('https');
 const INT = require('./integracoes');
 const video = require('./video')({
-  data: DATA, root: ROOT, integracoes: INT, readSecrets: () => readSecrets(), settings: () => readDB().db.settings,
+  chat: () => CHAT.interno, data: DATA, root: ROOT, integracoes: INT, readSecrets: () => readSecrets(), settings: () => readDB().db.settings,
   send, readBody, serveFile, ipPrivado: (ip) => ipPrivado(ip),
   livre: (pasta) => EXP.livre(pasta), abrir: abrirNoSistema,
 });
@@ -891,7 +891,7 @@ const EXP = require('./exportar');
 const REDE = require('./celular')(); // só o próprio computador (o acesso pelo celular saiu na 2.28)
 const CNX = require('./conexoes')(DATA);
 // chat da aba IA (pasta chat/): conversa com o Claude Code instalado; guarda tudo em data/chat, fora do db.json
-const CHAT = require('./chat')({ storeDir: path.join(DATA, 'chat'), legacyDataDir: DATA_CONFIG, discovery: { pathCompleto: () => pathCompleto() }, logger: logErro, versao: UPD.local(ROOT).versao });
+const CHAT = require('./chat')({ videoEdicao: video.interno, storeDir: path.join(DATA, 'chat'), legacyDataDir: DATA_CONFIG, discovery: { pathCompleto: () => pathCompleto() }, logger: logErro, versao: UPD.local(ROOT).versao });
 // fechar o chat sem engolir o resultado: { ok:false } = sobrou programa da IA aberto
 const fecharChat = async () => {
   const porta = MOBILE.parar();

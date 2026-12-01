@@ -332,7 +332,7 @@
   // ---------- pasta, projeto e nova conversa ----------
   async function confiar(p, ok) {
     const r = await api('GET', '/folders?path=' + encodeURIComponent(p));
-    if (!(await M.escolha('A IA vai poder ler e, com a sua permissão, mudar arquivos em: ' + r.path + '. Instruções e automações guardadas nesta pasta também passam a valer. Só continue se você confia no que está nela.', [{ k: 's', t: 'Confio nesta pasta' }], 'Você confia nesta pasta?'))) return;
+    if (!(await M.escolha('A IA vai poder ler e, com a sua permissão, mudar arquivos nesta pasta. Instruções e automações guardadas nela também passam a valer. Só continue se você confia no que está lá.', [{ k: 's', t: 'Confio nesta pasta' }], 'Você confia nesta pasta?', { icone: '📁', caminhos: [r.path] }))) return;
     await ok(r.path);
   }
   // abre o seletor do próprio computador; o navegador de pastas do app fica de reserva

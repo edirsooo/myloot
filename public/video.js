@@ -320,6 +320,8 @@
             <button type="submit" class="btn ghost sm">Enviar mensagem</button>
           </form>
           <div class="ia-status" data-v="statusIA" role="status"></div>
+          <button type="button" class="btn ghost sm" data-v="recuperarFila" hidden>Acrescentar pedido guardado à caixa</button>
+          <button type="button" class="btn ghost sm" data-v="confirmarFila" hidden>Já recuperei este pedido</button>
         </div>
       </div>
       <aside class="vd-resultado" aria-label="Vídeo e mudanças">
@@ -333,6 +335,7 @@
             <img alt="Quadro da edição" data-v="img" hidden>
             <video data-v="player" controls playsinline preload="metadata" hidden></video>
           </div>
+          <p data-v="erroCopia" role="status" hidden></p>
           <progress max="1" data-v="progress" aria-label="Andamento do vídeo" hidden></progress>
           <label class="vd-field vd-versao" hidden><span>Versão</span><select data-v="saida"></select></label>
           <div class="vd-actions">
@@ -343,9 +346,12 @@
             <button type="button" class="btn ghost sm" data-v="entregar" hidden>Copiar para a pasta do vídeo</button>
             <button type="button" class="btn danger sm" data-v="cancel" hidden>Parar</button>
           </div>
+          <p class="vd-dica" data-v="dicaPonto" hidden>Quer mudar um ponto? Clique num quadro ou pause o vídeo nele.</p>
+          <div class="vd-tira" data-v="tira" role="group" aria-label="Quadros do vídeo" hidden></div>
           <details class="vd-detalhe" data-v="correcoes">
             <summary>Pedir mudança num ponto<small>um instante, um trecho ou o vídeo inteiro</small></summary>
             <label class="vd-field"><span>Onde</span><select data-v="escopo"><option value="instante">Neste instante</option><option value="trecho">Num trecho</option><option value="geral">No vídeo inteiro</option></select></label>
+            <div class="vd-ponto" data-v="ponto" role="status" hidden><canvas data-v="pontoImg" aria-hidden="true"></canvas><span data-v="pontoT"></span></div>
             <div class="vd-fields">
               <label class="vd-field"><span>Início (segundos)</span><input data-v="t" type="number" step="0.1" min="0"></label>
               <label class="vd-field" hidden><span>Fim (segundos)</span><input data-v="tf" type="number" step="0.1" min="0"></label>
@@ -386,7 +392,6 @@
     let leituraPasta, pastaValidada, limiteArquivos, arquivos = new Map(), marcados = new Set(), soltos = [], jobs = [];
     let mensagens = new Map(), aprovacoes = new Map(), participantes = new Map(), passos = null;
     let compositor, escolhaManual = false, seloPasso = '', seloAviso = '', assistiu = '', abrindoEdicao = false;
-    const entregasPedidas = new Set();
     const chat = M.videoChat();
     const req = (rota, dados) => api(url + rota, dados);
     const apiJob = (acao, dados, j = job) => req('/jobs/' + j.id + acao, dados);
@@ -443,7 +448,10 @@
           nao: [...arquivos.values()].filter((a) => a.marcado && !marcados.has(a.caminho)).map((a) => a.caminho),
           soltos: soltos.map((a) => a.caminho) });
       }
-      const vazio = !r.texto.trim() && !r.anexos.length && !r.nome && !r.pasta && !Object.values(r.ajustes || {}).some(Boolean);
+      const erro = erroGuardado();
+      if (erro && devolvidos.has(job.id + idErro(erro))) r.erroDevolvido = idErro(erro);
+      if (job && v.pedido.value.trim()) r.ponto = { texto: v.pedido.value, escopo: v.escopo.value, t: v.t.value, tf: v.tf.value, rev: assistindo || null };
+      const vazio = !r.texto.trim() && !r.anexos.length && !r.nome && !r.pasta && !r.ponto && !Object.values(r.ajustes || {}).some(Boolean);
       if (vazio) delete L[chave]; else L[chave] = r;
       guarda.gravar(CHAVE, Object.keys(L).length ? JSON.stringify(L) : '');
       v.limpar.hidden = !!job || vazio;
@@ -886,8 +894,34 @@
     }
     const iaRodando = () => !!runAtivo || !!turnoExtra || !!(job?.execucao?.rev === e?.rev && job?.execucao?.runId && !job.execucao.fim) ||
       !!job?.turnosExtras?.some((t) => t.rev === e?.rev && !t.fim);
+    const devolvidos = new Set();
+    const erroGuardado = () => job?.errosFilaAnteriores?.[0] || job?.erroFila;
+    const idErro = (erro) => erro.id || JSON.stringify(erro.pedido);
+    const textoDevolvido = (erro) => erro.texto ?? (erro.pedido.direcao || pedidos.find((p) => p.id === erro.pedido.pedidoId)?.texto || job.direcao || '');
+    function recuperarFila() {
+      const erro = erroGuardado();
+      if (!erro || !compositor) return;
+      const p = erro.pedido, anterior = compositor.texto();
+      const texto = textoDevolvido(erro);
+      const anexos = compositor.anexos();
+      for (const id of p.anexos || []) if (!anexos.some((a) => a.id === id)) anexos.push({ id, name: 'Anexo do pedido' });
+      if (anexos.length > 20) { avisar('A caixa comporta 20 anexos. Envie o rascunho atual e depois recupere o pedido guardado.', true); return; }
+      definirCaixa({ texto: anterior.includes(texto) ? anterior : anterior ? anterior + '\n\n' + texto : texto, anexos });
+      devolvidos.add(job.id + idErro(erro));
+      gravarRascunho(); estadoCaixa();
+    }
+    v.recuperarFila.onclick = recuperarFila;
+    v.confirmarFila.onclick = acao(async () => {
+      const j = job, d = await apiJob('/recuperado', { id: idErro(erroGuardado()) }, j);
+      if (job?.id === j.id) atualizar(d);
+    });
     function estadoCaixa() {
-      const rodando = !!intent || iaRodando() || ['parando', 'running'].includes(e?.estado);
+      const erro = erroGuardado(), devolvido = erro && devolvidos.has(job.id + idErro(erro));
+      v.recuperarFila.hidden = !erro || !compositor;
+      v.confirmarFila.hidden = !devolvido;
+      if (erro && !devolvido && compositor && !bloqueado && !abrindoEdicao && !carregandoRascunho && !intent &&
+          !compositor.texto() && !compositor.anexos().length) recuperarFila();
+      const rodando = !!intent || !!job?.esperaVideo || iaRodando() || ['parando', 'running'].includes(e?.estado);
       const iaDisponivel = perfisProntos().length > 0;
       v.semIA.hidden = !chatReady || iaDisponivel;
       compositor?.estado({ ocupado: bloqueado, rodando, bloqueado: !iaDisponivel || abrindoEdicao,
@@ -896,11 +930,13 @@
     }
     function pintarStatus() {
       let t = '';
-      if (intent) t = intent.espera ? 'Esperando a IA terminar a resposta anterior…' : fila ? 'Na fila: ' + (fila > 1 ? 'há ' + fila + ' edições na frente.' : 'outra edição está sendo feita.') + ' Começa sozinho com esta tela aberta.' : 'Enviando o pedido…';
+      if (job?.esperaVideo) t = job.avisoFila || 'Pedido na fila' + (fila ? ' · ' + fila + (fila === 1 ? ' edição à frente' : ' edições à frente') : '') + '. Ele começa mesmo com esta tela fechada.';
+      else if (erroGuardado() && !intent) t = erroGuardado().mensagem;
+      else if (intent) t = intent.espera ? 'Esperando a IA terminar a resposta anterior…' : fila ? 'Na fila: ' + (fila > 1 ? 'há ' + fila + ' edições na frente.' : 'outra edição está sendo feita.') : 'Enviando o pedido…';
       else if (usando || (bloqueado && e?.estado === 'idle')) t = 'Enviando o pedido…';
       else if (e?.estado === 'parando') t = 'Parando…';
       else if (aprovacoes.size) t = 'A IA espera a sua resposta.';
-      else if (iaRodando()) t = 'A IA está trabalhando…';
+      else if (iaRodando()) t = e?.estado === 'done' ? 'Vídeo pronto. A IA está terminando a resposta…' : 'A IA está trabalhando…';
       else if (e?.estado === 'running') t = 'O vídeo está sendo montado…';
       else if (!job) t = !pastaValidada ? 'Falta escolher a pasta do vídeo.' : 'A IA recebe ' + (marcados.size === 1 ? '1 arquivo' : marcados.size + ' arquivos') +
         (caminhoColado(v.estudio.value) ? ' e a pasta do estúdio.' : '.');
@@ -926,7 +962,20 @@
           bloqueado = true;
           avisar();
           estadoCaixa();
-          try { return await enviarPedido(texto, escolha, anexos.map((a) => a.id)); }
+          try {
+            const j = job, erro = erroGuardado(), ids = anexos.map((a) => a.id);
+            const guardado = erro && textoDevolvido(erro);
+            const recuperado = erro && devolvidos.has(j.id + idErro(erro)) && (guardado || erro.pedido.anexos?.length)
+              && texto.includes(guardado) && (erro.pedido.anexos || []).every((id) => ids.includes(id));
+            const enviado = await enviarPedido(texto, escolha, ids);
+            if (enviado && recuperado) {
+              try {
+                const d = await apiJob('/recuperado', { id: idErro(erro) }, j);
+                if (job?.id === j.id) atualizar(d);
+              } catch { avisar('Pedido enviado. Confirme a recuperação pelo botão para retirar o aviso anterior.', true); }
+            }
+            return enviado;
+          }
           catch (erro) { avisar(erro.message, true); return false; }
           finally { bloqueado = false; estadoCaixa(); }
         },
@@ -945,8 +994,11 @@
     const semVideo = () => e?.estado === 'failed' && e.semVideo && ((job?.turnosExtras || []).filter((t) => t.rev === e.rev && t.fim).at(-1)?.fim || e.semVideo);
     function situacao() {
       if (job && intent?.adiado) return { t: 'Seu pedido está esperando a vez.', d: intent.texto.length > 300 ? intent.texto.slice(0, 300) + '…' : intent.texto };
-      if (!job || !e || abrindoEdicao || intent || usando || iaRodando()) return null;
+      if (!job || !e || abrindoEdicao || intent || usando) return null;
       const abrirBt = (rotulo, fn, classe) => botao(rotulo, fn, classe);
+      if (job.erroEntrega) return { ruim: true, t: 'O MP4 está pronto, mas a cópia falhou.', d: job.erroEntrega,
+        b: () => [abrirBt('Tentar copiar novamente', acao(async () => { await apiJob('/entregar', { rev: e.rev }); }))] };
+      if (iaRodando() || job.esperaVideo) return null;
       if (pastaSumiu) return { ruim: true, t: 'A pasta do vídeo não está mais no lugar.', d: job.pastaTrabalho + '. Devolva a pasta para lá (ou conecte o disco) e abra a edição de novo.' };
       if (e.estado === 'idle' && bloqueado) return null;
       if (e.estado === 'idle') return job.revisao > 1 || job.chatSessionId ?
@@ -985,7 +1037,7 @@
       v.progress.hidden = !ativo;
       if (e?.progresso != null) v.progress.value = e.progresso; else v.progress.removeAttribute('value');
       const extraAtivo = job?.turnosExtras?.some((t) => t.rev === e?.rev && !t.fim);
-      v.cancel.hidden = !ativo && !intent && !extraAtivo;
+      v.cancel.hidden = !ativo && !intent && !job?.esperaVideo && !extraAtivo;
       v.cancel.disabled = e?.estado === 'parando' && !job.chatSessionId;
       v.cancel.textContent = extraAtivo && !ativo ? 'Parar a IA' : 'Parar';
       v.refazer.textContent = ativo ? 'Parar e refazer' : 'Aplicar agora';
@@ -999,6 +1051,9 @@
       estadoCaixa();
     }
     function desenharQuadro() {
+      const falhaCopia = assistindo && (assistindo === job?.revisao ? job.erroEntrega : job?.falhasEntrega?.[assistindo]?.mensagem);
+      v.erroCopia.hidden = !falhaCopia;
+      v.erroCopia.textContent = falhaCopia || '';
       v.player.hidden = !assistindo;
       v.abrirMP4.hidden = v.mostrarMP4.hidden = !assistindo;
       v.entregar.hidden = !job?.pastaVideo || !assistindo || !!job.entregasLocais?.[assistindo];
@@ -1011,7 +1066,7 @@
       v.voltar.hidden = !congelado;
       v.freeze.hidden = !exibido || !!congelado;
       v.espera.hidden = !!exibido;
-      v.espera.textContent = entregas.length && ready.has(e?.estado) ? 'Escolha uma versão abaixo para assistir.' : 'Os quadros aparecem aqui enquanto o vídeo é feito.';
+      v.espera.textContent = entregas.length && ready.has(e?.estado) ? 'Escolha uma versão abaixo para assistir.' : e?.estado === 'running' ? 'A versão ' + e.rev + ' está sendo montada. O primeiro quadro aparece aqui.' : 'Os quadros aparecem aqui enquanto o vídeo é feito.';
       v.img.hidden = !exibido;
       if (!alvo || alvo.url === exibido?.url) return;
       const img = new Image();
@@ -1049,16 +1104,64 @@
       assistindo = rev;
       v.saida.value = String(rev);
       v.player.src = url + '/jobs/' + job.id + '/saida?rev=' + rev;
-      desenharQuadro();
+      desenharQuadro(); montarTira();
+    }
+    // tira de quadros da versão no player: clicar leva o vídeo ao instante e marca o início do pedido
+    let tiraDe = null, tiraVez = 0;
+    const miniatura = (video, canvas, lado) => {
+      const s = lado / Math.max(video.videoWidth, video.videoHeight, 1);
+      canvas.width = Math.max(1, Math.round(video.videoWidth * s)); canvas.height = Math.max(1, Math.round(video.videoHeight * s));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+    };
+    function marcarPonto() {
+      const p = v.player, ok = !!assistindo && p.readyState >= 2 && !p.seeking && p.paused && v.escopo.value !== 'geral';
+      v.ponto.hidden = !ok; v.dicaPonto.hidden = !assistindo || v.escopo.value === 'geral';
+      if (!ok) return;
+      try { miniatura(p, v.pontoImg, 160); } catch { v.ponto.hidden = true; return; }
+      v.pontoT.textContent = (v.escopo.value === 'trecho' ? 'Começa em ' : 'Mudança em ') + tempo(Number(v.t.value === '' ? p.currentTime : v.t.value));
+    }
+    function irPara(t) {
+      if (!assistindo) return;
+      if (v.escopo.value === 'geral') { v.escopo.value = 'instante'; v.escopo.onchange(); }
+      v.player.pause(); v.player.currentTime = t; v.t.value = t;
+      if (v.escopo.value === 'trecho' && v.tf.value !== '' && Number(v.tf.value) <= t) v.tf.value = '';
+      v.correcoes.open = true; rascunho();
+    }
+    async function montarTira() {
+      const chave = job && assistindo ? job.id + ':' + assistindo : null;
+      if (chave === tiraDe) return;
+      tiraDe = chave; const vez = ++tiraVez;
+      v.tira.replaceChildren(); v.tira.hidden = true; v.ponto.hidden = true; v.dicaPonto.hidden = !chave || v.escopo.value === 'geral';
+      if (!chave) return;
+      const vid = elemento('video'); vid.muted = true; vid.preload = 'auto'; vid.src = v.player.src;
+      try {
+        await new Promise((ok, erro) => { vid.onloadeddata = ok; vid.onerror = erro; });
+        const dur = vid.duration;
+        if (!Number.isFinite(dur) || dur <= 0) return;
+        const n = dur < 3 ? 4 : 8;
+        for (let i = 0; i < n; i++) {
+          const t = Math.round(dur * (i + 0.5) / n * 10) / 10;
+          await new Promise((ok, erro) => { vid.onseeked = ok; vid.onerror = erro; vid.currentTime = t; });
+          if (vez !== tiraVez) return;
+          const b = elemento('button'), c = elemento('canvas');
+          b.type = 'button'; b.dataset.t = t; b.title = 'Marcar ' + tempo(t); b.setAttribute('aria-label', 'Marcar ' + tempo(t)); b.setAttribute('aria-pressed', 'false');
+          miniatura(vid, c, 96); b.append(c, elemento('small', tempo(t)));
+          b.onclick = () => irPara(t);
+          v.tira.append(b); v.tira.hidden = v.escopo.value === 'geral';
+        }
+      } catch { /* sem a tira, o campo de segundos e a pausa do player continuam valendo */ }
+      finally { vid.onloadeddata = vid.onseeked = vid.onerror = null; vid.removeAttribute('src'); vid.load(); }
     }
     function aoVivo() {
       assistindo = congelado = null; v.saida.value = ''; v.t.value = '';
       v.player.pause(); v.player.removeAttribute('src'); v.player.load();
-      desenharQuadro();
+      desenharQuadro(); montarTira();
     }
     function atualizar(d) {
       const revAntes = job?.revisao;
       job = d.job; e = d.estado; entregas = d.entregas;
+      job.erroEntrega = d.erroEntrega; job.avisoFila = d.avisoFila;
+      if (job.esperaVideo) fila = d.fila || 0;
       const selo = entregas.join(',');
       if (entregaSelo !== selo) {
         entregaSelo = selo;
@@ -1068,19 +1171,11 @@
       v.chatAbrir.hidden = !job.chatSessionId || !abrirChat;
       v.extra.hidden = !!compositor || !job.chatSessionId;
       v.entregar.hidden = !job.pastaVideo || !assistindo || !!job.entregasLocais?.[assistindo];
-      if (job.pastaVideo) for (const rev of entregas) {
-        const chave = job.id + ':' + rev;
-        if (!job.entregasLocais?.[rev] && !entregasPedidas.has(chave)) {
-          entregasPedidas.add(chave);
-          const atual = job;
-          apiJob('/entregar', { rev }, atual).catch((erro) => { if (job?.id === atual.id) avisar(erro.message, true); });
-        }
-      }
       // versão nova começou: volta para a prévia. Vídeo ficou pronto: já fica no player
-      if (revAntes && revAntes !== job.revisao) { aoVivo(); listaJobs().catch(() => {}); }
+      if (revAntes && revAntes !== job.revisao) { if (quadro?.rev !== job.revisao) quadro = null; exibido = null; v.img.removeAttribute('src'); aoVivo(); listaJobs().catch(() => {}); }
       const pronta = e.estado === 'done' && job.id + ':' + e.rev;
       if (pronta && assistiu !== pronta && !congelado) { assistiu = pronta; assistir(e.rev); }
-      desenharQuadro(); desenharPedidos();
+      desenharQuadro(); desenharPedidos(); estadoCaixa();
     }
     function ouvir() {
       if (stream || !job || !el.isConnected) return;
@@ -1121,8 +1216,10 @@
       carregandoRascunho = true;
       clearTimeout(esperaRascunho);
       job = e = quadro = exibido = congelado = assistindo = intent = fila = null;
+      tiraDe = null; ++tiraVez; v.tira.replaceChildren(); v.tira.hidden = v.ponto.hidden = v.dicaPonto.hidden = true;
       assistiu = ''; pedidos = []; entregas = []; runAtivo = turnoExtra = null; chatId = null; ultimoEvento = 0; cancelamentoEnviado = null; pastaSumiu = false;
       v.pedido.value = v.t.value = v.tf.value = '';
+      v.escopo.value = 'instante'; v.escopo.onchange();
       v.correcoes.open = false;
       gaveta();
       baseVisual();
@@ -1156,8 +1253,9 @@
       v.anexos.replaceChildren(...(d.anexos || []).map((a) => elemento('li', a.nomeOriginal + ' · ' + (a.status === 'ok' ? 'Pronto' : a.status === 'erro' ? a.erro : a.status))));
       quadro = d.ultimo; pedidos = d.pedidos; atualizar(d);
       desenharQuadro(); desenharPedidos(); ouvir();
-      carregandoRascunho = false;
+      const idAberto = job?.id;
       await listaJobs().catch(() => {});
+      if (job?.id === idAberto) carregandoRascunho = false; // só solta depois da lista: gravar antes punha a caixa da edição anterior nesta
     }
     async function selecionarEdicao(id) {
       gravarRascunho();
@@ -1171,7 +1269,22 @@
         if (job?.id !== id) return;
         carregandoRascunho = true;
         escolhaManual = false;
-        definirCaixa(rascunhos()[id]);
+        const salvo = rascunhos()[id];
+        if (salvo?.erroDevolvido) devolvidos.add(id + salvo.erroDevolvido);
+        definirCaixa(salvo);
+        const ponto = rascunhos()[id]?.ponto;
+        if (ponto?.texto) { v.pedido.value = ponto.texto; v.escopo.value = ['instante', 'trecho', 'geral'].includes(ponto.escopo) ? ponto.escopo : 'instante'; v.escopo.onchange(); v.t.value = ponto.t ?? ''; v.tf.value = ponto.tf ?? ''; v.correcoes.open = true;
+          // o instante só vale na versão em que foi escolhido
+          const rev = ponto.rev == null ? null : Number(ponto.rev), temPonto = v.escopo.value !== 'geral' && v.t.value !== '';
+          if (rev != null && temPonto && !entregas.some((r) => Number(r) === rev)) { v.t.value = v.tf.value = ''; avisar('A versão ' + rev + ' do seu pedido não está mais aqui. O texto voltou; escolha o ponto de novo.'); }
+          else if (rev != null && temPonto) {
+            const t = v.t.value, tf = v.tf.value;
+            if (assistindo !== rev) assistir(rev);
+            v.t.value = t; v.tf.value = tf;
+            const ir = () => { if (job?.id === id && assistindo === rev && Number(t) <= (v.player.duration || 0)) { v.player.pause(); v.player.currentTime = Number(t); } };
+            if (v.player.readyState >= 1) ir(); else v.player.addEventListener('loadedmetadata', ir, { once: true });
+          }
+        }
         carregandoRascunho = false;
         if (compositor) {
           const { session } = d.job.chatSessionId ? await chat.dados(d.job.chatSessionId).catch(() => ({})) : {};
@@ -1202,18 +1315,18 @@
     });
 
     // ---------- enviar ----------
-    function escolhasChat() {
+    async function escolhasChat() {
       const profileId = v.perfil.value;
       if (!profileId) return null;
       const modeId = v.modo.value || null;
       const mode = catalogo?.modes?.find((o) => o.id === modeId);
-      if (mode?.wide && !window.confirm('Permitir “' + mode.label + '” nesta conversa? A IA poderá mudar arquivos fora desta pasta.')) return null;
+      if (mode?.wide && !await M.escolha('Com “' + mode.label + '”, a IA poderá mudar arquivos fora desta pasta sem perguntar.', [{ k: 's', t: 'Permitir nesta conversa' }], 'Permitir “' + mode.label + '”?')) return null;
       return { profileId, modelId: v.modelo.value || null, effort: v.esforco.value || null, modeId, confirmedWide: !!mode?.wide };
     }
     async function sessao(escolha) {
       await conectar();
       if (job.chatSessionId) return (await chat.dados(job.chatSessionId)).session;
-      const opcoes = escolha || escolhasChat();
+      const opcoes = escolha || await escolhasChat();
       if (!opcoes) throw new Error('Selecione uma IA disponível para começar.');
       const j = job, s = await chat.criar(j, opcoes);
       await apiJob('/chat', { chatSessionId: s.id }, j);
@@ -1236,7 +1349,7 @@
         if (erro.code !== 'folder_untrusted' || (erro.participantId && erro.participantId !== p?.id) || !p) throw erro;
         const pastas = erro.folders?.length && erro.folders.every((f) => typeof f === 'string') ?
           erro.folders : [p.cwd, ...(p.extraDirs || [])];
-        if (!continuar() || !window.confirm('Você confia nos arquivos e instruções destas pastas para usar com a IA?\n\n' + pastas.join('\n'))) return null;
+        if (!continuar() || !await M.escolha('A IA vai ler e mudar arquivos ' + (pastas.length > 1 ? 'nestas pastas' : 'nesta pasta') + '. Instruções e automações guardadas ' + (pastas.length > 1 ? 'nelas' : 'nela') + ' também passam a valer. Só continue se você confia no que está lá.', [{ k: 's', t: pastas.length > 1 ? 'Confio nestas pastas' : 'Confio nesta pasta' }], pastas.length > 1 ? 'Você confia nestas pastas?' : 'Você confia nesta pasta?', { icone: '📁', caminhos: pastas })) return null;
         await chat.confiar(s, p);
         return continuar() ? enviar() : null;
       }
@@ -1254,15 +1367,20 @@
         pintarStatus();
         const d = await chat.dados(i.sid);
         if (intent !== i) return false;
+        const p = d.session.participants.find((p) => p.id === i.participante && !p.inactive);
+        const guardar = async () => {
+          const salvo = await comConfianca(i.sid, p, () => chat.enfileirar(i, j), () => intent === i);
+          if (intent === i) { intent = null; if (!salvo) devolver(i); }
+          return !!salvo;
+        };
         i.espera = !!d.activeRuns?.length;
-        if (i.espera) { i.adiado = true; return true; }
+        if (i.espera) { i.adiado = true; return await guardar(); }
         r = await reservar();
         if (intent !== i) { await liberar(); return false; }
         if (r.fila && await soltarFila(r.donos).catch(() => false) && intent === i) r = await reservar();
         if (intent !== i) { await liberar(); return false; }
         fila = r.fila;
-        if (fila) { i.adiado = true; exibirEstado(); return true; }
-        const p = d.session.participants.find((p) => p.id === i.participante && !p.inactive);
+        if (fila) { i.adiado = true; exibirEstado(); return await guardar(); }
         const enviar = () => chat.mensagem(i.sid, r.promptInicial + (i.direcao ? '\n\nDireção atualizada pelo usuário: ' + i.direcao : ''),
           r.clientMessageId, i.participante, i.anexos);
         const turno = await comConfianca(i.sid, p, enviar, () => intent === i);
@@ -1311,7 +1429,7 @@
       }
       return soltou;
     }
-    const comecarSalva = async () => iniciar(null, compositor?.escolha() || (job.chatSessionId ? null : escolhasChat()));
+    const comecarSalva = async () => iniciar(null, compositor?.escolha() || (job.chatSessionId ? null : await escolhasChat()));
     // pedido depois de a versão ter terminado: vira uma correção do vídeo inteiro, que sai numa versão nova e preserva a anterior
     async function novaVersao(texto, escolha, anexos) {
       const j = job, antes = j.revisao;
@@ -1372,7 +1490,7 @@
       return enviarExtra(direcao, escolha, anexos);
     }
     v.comecar.onclick = acao(async () => {
-      const escolha = job?.chatSessionId ? null : escolhasChat();
+      const escolha = job?.chatSessionId ? null : await escolhasChat();
       if (!escolha && v.perfil.value && !job?.chatSessionId) return;
       if (await enviarPedido(job ? '' : v.direcao.value, escolha)) v.direcao.value = '';
     });
@@ -1399,7 +1517,22 @@
     };
     v.saida.onchange = () => { if (v.saida.value) assistir(Number(v.saida.value)); else aoVivo(); };
     v.player.ontimeupdate = () => { if (assistindo) v.tempo.textContent = 'v' + assistindo + ' · ' + tempo(v.player.currentTime); };
-    v.player.onpause = () => { if (assistindo) v.t.value = v.player.currentTime; };
+    // pausar ou arrastar a barra marca o instante; o fim do vídeo não troca o que já estava marcado
+    const marcarDoPlayer = (ev) => {
+      if (assistindo && v.player.paused && !(ev?.type === 'pause' && v.player.currentTime >= (v.player.duration || Infinity) - 0.05)) {
+        const agora = Math.round(v.player.currentTime * 1000) / 1000, foco = document.activeElement;
+        // quem está digitando manda no campo; no trecho, parar depois do início marca o fim
+        if (foco !== v.t && foco !== v.tf) {
+          const noFim = v.escopo.value === 'trecho' && v.t.value !== '' && agora > Number(v.t.value) + 0.05;
+          (noFim ? v.tf : v.t).value = agora; rascunho();
+        }
+        for (const b of v.tira.children) { const ligado = Math.abs(Number(b.dataset.t) - v.player.currentTime) < 0.05; b.classList.toggle('on', ligado); b.setAttribute('aria-pressed', ligado); }
+      }
+      marcarPonto();
+    };
+    v.player.onpause = v.player.onseeked = marcarDoPlayer;
+    v.player.onplay = () => { v.ponto.hidden = true; };
+    v.t.oninput = () => { const t = Number(v.t.value); if (assistindo && v.t.value !== '' && t >= 0 && t <= (v.player.duration || 0)) { v.player.pause(); v.player.currentTime = t; } };
     v.abrirMP4.onclick = seguro(() => apiJob('/abrir', { alvo: 'saida', rev: assistindo }));
     v.mostrarMP4.onclick = seguro(() => apiJob('/abrir', { alvo: 'mostrar-saida', rev: assistindo }));
     v.entregar.onclick = acao(async () => {
@@ -1446,7 +1579,7 @@
       await concluirCancelamento(j);
     }
     v.cancel.onclick = acao(parar);
-    v.escopo.onchange = () => { campo('tf', v.escopo.value === 'trecho'); campo('t', v.escopo.value !== 'geral'); };
+    v.escopo.onchange = () => { campo('tf', v.escopo.value === 'trecho'); campo('t', v.escopo.value !== 'geral'); v.tira.hidden = v.escopo.value === 'geral' || !v.tira.children.length; marcarPonto(); };
     function captura() {
       const player = v.player;
       if (!assistindo || player.readyState < 2 || player.seeking || !player.paused) return null;
@@ -1467,6 +1600,10 @@
       const t = v.t.value === '' ? (assistindo ? v.player.currentTime : (congelado || exibido)?.t) : Number(v.t.value);
       let snapshot = congelado?.t === t && !assistindo ? congelado.id : null;
       if (!v.pedido.value.trim()) { v.pedido.focus(); throw new Error('Escreva o que precisa mudar.'); }
+      const dur = assistindo && Number.isFinite(v.player.duration) ? v.player.duration : null;
+      if (escopo !== 'geral' && dur != null && (t > dur + 0.05 || (escopo === 'trecho' && v.tf.value !== '' && Number(v.tf.value) > dur + 0.05))) {
+        (t > dur + 0.05 ? v.t : v.tf).focus(); throw new Error('Esta versão vai até ' + tempo(dur) + '. Escolha um ponto dentro do vídeo.');
+      }
       if (!snapshot && !assistindo && escopo !== 'geral' && exibido?.t === t) {
         snapshot = (await apiJob('/congelar', { rev: exibido.rev, seq: exibido.seq })).id;
       }
@@ -1475,10 +1612,11 @@
       const p = await apiJob('/corrigir', { texto: v.pedido.value, escopo, t, tFim: v.tf.value === '' ? null : Number(v.tf.value),
         rev: assistindo || congelado?.rev || exibido?.rev || job.revisao, snapshot, imagem,
         modo: imediato ? (ativo ? 'interromper_e_refazer' : 'aplicar_agora') : 'enfileirar' });
-      v.pedido.value = '';
+      v.pedido.value = ''; gravarRascunho();
       if (!imediato) avisar('Pedido guardado na versão ' + p.rev + '. Use Aplicar quando quiser.');
       if (imediato) { gaveta(); await pedirAplicacao(p); }
     }
+    v.pedido.oninput = v.tf.oninput = rascunho; v.t.addEventListener('input', rascunho); v.escopo.addEventListener('change', rascunho);
     v.enfileirar.onclick = acao(() => corrigir(false));
     v.refazer.onclick = acao(() => corrigir(true));
 

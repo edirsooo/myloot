@@ -102,6 +102,8 @@
         const r = await fetch('/api/chat/attachments/' + encodeURIComponent(a.id), { cache: 'no-store', credentials: 'same-origin', headers: { 'X-MyLoot-Chat': '1', 'X-MyLoot-Chat-Token': token } });
         return r.ok ? URL.createObjectURL(await r.blob()) : null;
       },
+      enfileirar: (i, j) => api('/sessions/' + i.sid + '/video-espera', { jobId: j.id, rev: j.revisao, pedidoId: i.pedidoId,
+        direcao: i.direcao, anexos: i.anexos || [], participantId: i.participante }),
       dados: (id) => api('/sessions/' + id),
       historico: (id, apos) => api('/sessions/' + id + '/history?limit=100&after=' + apos),
       mensagem: (id, texto, mid, participante, anexos) => api('/sessions/' + id + '/messages', { text: texto, clientMessageId: mid,

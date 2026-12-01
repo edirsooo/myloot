@@ -7,6 +7,7 @@ const { deflateSync } = require('zlib');
 const { parseArgs } = require('util');
 const { MAX_FRAME, sha, atomico, jsonAtomico, ler, quadroMime, revNome, diario, acrescentar } = require('../video/arquivos');
 const { crc32 } = require('../exportar');
+const { inspecionar, ESTABILIDADE } = require('../video/mp4');
 const numero = { type: 'string' };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -35,7 +36,7 @@ async function main(args) {
   const { values: o, positionals: [cmd, alvo, ...nota] } = parseArgs({
     args, allowPositionals: true, options: {
       dir: numero, rev: numero, arquivo: numero, t: numero, progresso: numero, etapa: numero,
-      erro: numero, segundos: numero, fps: numero, mp4: numero, previa: numero, 'total-seg': numero, ffmpeg: numero,
+      pid: numero, erro: numero, segundos: numero, fps: numero, mp4: numero, previa: numero, 'total-seg': numero, ffmpeg: numero,
     },
   });
   const rev = Number(o.rev || process.env.MYLOOT_VIDEO_REV);
@@ -61,10 +62,18 @@ async function main(args) {
     atomico(path.join(dir, arquivo), buf);
     jsonAtomico(path.join(dir, 'ultimo.json'), { rev, t, arquivo, sha256: sha(buf), quando: new Date().toISOString() });
   }
-  const feito = () => {
+  const feito = async () => {
     if (parou()) return atualizar('cancelled');
-    if (!fs.statSync(destino).size) throw new Error('Coloque o MP4 final em ' + destino);
-    atualizar('done', { progresso: 1 });
+    const antes = inspecionar(dir);
+    await sleep(ESTABILIDADE);
+    if (parou()) return atualizar('cancelled');
+    const fim = inspecionar(dir);
+    if (!fim || fim.tamanho !== antes?.tamanho || fim.mtime !== antes.mtime) {
+      const erro = 'O MP4 está incompleto ou ainda está sendo gravado. Finalize o arquivo e peça de novo.';
+      atualizar('failed', { erro });
+      throw new Error(erro);
+    }
+    atualizar('done', { progresso: 1, duracao: fim.duracao });
   };
   if (cmd === 'pedidos') return console.log(JSON.stringify(diario(pedidos).filter((p) => p.status === 'pendente'), null, 2));
   if (cmd === 'feito') {
@@ -72,7 +81,15 @@ async function main(args) {
     if (!diario(pedidos).some((p) => p.id === alvo && p.status === 'pendente' && p.rev < rev)) throw new Error('Pedido pendente de revisão anterior não encontrado.');
     return acrescentar(pedidos, { id: alvo, status: 'feito', revAplicada: rev, feitoEm: new Date().toISOString(), nota: nota.join(' ').slice(0, 500) });
   }
-  if (cmd === 'state') return atualizar('running', { progresso: Number(o.progresso), tAtual: Number(o.t), etapa: o.etapa });
+  if (cmd === 'state') {
+    // Este comando termina já. O motor externo pode informar o PID que segue renderizando.
+    const antes = o.pid === undefined && ler(estadoFile);
+    const herdar = antes?.rev === rev && antes.estado === 'running' && !antes.pulsoAvulso && Number.isSafeInteger(antes.pid) && antes.pid > 0;
+    const pid = herdar ? antes.pid : o.pid === undefined ? process.pid : Number(o.pid);
+    if (!Number.isSafeInteger(pid) || pid < 1) throw new Error('Informe um PID de render válido.');
+    return atualizar('running', { pid, ...(herdar && { pidMotor: antes.pidMotor, pidDesde: antes.pidDesde || antes.atualizadoEm }),
+      pulsoAvulso: !herdar && o.pid === undefined, progresso: Number(o.progresso), tAtual: Number(o.t), etapa: o.etapa });
+  }
   if (cmd === 'frame') {
     if (parou()) throw new Error('Render cancelado.');
     return quadro(lerQuadro(o.arquivo), Number(o.t));
@@ -104,14 +121,14 @@ async function main(args) {
     const executavel = o.ffmpeg || 'ffmpeg';
     const proc = spawn(executavel, ['-n', '-nostdin', '-progress', 'pipe:1', '-stats_period', '0.6', ...argsMotor, parcial], { windowsHide: true, stdio: ['ignore', 'pipe', 'inherit'] });
     let ultima = 0, tempo = 0, linhas = '';
-    atualizar('running', { pid: process.pid });
+    atualizar('running', { pid: process.pid, pidMotor: proc.pid });
     proc.stdout.setEncoding('utf8').on('data', (s) => {
       linhas += s;
       const lote = linhas.split('\n'); linhas = lote.pop();
       for (const linha of lote) if (linha.startsWith('out_time_us=')) tempo = Math.max(0, Number(linha.slice(12)) / 1e6 || 0);
       if (parou() || Date.now() - ultima < 550) return;
       ultima = Date.now();
-      atualizar('running', { pid: process.pid, progresso: total > 0 ? Math.min(1, tempo / total) : null, tAtual: tempo });
+      atualizar('running', { pid: process.pid, pidMotor: proc.pid, progresso: total > 0 ? Math.min(1, tempo / total) : null, tAtual: tempo });
       if (o.previa) try { quadro(lerQuadro(o.previa), tempo); } catch (_) {}
     });
     const vigia = setInterval(() => { if (parou()) proc.kill(); }, 250);
