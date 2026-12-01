@@ -52,9 +52,8 @@
       if (cel() && !this.visto) { this.visto = true; clearTimeout(this.tEspera); this.pets.forEach((p) => p.chega()); }
       const passo = (now) => { this.raf = requestAnimationFrame(passo); this.quadro(now); };
       this.raf = requestAnimationFrame(passo);
-      // o mascote espera a transição da seção (site.js avisa com 'secao:entra') e cai quando ela está acabando
-      if (!this.visto && !this.sec.dataset.parte) { this.visto = true; this.pets.forEach((p) => p.chega()); }
-      else if (!this.visto && !this.agendado) { this.agendado = true; this.tEspera = setTimeout(() => this.entra(0), 2200); }
+      // o mascote chega assim que a seção aparece (não há mais transição entre as seções)
+      if (!this.visto) { this.visto = true; clearTimeout(this.tEspera); this.pets.forEach((p) => p.chega()); }
     } else cancelAnimationFrame(this.raf);
   };
   Palco.prototype.entra = function (atraso) {
@@ -343,7 +342,7 @@
   function inicia() {
     document.querySelectorAll('[data-palco]').forEach((sec) => {
       const p = new Palco(sec); palcos.push(p);
-      sec.addEventListener('secao:entra', (e) => p.entra(e.detail && e.detail.transicao ? 1150 : 0));
+      sec.addEventListener('secao:entra', () => p.entra(0));
     });
     const io = new IntersectionObserver((es) => es.forEach((e) => { const p = palcos.find((x) => x.sec === e.target); if (p) p.liga(e.isIntersecting); }), { rootMargin: '0px 0px -25% 0px' });
     palcos.forEach((p) => io.observe(p.sec));

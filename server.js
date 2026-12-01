@@ -1157,6 +1157,31 @@ async function callOpenAiApi(key, system, user) {
   return { texto: text, modelo: j.model || 'gpt', cortado: c.finish_reason === 'length', via: 'api-openai' };
 }
 
+// ---------- voz com a chave da OpenAI da pessoa (opcional, desligada por padrão): ouvir (wav → texto) e falar (texto → mp3) ----------
+function openaiVoz(key, pth, tipo, data, ms) {
+  return new Promise((ok, no) => {
+    const rq = https.request({ hostname: 'api.openai.com', path: pth, method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': tipo, 'Content-Length': data.length }, timeout: ms || 30000 }, (rs) => {
+      const parts = []; rs.on('data', (c) => parts.push(c));
+      rs.on('end', () => {
+        const b = Buffer.concat(parts), st = rs.statusCode;
+        if (st === 200) return ok(b);
+        let em = ''; try { em = JSON.parse(b.toString('utf8')).error.message; } catch (_) {}
+        no(new Error(st === 401 || st === 403 ? 'A chave da OpenAI não foi aceita. Confira nas Configurações.' : st === 429 ? 'Sem crédito ou muitos pedidos na sua conta da OpenAI.' : st >= 500 ? 'A OpenAI está sobrecarregada agora.' : em || 'Erro ' + st + ' na OpenAI.'));
+      });
+    });
+    rq.on('timeout', () => rq.destroy(new Error('A OpenAI demorou demais.')));
+    rq.on('error', (e) => no(new Error(e.code === 'ENOTFOUND' ? 'Sem internet.' : e.message)));
+    rq.end(data);
+  });
+}
+async function openaiOuvir(key, wav) {
+  const lim = '----myloot' + crypto.randomBytes(12).toString('hex');
+  const campo = (n, v) => `--${lim}\r\nContent-Disposition: form-data; name="${n}"\r\n\r\n${v}\r\n`;
+  const corpo = Buffer.concat([Buffer.from(campo('model', 'gpt-4o-mini-transcribe') + campo('language', 'pt') + campo('response_format', 'json') + `--${lim}\r\nContent-Disposition: form-data; name="file"; filename="fala.wav"\r\nContent-Type: audio/wav\r\n\r\n`), wav, Buffer.from(`\r\n--${lim}--\r\n`)]);
+  return String(JSON.parse((await openaiVoz(key, '/v1/audio/transcriptions', 'multipart/form-data; boundary=' + lim, corpo)).toString('utf8')).text || '').trim();
+}
+const openaiFalar = (key, texto) => openaiVoz(key, '/v1/audio/speech', 'application/json', Buffer.from(JSON.stringify({ model: 'gpt-4o-mini-tts', voice: 'coral', input: texto, instructions: 'Fale em português do Brasil, natural e amigável.', response_format: 'mp3' })));
+
 // ---------- título de um link (a captura rápida guardava só o domínio) ----------
 // Só endereços públicos (nada de 127.0.0.1, rede de casa ou roteador), lê no máximo 96 KB e desiste em 5 s.
 const dns = require('dns');
@@ -1872,6 +1897,23 @@ async function app(req, res) {
           return send(res, 200, r);
         }
         catch (e) { return send(res, 502, { erro: e.message }); }
+      }
+      if ((p === '/api/voz/ouvir' || p === '/api/voz/falar') && req.method === 'POST') {
+        if (!pc) return send(res, 403, { erro: 'A voz com a sua chave funciona só no computador do MyLoot.' });
+        const key = readSecrets().openaiKey;
+        if (!key) return send(res, 400, { erro: 'Coloque a chave da OpenAI nas Configurações primeiro.' });
+        try {
+          if (p === '/api/voz/ouvir') {
+            const wav = await readBody(req, 12e6);
+            if (wav.length < 44 || wav.toString('latin1', 0, 4) !== 'RIFF') return send(res, 400, { erro: 'Áudio inválido.' });
+            return send(res, 200, { texto: await openaiOuvir(key, wav) });
+          }
+          const texto = String(JSON.parse((await readBody(req, 64e3)).toString('utf8') || '{}').texto || '').trim().slice(0, 2000);
+          if (!texto) return send(res, 400, { erro: 'Sem texto para falar.' });
+          const mp3 = await openaiFalar(key, texto);
+          res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': mp3.length, 'Cache-Control': 'no-store' });
+          return res.end(mp3);
+        } catch (e) { return send(res, 502, { erro: e.message }); }
       }
       // ----- Notion dentro do MyLoot (o segredo fica aqui no servidor) -----
       if (p.startsWith('/api/notion/')) {

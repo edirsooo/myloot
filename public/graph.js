@@ -73,7 +73,7 @@
     const nb = new Map(nodes.map((n) => [n, new Set()]));
     edges.forEach((e) => { nb.get(e.a).add(e.b); nb.get(e.b).add(e.a); });
     const R = (n) => 5 + Math.sqrt(n.deg) * 2.4;
-    let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, k: 1 }, hover = null, drag = null, pan = null, alpha = 1, raf = 0, fitted = false, userCamera = false;
+    let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, k: 1 }, hover = null, drag = null, pan = null, alpha = 1, raf = 0, folga = 0, fitted = false, userCamera = false;
     // posição inicial em espiral
     const mem = M._gpos || (M._gpos = {});
     let lembrados = 0;
@@ -127,7 +127,7 @@
     const volta = () => { if (document.visibilityState === 'visible' && host.isConnected) resize(); };
     document.addEventListener('visibilitychange', volta); addEventListener('pageshow', volta);
     // a tela foi redesenhada e este mapa saiu: libera a memória do canvas na hora (o iPhone tem limite e, sem isso, o mapa novo ficava em branco)
-    const solta = () => { cancelAnimationFrame(raf); ro.disconnect(); guardar(); document.removeEventListener('myloot:appearance', mudaVisual); document.removeEventListener('visibilitychange', volta); removeEventListener('pageshow', volta); cv.width = cv.height = 0; };
+    const solta = () => { cancelAnimationFrame(raf); clearTimeout(folga); ro.disconnect(); guardar(); document.removeEventListener('myloot:appearance', mudaVisual); document.removeEventListener('visibilitychange', volta); removeEventListener('pageshow', volta); cv.width = cv.height = 0; };
     mapas.forEach((m) => { if (!m.host.isConnected) { m.solta(); mapas.delete(m); } });
     mapas.add({ host, solta });
 
@@ -187,7 +187,7 @@
       if (!host.isConnected) { solta(); mapas.forEach((m) => { if (m.host === host) mapas.delete(m); }); return; }
       if (alpha > 0.02 || drag) { for (let i = 0; i < 2; i++) step(); if (!fitted && alpha < 0.35) { fit(); fitted = 1; } if (fitted === 1 && alpha < 0.03) { fit(); fitted = 2; guardar(); } sujo = true; }
       if (sujo) { draw(); sujo = false; }
-      raf = requestAnimationFrame(loop);
+      if (alpha > 0.02 || drag) raf = requestAnimationFrame(loop); else folga = setTimeout(() => { raf = requestAnimationFrame(loop); }, document.hasFocus() ? 40 : 400);
     }
     function kick(a) { alpha = Math.max(alpha, a); }
 

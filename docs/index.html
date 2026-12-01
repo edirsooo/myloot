@@ -40,12 +40,12 @@
   "featureList":["Biblioteca de prompts, links, notas e PDFs","Busca com Ctrl K","Tarefas, calendário, rotina e modo foco","Clientes e financeiro","Aba IA com Claude Code, Codex e Antigravity (Gemini) pela própria assinatura","Edição de vídeo em formato de conversa","Conversa por voz e menções a várias IAs","Acesso pelo celular via Tailscale","CRM com funil e oportunidades","Estilos Voxel e Moderno com oito temas de cor","Notion e Trello","XP, conquistas, mascotes e música","Desfazer, histórico, lixeira e backup completo"],
   "offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},
   "author":{"@type":"Organization","name":"Prestes Design","url":"https://prestesdesign.com.br"}},
- {"@type":"VideoObject","name":"MyLoot: apresentação da versão 3.3","description":"Apresentação geral do MyLoot 3.3 com as telas reais do app: biblioteca, organização, clientes e financeiro, IA, edição de vídeo e personalização.","thumbnailUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-3-3.jpg?v=6","contentUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-3-3.mp4?v=6","uploadDate":"2026-12-01","duration":"PT6M55S","inLanguage":"pt-BR"},
+ {"@type":"VideoObject","name":"MyLoot: apresentação da versão 3.3","description":"Apresentação geral do MyLoot 3.3 com as telas reais do app: biblioteca, organização, clientes e financeiro, IA, edição de vídeo e personalização.","thumbnailUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-3-3.jpg?v=6","contentUrl":"https://myloot.prestesdesign.com.br/site/video/apresentacao-3-3.mp4?v=7","uploadDate":"2026-12-01","duration":"PT6M55S","inLanguage":"pt-BR"},
  {"@type":"WebSite","name":"MyLoot","url":"https://myloot.prestesdesign.com.br/","inLanguage":"pt-BR","publisher":{"@type":"Organization","name":"Prestes Design","url":"https://prestesdesign.com.br","logo":"https://myloot.prestesdesign.com.br/site/prestes.png"}}
 ]}
 </script>
 <link rel="preload" href="site/fonts/Poppins-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site/site.css?v=33">
+<link rel="stylesheet" href="site/site.css?v=35">
 </head>
 <body>
 <a class="pular" href="#guardar">Pular para o conteúdo</a>
@@ -64,7 +64,6 @@
   </div>
 </header>
 
-<div class="trans" aria-hidden="true"><canvas class="t-cv"></canvas><p class="t-parte"></p><p class="t-nome"></p><p class="t-sub"></p></div>
 
 <main>
   <!-- Abertura: os seis mascotes caem no palco e acenam, como na abertura do app -->
@@ -91,8 +90,8 @@
       <p class="lead">Apresentação gravada na versão 3.3, com as telas reais do app. Dura 7 minutos.</p>
       <div class="tela-video">
         <video controls preload="none" playsinline poster="site/video/apresentacao-3-3.jpg?v=6" width="1280" height="720" aria-label="Vídeo de apresentação do MyLoot">
-          <source src="site/video/apresentacao-3-3-vertical.mp4?v=6" type="video/mp4" media="(max-width: 700px) and (orientation: portrait)">
-          <source src="site/video/apresentacao-3-3.mp4?v=6" type="video/mp4">
+          <source src="site/video/apresentacao-3-3-vertical.mp4?v=7" type="video/mp4" media="(max-width: 700px) and (orientation: portrait)">
+          <source src="site/video/apresentacao-3-3.mp4?v=7" type="video/mp4">
         </video>
       </div>
     </div>
@@ -113,8 +112,8 @@
             <button role="tab" data-tela="ficha" data-piso data-fala="Ficha completinha!"><b>Ficha</b><span>Checklist, links e anexos</span></button>
           </div>
           <ul class="mini">
-            <li><b>📕</b> Guias de IA em PDF e videoaulas dentro do app</li>
-            <li><b>🗂️</b> Pastas dentro de pastas e um mapa dos itens, como no Obsidian</li>
+            <li><b>📕</b><span>Guias de IA em PDF e videoaulas dentro do app</span></li>
+            <li><b>🗂️</b><span>Pastas dentro de pastas e um mapa dos itens, como no Obsidian</span></li>
           </ul>
         </div>
         <figure class="janela" data-piso data-fala="Boa vista daqui!|Gostei dessa tela!">
@@ -162,8 +161,8 @@
             <button role="tab" data-tela="financeiro" data-piso data-fala="Saldo positivo!|Hmm, as contas…"><b>Financeiro</b><span>Entradas, saídas e contas fixas</span></button>
           </div>
           <ul class="mini">
-            <li><b>R$</b> “Só este” ou “este e os próximos” ao mudar uma série</li>
-            <li><b>↻</b> Renovar conta fixa por mais 12 meses</li>
+            <li><b>R$</b><span>“Só este” ou “este e os próximos” ao mudar uma série</span></li>
+            <li><b>↻</b><span>Renovar conta fixa por mais 12 meses</span></li>
           </ul>
         </div>
         <figure class="janela" data-piso data-fala="Hmm, interessante…|Deixa eu ver…">
@@ -181,16 +180,18 @@
       <div class="grade">
         <div class="texto">
           <h2 id="h-conectar">IA, vídeo e integrações em um só lugar</h2>
-          <p class="lead">Converse na aba IA com o Claude Code, o Codex ou o Antigravity (Gemini) instalados no computador, pela sua própria assinatura. Escreva, dite ou converse por voz, anexe arquivos e use @ para pedir coisas diferentes a cada IA. Para editar vídeos, escolha a pasta, marque os arquivos e peça a edição na conversa.</p>
-          <div class="abas" role="tablist" aria-label="Telas de Conectar">
+          <p class="lead">Converse na aba IA com o Claude Code, o Codex ou o Antigravity (Gemini) instalados no computador, pela sua própria assinatura. Escreva ou fale, anexe arquivos e use @ para pedir coisas diferentes a cada IA. Para editar vídeos, peça a edição na conversa.</p>
+          <div class="abas duas" role="tablist" aria-label="Telas de Conectar">
             <button role="tab" data-tela="ia" data-piso data-fala="Pensando com você…" aria-selected="true"><b>Aba IA</b><span>Várias IAs na mesma conversa, com @</span></button>
             <button role="tab" data-tela="ia-menu" data-piso data-fala="Escolhe a sua!"><b>Modelo e esforço</b><span>Tudo num botão: IA, esforço e permissão</span></button>
             <button role="tab" data-tela="contas" data-piso data-fala="Tudo pronto para conversar!"><b>Contas e ferramentas</b><span>Use as ferramentas instaladas no PC</span></button>
             <button role="tab" data-tela="video" data-piso data-fala="Vamos revisar esse quadro!"><b>Edição de vídeo</b><span>Peça, acompanhe e corrija na conversa</span></button>
             <button role="tab" data-tela="celular" data-piso data-fala="Dá para acompanhar daqui!"><b>Acesso pelo celular</b><span>Pareie por QR Code via Tailscale</span></button>
           </div>
-          <p>O acesso pelo celular começa desligado. Com o PC ligado, acompanhe a IA e os vídeos pelo celular. Pedidos que exigem confirmação ficam no PC. <a href="https://github.com/edirsooo/myloot/blob/estavel/docs/acesso-celular.md">Guia de pareamento</a>.</p>
-          <p>No Trello, veja quadros, mova cartões e edite checklists. No Notion, abra suas bases em quadro ou tabela e edite páginas e blocos.</p>
+          <ul class="mini">
+            <li><b>📱</b><span>O acesso pelo celular começa desligado. Pedidos que exigem confirmação ficam no PC. <a href="https://github.com/edirsooo/myloot/blob/estavel/docs/acesso-celular.md">Guia de pareamento</a>.</span></li>
+            <li><b>🔗</b><span>Trello: quadros, cartões e checklists. Notion: bases em quadro ou tabela, páginas e blocos.</span></li>
+          </ul>
         </div>
         <figure class="janela" data-piso data-fala="Deixa a IA pensar…|Conexão boa!">
           <div class="janela-barra" aria-hidden="true"><i></i><i></i><i></i><span>MyLoot</span></div>
@@ -328,7 +329,7 @@
 </footer>
 
 <script src="site/voxel.js?v=20261125c" defer></script>
-<script src="site/mascote.js?v=20261125c" defer></script>
-<script src="site/site.js?v=34" defer></script>
+<script src="site/mascote.js?v=20261201" defer></script>
+<script src="site/site.js?v=36" defer></script>
 </body>
 </html>

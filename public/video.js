@@ -1776,8 +1776,10 @@
       } catch (_) { /* o histórico volta assim que o servidor responder */ }
       finally { lendoChat = false; estadoCaixa(); }
     }
+    let volta = 0;
     async function ciclo() {
       if (!el.isConnected) { pararEscuta(); compositor?.pararDitado?.(false); return; }
+      if (document.hidden && !intent && e?.estado !== 'parando' && ++volta % 6) return; // janela escondida: consulta de vez em quando
       ouvir();
       if (e?.estado === 'parando' && job?.chatSessionId) await concluirCancelamento(job)?.catch(() => {});
       if (intent) await despachar();

@@ -22,34 +22,35 @@
 
   // ----- passo a passo para cada pessoa ligar o PRÓPRIO Trello -----
   function conectarHTML(st) {
-    return `<div class="tr-con">
-      <h2>${M.uiIc('trello', '📋')} Conecte o seu Trello</h2>
-      <p class="pg-sub">Cada pessoa liga a própria conta. A chave e o token ficam só neste computador (em data/segredos.json), fora do backup, do Drive e do GitHub.</p>
-      <ol class="tr-passos">
-        <li><b>Crie o seu “Power-Up”</b> (é só um cadastro, de graça): abra <a href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">trello.com/power-ups/admin</a>, clique em <b>Novo</b>, dê o nome <i>MyLoot</i>, escolha o seu espaço de trabalho, preencha o e-mail e clique em <b>Criar</b>.</li>
-        <li><b>Pegue a chave:</b> na página do Power-Up, abra a aba <b>Chave de API</b> (API key), clique em <b>Gerar nova chave de API</b> e copie a <b>Chave</b>. Cole aqui:
-          <div class="row" style="margin-top:6px"><input type="password" id="trKey" autocomplete="off" placeholder="${st && st.temChave ? 'Chave guardada ✔ (cole outra para trocar)' : 'Cole a chave (API key)'}" aria-label="Chave da API do Trello"></div></li>
-        <li><b>Autorize a sua conta:</b> clique no botão abaixo. Abre o Trello pedindo permissão para o MyLoot ler e mudar os seus quadros. Clique em <b>Permitir</b> e copie o token que aparece.
-          <div class="row" style="margin-top:6px;align-items:center"><button type="button" class="btn ghost" id="trGera" style="flex:none">${M.uiIc('link', '🔑', { size: 15 })} Gerar token</button><input type="password" id="trTok" autocomplete="off" placeholder="${st && st.temChave ? 'Token guardado ✔' : 'Cole o token'}" aria-label="Token do Trello"></div></li>
-        <li><b>Pronto:</b> <button type="button" class="btn" id="trSalva">${M.uiIc('check', '✔', { size: 15 })} Conectar</button></li>
-      </ol>
-      <small style="color:var(--dim)">O token dá ao MyLoot acesso aos seus quadros. Para cortar o acesso a qualquer hora: aqui em ${M.uiIc('cfg', '⚙️', { size: 15 })} → “Desconectar”, ou no Trello em Configurações da conta → Aplicativos.</small>
-    </div>`;
+    const tem = st && st.temChave;
+    return M.guiaHTML('trello', { icone: 'trello', emoji: '📋', titulo: 'Conecte o seu Trello', sub: 'Três etapas, uns dois minutos. É grátis.',
+      dica: 'A chave e o token ficam só neste computador (data/segredos.json), fora do backup, do Drive e do GitHub. Para cortar o acesso: Configurações → Desconectar, ou no Trello em Configurações da conta → Aplicativos.',
+      etapas: [
+        { t: 'Criar o acesso', itens: [`Abrir o Trello: <a class="btn ghost sm" data-marca="0" href="https://trello.com/power-ups/admin" target="_blank" rel="noopener">${M.uiIc('abrir', '↗', { size: 14 })} Power-Ups</a>`, 'Clicar em <b>Novo</b>, com o nome <b>MyLoot</b>', 'Escolher o espaço de trabalho, pôr o e-mail e <b>Criar</b>'] },
+        { t: 'Colar a chave', itens: ['Abrir a aba <b>Chave de API</b>', 'Clicar em <b>Gerar nova chave</b> e copiar'],
+          depois: `<div class="guia-campo"><span aria-hidden="true">🔑</span><input type="password" id="trKey" autocomplete="off" placeholder="${tem ? 'Guardada ✔ (cole outra para trocar)' : 'Cole a chave aqui'}" aria-label="Chave da API do Trello"></div>` },
+        { t: 'Autorizar a sua conta', itens: [`Abrir a autorização: <button type="button" class="btn ghost sm" id="trGera" data-marca="0">${M.uiIc('link', '🔑', { size: 15 })} Gerar token</button>`, 'Clicar em <b>Permitir</b> e copiar o token'],
+          depois: `<div class="guia-campo"><span aria-hidden="true">🎟️</span><input type="password" id="trTok" autocomplete="off" placeholder="${tem ? 'Guardado ✔' : 'Cole o token aqui'}" aria-label="Token do Trello"></div>`,
+          fim: `<button type="button" class="btn" id="trSalva">${M.uiIc('check', '✔', { size: 15 })} Conectar</button>` },
+      ] });
   }
   function conectarBind() {
-    $('#trGera').onclick = () => {
+    const falta = () => { if ($('#trKey').value.trim()) return false; M.falta($('#trKey'), '🔑 Cole a chave aqui'); return true; };
+    const guia = M.guiaBind('trello', (i) => !(i === 1 && falta()));
+    $('#trGera').onclick = (ev) => {
+      ev.preventDefault();
       const k = $('#trKey').value.trim();
-      if (!k) return M.falta($('#trKey'), '🔑 Cole a chave primeiro (passo 2)');
+      if (!k) { guia.vai(1, false); return falta(); }
       open('https://trello.com/1/authorize?' + new URLSearchParams({ expiration: 'never', scope: 'read,write', response_type: 'token', name: 'MyLoot', key: k }), '_blank', 'noopener');
     };
     $('#trSalva').onclick = async () => {
       const key = $('#trKey').value.trim(), token = $('#trTok').value.trim();
-      if (!key) return M.falta($('#trKey'), '🔑 Cole a chave (passo 2)');
-      if (!token) return M.falta($('#trTok'), '🔑 Cole o token (passo 3)');
+      if (!key) { guia.vai(1, false); return falta(); }
+      if (!token) return M.falta($('#trTok'), '🔑 Cole o token aqui');
       try {
         await M.api('/api/int/salvar', { method: 'POST', body: JSON.stringify({ trello: { key, token } }) });
         M.trelloReset(); eu = await api('eu');
-        SFX.play('coin'); M.toast('✅ Trello conectado' + (eu.nome ? ': ' + eu.nome : ''));
+        guia.fim(); SFX.play('coin'); M.toast('✅ Trello conectado' + (eu.nome ? ': ' + eu.nome : ''));
         if (M.intStatus) M.intStatus(true).catch(() => {});
         M.render();
       } catch (e) { M.toast('⚠️ ' + e.message); }

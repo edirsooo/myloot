@@ -31,9 +31,9 @@
   };
 
   // ----- estado -----
-  const P = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, modo: 'cai', surf: null, tm: 1, alvo: 0, salto: 0, esp: 0, ang: 0, av: 0, tonto: 0, tontoPend: false, festa: 0, solto: false, quiques: 0, corre: false, ultPulo: 0, pulo: null, olhou: 0, pousou: 0, leve: false };
+  const P = { x: 0, y: 0, vx: 0, vy: 0, dir: -1, modo: 'cai', surf: null, tm: 1, alvo: 0, salto: 0, esp: 0, ang: 0, av: 0, tonto: 0, tontoPend: false, festa: 0, solto: false, quiques: 0, corre: false, ultPulo: 0, pulo: null, olhou: 0, pousou: 0, leve: false, naJanela: 0 };
   const mouse = { x: 0, y: 0, vx: 0, down: false, t0: 0, hist: [] }, olhar = { x: 0, y: 0 };
-  let el, cv, c2, hit, balao, U = 3, CW = 0, CH = 0, BASE = 0, dpr = 1, K = 1, tipo = 'claude', ligado = false, raf = 0, ult = 0, par = false;
+  let el, cv, c2, hit, balao, U = 3, CW = 0, CH = 0, BASE = 0, dpr = 1, K = 1, tipo = 'claude', ligado = false, raf = 0, espera = 0, ativoAte = 0, guardado2 = false, ult = 0, par = false;
   let gen = 'f', ver = '', acento = '', medida = '', TP = 14, LG = 13;
   let seg = null, ultTecla = -1e9, ultAcao = performance.now(), iaPend = 0, lista = [], listaT = 0, tocava = false, focava = false, gaveta = false;
   const alt = () => TP * U * K, meia = () => LG * U * K / 2;
@@ -86,7 +86,7 @@
   }
   function festa(s, grande) {
     if (!ligado) return;
-    P.festa = Math.max(P.festa, s); if (P.modo === 'dorme' || P.modo === 'anda') P.modo = 'parado'; ultAcao = performance.now();
+    desperta(0); P.festa = Math.max(P.festa, s); if (P.modo === 'dorme' || P.modo === 'anda') P.modo = 'parado'; ultAcao = performance.now();
     if (grande && window.FX) FX.burst(P.x, P.y - alt(), 26, 6);
   }
   function carinho() {
@@ -101,7 +101,7 @@
     + '#view .ia-compor, #view .ia-msg, #view .ia-item, #view .ia-pede, #view .ia-permissoes, #view .ia-cartao, #view .ia-topo, #view .vd-pasta, #view .vd-detalhe, #view .vd-cartao';
   const ROLOS = '.ia-rolo, .vd-rolo, .ia-lista, .vd-lista';
   const PULAVEL = '.panel,.hero,.qc,.stat,.card,.ia-compor,.ia-msg,.ia-item,.ia-cartao,.vd-pasta,.vd-detalhe,.vd-cartao';
-  const SELM = '#overlay .modal, #overlay .panel, #overlay .stat, #overlay .task';
+  const SELM = '#overlay .modal';      // com janela aberta ele fica na beirada dela ou no chão, nunca por cima do conteúdo
   function piso() {
     const b = q('#bnav'), r = b && b.getBoundingClientRect();
     if (!r || !r.height) return innerHeight - 2;
@@ -113,7 +113,16 @@
     const b = q('#bnav'), e = q('#view .ia-compor'); if (!e || (b && b.getBoundingClientRect().height)) return null;
     const r = e.getBoundingClientRect(); return r.height && r.top > 0 ? { el: e, k: 'topo', l: r.left, r: r.right, y: r.top + 4 } : null;
   }
+  // a janela aberta que está mais à frente
+  function janela() { if (!(M.modalOpen && M.modalOpen())) return null; const e = q(SELM), r = e && e.getBoundingClientRect(); return r && r.width ? { e, r } : null; }
+  function tampaJanela() { const j = janela(), r = j && j.r; return !!r && !(P.surf && P.surf.el === j.e) && P.x + meia() > r.left && P.x - meia() < r.right && P.y > r.top + 2 && P.y - alt() < r.bottom; }
   function chaos() {
+    const j = janela();
+    if (j) {
+      const y = piso(), tudo = { el: null, k: 'chao', l: 0, r: innerWidth, y }; if (j.r.bottom < y - alt()) return [tudo];
+      const L = [{ ...tudo, r: j.r.left - 2 }, { ...tudo, l: j.r.right + 2 }].filter((o) => o.r - o.l > meia() * 2.2);
+      return L.length ? L : [tudo];
+    }
     const d = degrau(), y = piso(), min = meia() * 2.2; if (!d) return [{ el: null, k: 'chao', l: 0, r: innerWidth, y }];
     return [{ el: null, k: 'chao', l: 0, r: d.l - 2, y }, { el: null, k: 'chao', l: d.r + 2, r: innerWidth, y }].filter((o) => o.r - o.l > min);
   }
@@ -147,19 +156,19 @@
       const l = Math.max(r.left, cl.left, 0), d = Math.min(r.right, cl.right, vw), fim = Math.min(cl.bottom, ch) - 6; if (d - l < 40) return;
       if (r.top > cl.top + 8 && r.top < fim) out.push({ el: e, k: 'topo', l, r: d, y: r.top });
       const y2 = r.bottom - 3;
-      if (e.matches('.panel,.hero,.stat,.card,.cnx,.modal,.ia-cartao,.vd-pasta') && r.height > a + 16 && y2 > cl.top + a && y2 < fim) out.push({ el: e, k: 'dentro', l: l + 4, r: d - 4, y: y2 });
+      if (e.matches('.panel,.hero,.stat,.card,.cnx,.ia-cartao,.vd-pasta') && r.height > a + 16 && y2 > cl.top + a && y2 < fim) out.push({ el: e, k: 'dentro', l: l + 4, r: d - 4, y: y2 });
     });
-    out.push(...(modal ? [{ el: null, k: 'chao', l: 0, r: vw, y: ch }] : chaos()));
+    out.push(...chaos());
     return out;
   }
   const mesma = (a, b) => !!a && !!b && a.el === b.el && a.k === b.k && (a.k !== 'chao' || Math.abs(a.l - b.l) < 4);
   function atualiza(s) {
     if (s.k === 'chao') {
-      const L = M.modalOpen && M.modalOpen() ? [{ l: 0, r: innerWidth, y: piso() }] : chaos(), m = meia() * 0.4, x = P.pulo ? P.pulo.x1 : P.x;
+      const L = chaos(), m = meia() * 0.4, x = P.pulo ? P.pulo.x1 : P.x;
       const c = L.find((o) => x >= o.l - 2 && x <= o.r + m); if (!c) return false;
       s.y = c.y; s.l = c.l; s.r = c.r; return true;
     }
-    if (!s.el.isConnected || !!(M.modalOpen && M.modalOpen()) !== !!s.el.closest('#overlay')) return false;
+    if (!s.el.isConnected) return false;
     if (s.el.matches('.ia-compor')) { const d = degrau(); if (!d) return false; s.l = d.l; s.r = d.r; s.y = d.y; return true; }
     const r = s.el.getBoundingClientRect(); if (!r.width) return false;
     const rolo = s.el.closest('#overlay') ? null : s.el.closest(ROLOS), rr = rolo && rolo.getBoundingClientRect();
@@ -235,6 +244,16 @@
   }
   function pensa(dt, now) {
     let s = P.surf; const m = meia();
+    // abriu uma janela em cima de onde ele estava: passa para a beirada dela ou para o chão ao lado
+    if (now - P.naJanela > 500 && P.modo !== 'pulo') {
+      P.naJanela = now;
+      if (tampaJanela()) {
+        const L = superficies(), j = janela(), o = L.find((x) => x.el === j.e && x.y - alt() > 0) || L.find((x) => x.k === 'chao' && (P.x < (j.r.left + j.r.right) / 2 ? x.l === 0 : x.r === innerWidth)) || L[0];
+        const x = o && lim(P.x, o.l + m, Math.max(o.l + m, o.r - m));
+        if (o && !(mesma(o, s) && Math.abs(x - P.x) < 4)) { if (calmo) { P.x = x; P.y = o.y; P.surf = s = o; } else { pula(o, x); return; } }
+        else P.leve = true;
+      }
+    }
     if (!s || !atualiza(s)) {
       const n = superficies().find((o) => o.k !== 'chao' && Math.abs(o.y - P.y) < 8 && P.x >= o.l && P.x <= o.r);
       if (n) s = P.surf = n; else { P.surf = null; P.modo = 'cai'; P.vx = P.vy = 0; return; }
@@ -273,7 +292,7 @@
     P.tm -= dt; if (P.tm > 0) return;
     if (now - ultAcao > 90000) { P.modo = 'dorme'; return; }
     if (calmo) { P.modo = 'parado'; P.tm = 5; return; }
-    if (foco()) { P.modo = 'senta'; P.tm = 6; return; }
+    if (foco() || !document.hasFocus()) { P.modo = 'senta'; P.tm = 6; return; }
     const z = Math.random();
     // na IA ele atravessa por cima da caixa: do chão sobe nela e, do outro lado, desce
     const dg = degrau(), pe = dg && (s.k === 'chao' || (s.el === dg.el));
@@ -361,8 +380,12 @@
       if (now - ultTecla > 9000 && Math.random() < 0.35) diz(um(F.digita), 1600);
       ultTecla = now;
     }, true);
-    document.addEventListener('scroll', () => { listaT = 0; }, true);
-    addEventListener('resize', () => { if (ligado) { mede(); P.x = lim(P.x, meia(), innerWidth - meia()); } });
+    document.addEventListener('scroll', () => { listaT = 0; desperta(250); }, true);
+    document.addEventListener('pointerdown', () => desperta(700), true);
+    document.addEventListener('keydown', () => desperta(0), true);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) desperta(200); });
+    addEventListener('focus', () => desperta(200));
+    addEventListener('resize', () => { desperta(300); if (ligado) { mede(); P.x = lim(P.x, meia(), innerWidth - meia()); } });
   }
 
   // ----- poses -----
@@ -396,10 +419,23 @@
     cv.style.transformOrigin = `50% ${pend ? CH - BASE - TP * U * 0.85 : CH - BASE}px`;
     cv.style.transform = `rotate(${(P.ang + (pend ? 0 : p.incl)).toFixed(3)}rad) scale(${sx.toFixed(3)},${sy.toFixed(3)})`;
   }
+  // Ritmo do desenho: quadro a quadro só quando ele se mexe; parado respira devagar; dormindo ou com a janela em segundo plano, quase nada.
+  const solta = () => { cancelAnimationFrame(raf); clearTimeout(espera); raf = espera = 0; };
+  function agenda(now) {
+    solta(); if (!ligado || guardado2 || document.hidden) return;
+    const fora = !document.hasFocus();
+    const mexe = (seg && seg.ativo) || P.modo === 'cai' || P.modo === 'pulo' || P.modo === 'anda' || P.corre || P.festa > 0 || Math.abs(P.esp) > 0.02 || Math.abs(P.ang) > 0.01 || now < ativoAte;
+    if (mexe) { raf = requestAnimationFrame(quadro); return; }
+    const ms = fora ? 400 : P.modo === 'dorme' ? 250 : P.tonto > 0 || tocava ? 50 : now - ultTecla < 1600 || iaPend > 0 || mouse.down ? 70 : 110;
+    espera = setTimeout(() => { espera = 0; raf = requestAnimationFrame(quadro); }, ms);
+  }
+  // algo mudou na tela (clique, rolagem, janela): acompanha de perto por um instante
+  function desperta(ms) { const now = performance.now(); ativoAte = Math.max(ativoAte, now + (ms || 0)); if (ligado && !guardado2 && !raf) { clearTimeout(espera); espera = 0; raf = requestAnimationFrame(quadro); } }
   function quadro(now) {
-    raf = requestAnimationFrame(quadro);
-    const dt = Math.min(0.05, (now - ult) / 1000 || 0); ult = now;
-    if (document.hidden || !ligado) return;
+    raf = 0;
+    const real = Math.min(0.5, (now - ult) / 1000 || 0), dt = Math.min(0.05, real); ult = now;
+    if (document.hidden || !ligado || guardado2) return;
+    P.tm -= real - dt;
     if (seg && !seg.ativo && !seg.toca && now - seg.t0 > 220) ativa(); // no toque, segurar parado abre o menu
     if (seg && seg.ativo) segura(dt);
     else {
@@ -416,7 +452,8 @@
     const a = anim(now), t = now / 1000;
     P.salto = a === 'festa' && P.surf ? Math.abs(Math.sin(t * 8)) * 5 * U * K : 0;
     poe();
-    par = !par; if (par || a === 'pendurado' || a === 'cai') desenha(a, t);
+    par = !par; if (par || a === 'pendurado' || a === 'cai' || real > 0.03) desenha(a, t);
+    agenda(performance.now());
   }
 
   // ----- ligar, desligar e Configurações -----
@@ -426,11 +463,11 @@
     const c = cfg(), g = M.db.settings.pet;
     // escolheram outro mascote numa versão antiga do app: a variante fica para trás e não volta sozinha depois
     if (g && g.de && g.tipo === c.tipo && g.de !== c.tipo + ':' + c.gen) { delete g.v; delete g.de; M.save(); }
-    if (!c.on) { if (ligado) { ligado = false; cancelAnimationFrame(raf); el.hidden = true; larga(true); } return; }
+    if (!c.on) { if (ligado) { ligado = false; solta(); el.hidden = true; larga(true); } return; }
     monta(); if (el.hidden) el.hidden = false; mede();
     if (!ligado) {
       ligado = true; P.x = Math.max(70, innerWidth - 120); P.y = alt() + 10; P.vx = P.vy = 0; P.modo = 'cai'; P.surf = null; P.dir = -1; P.tonto = 0; P.festa = 0;
-      ult = performance.now(); ultAcao = ult; raf = requestAnimationFrame(quadro);
+      ult = performance.now(); ultAcao = ult; desperta(600);
       setTimeout(() => diz(c.nome ? `Oi! Eu sou ${c.nome}!` : 'Oi!'), 900);
     }
   }
@@ -607,5 +644,8 @@
     r.finally(() => { iaPend = Math.max(0, iaPend - 1); }).catch(() => {});
   });
 
-  M.pet = { TIPOS, aplica, diz, festa, cfgHTML, cfgBind, retrato, abertura, estado: P };
+  // durante a conversa por voz o mascote vira o controle flutuante (voz-vivo.js): o daqui se recolhe e volta no fim
+  const naVoz = (on) => { guardado2 = !!on; if (el) el.classList.toggle('na-voz', guardado2); if (guardado2) solta(); else { ult = performance.now(); desperta(300); } };
+  const figura = (c, a, t) => { const k = cfg(); retrato(c, k.tipo, a, t, k.gen, k.cor || '', k.v); };
+  M.pet = { TIPOS, aplica, diz, festa, cfgHTML, cfgBind, retrato, abertura, estado: P, naVoz, figura, ligado: () => ligado };
 })();

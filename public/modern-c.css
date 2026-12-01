@@ -244,8 +244,9 @@ html[data-visual="modern"] .mc-status[hidden] { display: block !important; }
 html[data-visual="modern"] .aprev.ap-espera::before { content: none; }
 html[data-visual="modern"] .aprev.ap-espera .ap-pdf-espera { display: grid; place-items: center; min-height: 52px; }
 html[data-visual="modern"] .aprev.mini.ap-espera .ap-pdf-espera { min-height: 0; }
-body:is(.menu, :has(#overlay .modal, .tour-card, #levelup:not([hidden]), .mus-pop:not([hidden]))) #pet:not(.pego) { visibility: hidden; }
-#pet.pego { z-index: 290; }
+/* com janela aberta o mascote continua na tela: fica por cima, na beirada ou no chão, e não tampa a janela (pet.js) */
+body:has(#overlay .modal) #pet, #pet.pego { z-index: 290; }
+body:has(#overlay .modal) #pet.leve:not(.pego) .pet-hit { pointer-events: none; }
 body:not(.light) .tour-card .tour-pular { color: #becfff; }
 
 @media (max-width: 1320px) {

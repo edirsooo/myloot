@@ -41,40 +41,40 @@
   const dataHora = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} às ${p(d.getHours())}:${p(d.getMinutes())}`; };
   M.dadosExtras = () => {
     const n = (k) => (M.db[k] || []).length;
-    return `
-    <div class="bk-bloco">
-      <div class="bk-t">${M.uiIc('backup', '💾')} Backup completo <span class="tag">recomendado</span></div>
-      <p class="bk-p">Um arquivo .zip com os registros, as versões antigas das fichas e os arquivos anexados (PDFs, imagens, áudios). É o que serve para trocar de computador ou guardar num HD externo.</p>
-      <p class="bk-p" id="cBakChat"><b>Não inclui as conversas do Chat da aba IA.</b> Para guardá-las, abra IA → Chat → ⋯ → “Exportar backup do chat”. As edições de vídeo também não vão.</p>
-      <div class="row bk-btns"><a class="btn" id="cBakC" href="/api/backup/completo" download style="flex:none">${M.uiIc('backup', '💾')} Backup completo (com anexos)</a>${M.hint('As chaves da IA, do Notion e do Trello não entram no backup. No outro computador, conecte de novo.')}</div>
+    const exporta = `${plural(n('items'), 'item', 'itens')}, ${plural(n('clients'), 'cliente', 'clientes')}, ${plural(n('tasks'), 'tarefa', 'tarefas')}, ${plural(n('fin'), 'lançamento', 'lançamentos')}, ${plural(n('habits'), 'hábito', 'hábitos')}, ${plural(n('goals'), 'meta', 'metas')} e ${plural(n('tools'), 'ferramenta sua', 'ferramentas suas')}`;
+    return `<div class="bk-grade"><div class="bk-col">
+    <div class="bk-bloco destaque">
+      <div class="bk-t">${M.uiIc('backup', '💾')} Backup completo <span class="tag">recomendado</span> ${M.hint('Um .zip com registros, versões antigas das fichas e anexos. Serve para trocar de computador ou guardar num HD. As chaves da IA, do Notion e do Trello não entram: no outro computador, conecte de novo. As edições de vídeo também não vão.')}</div>
+      <p class="bk-p" id="cBakChat">Guarda os itens e os anexos. <b>Não inclui as conversas do Chat da aba IA.</b> ${M.hint('Para guardar as conversas: IA → Chat → ⋯ → “Exportar backup do chat”.')}</p>
+      <div class="row bk-btns"><a class="btn" id="cBakC" href="/api/backup/completo" download style="flex:none">${M.uiIc('backup', '💾')} Backup completo (com anexos)</a></div>
       <small class="bk-info" id="cBakInfo"></small>
     </div>
-    <div class="bk-bloco">
-      <div class="bk-t">${M.uiIc('arquivo', '📄')} Backup só dos registros (sem anexos)</div>
-      <p class="bk-p">Arquivo pequeno com itens, tarefas, clientes, Financeiro, Rotina e as versões antigas das fichas. Os arquivos anexados não vão junto: em outro computador os itens abrem, mas os anexos ficam faltando.</p>
-      <div class="row bk-btns"><a class="btn ghost" id="cBak" href="/api/backup" download="myloot-backup.json" style="flex:none">${M.uiIc('baixar', '⬇️')} Baixar registros (.json)</a><button class="btn ghost" id="cBakS" style="flex:none">${M.uiIc('backup', '🔒')} Baixar registros com senha</button>${M.hint('O arquivo .myloot só abre com a senha (criptografia AES-256). Bom para guardar no Drive ou mandar por e-mail. Se esquecer a senha, não tem como recuperar.')}</div>
-    </div>
     <div class="bk-bloco so-pc">
-      <div class="bk-t">${M.uiIc("enviar", "📥")} Trazer do outro computador ou restaurar um backup</div>
-      <p class="bk-p">Usa o MyLoot em dois computadores, ou trocou de computador? É assim que os dados passam de um para o outro:</p>
-      <ol class="bk-passos"><li><b>No computador de onde os dados saem:</b> clique em “Backup completo (com anexos)” e leve o arquivo .zip (pen drive, Drive, e-mail).</li><li><b>Neste computador:</b> clique no botão abaixo e escolha esse arquivo.</li><li><b>Escolha o jeito:</b> <b>Juntar</b> acrescenta o que falta e não apaga nada daqui. <b>Substituir tudo</b> troca o que está aqui pelo backup (é o restaurar).</li></ol>
-      <div class="row bk-btns"><button class="btn" id="cRes" style="flex:none">${M.uiIc("enviar", "📥")} Trazer ou restaurar</button><button class="btn ghost" id="cTrz" style="flex:none" hidden></button>${M.hint('Aceita o .zip do backup completo e também o .json ou .myloot (só os registros, sem os anexos). Para Juntar, aceita ainda os arquivos da pasta MyLoot-sync/aparelhos, da antiga sincronização.')}<input type="file" id="cResF" accept=".zip,.json,.myloot,application/zip,application/json" hidden></div>
-      <small class="bk-info">🔑 As chaves da IA, do Notion e do Trello não vão no backup: neste computador, conecte de novo em Configurações → Notion e Trello.</small>
+      <div class="bk-t">${M.uiIc("enviar", "📥")} Trazer ou restaurar ${M.hint('Juntar acrescenta o que falta e não apaga nada daqui. Substituir troca o que está aqui pelo backup. Aceita .zip, .json e .myloot e, para Juntar, os arquivos da antiga pasta MyLoot-sync/aparelhos. As chaves da IA, do Notion e do Trello não vão no backup.')}</div>
+      <ol class="bk-rota"><li>Backup no outro PC</li><li>Escolher o arquivo aqui</li><li>Juntar ou substituir</li></ol>
+      <div class="row bk-btns"><button class="btn" id="cRes" style="flex:none">${M.uiIc("enviar", "📥")} Trazer ou restaurar</button><button class="btn ghost" id="cTrz" style="flex:none" hidden></button><input type="file" id="cResF" accept=".zip,.json,.myloot,application/zip,application/json" hidden></div>
+    </div>
+    <div class="bk-bloco">
+      <div class="bk-t">${M.uiIc('arquivo', '📄')} Só os registros ${M.hint('Arquivo pequeno com itens, tarefas, clientes, Financeiro, Rotina e versões das fichas. Sem os anexos. Com senha sai um .myloot criptografado (AES-256): se esquecer a senha, não tem como recuperar.')}</div>
+      <p class="bk-p">Leve e rápido, sem os anexos.</p>
+      <div class="row bk-btns"><a class="btn ghost" id="cBak" href="/api/backup" download="myloot-backup.json" style="flex:none">${M.uiIc('baixar', '⬇️')} Baixar (.json)</a><button class="btn ghost" id="cBakS" style="flex:none">${M.uiIc('backup', '🔒')} Baixar com senha</button></div>
     </div>
     <div class="bk-bloco so-pc" id="cSaiu" hidden>
       <div class="bk-t" id="cSaiuT">🔄 Sincronização entre computadores (saiu)</div>
       <div id="cSaiuP"></div>
     </div>
+    </div><div class="bk-col">
     <div class="bk-bloco so-pc">
-      <div class="bk-t">🕘 Cópias automáticas</div>
-      <p class="bk-p">O MyLoot guarda sozinho uma cópia dos registros por dia (ficam as 20 mais novas) e mais uma sempre que você restaura ou junta algo. Voltar para uma cópia não mexe nos arquivos anexados.</p>
+      <div class="bk-t">🕘 Cópias automáticas ${M.hint('Uma por dia (ficam as 20 mais novas) e mais uma sempre que você restaura ou junta algo. Voltar para uma cópia não mexe nos arquivos anexados.')}</div>
+      <p class="bk-p">O MyLoot guarda sozinho, todo dia.</p>
       <div class="bk-lista" id="cCopias"><small style="color:var(--faint)">Procurando as cópias…</small></div>
     </div>
     <div class="bk-bloco">
-      <div class="bk-t">${M.uiIc('pasta', '🗂️')} Exportar para usar fora do MyLoot</div>
-      <p class="bk-p">Vem dentro do .zip: ${plural(n('items'), 'item', 'itens')} da Biblioteca (um arquivo .md por item, com os anexos), ${plural(n('clients'), 'cliente', 'clientes')}, ${plural(n('tasks'), 'tarefa', 'tarefas')}, ${plural(n('fin'), 'lançamento', 'lançamentos')} do Financeiro (planilha .csv), ${plural(n('habits'), 'hábito', 'hábitos')}, ${plural(n('goals'), 'meta', 'metas')} e ${plural(n('tools'), 'ferramenta sua', 'ferramentas suas')}. Não vem: Lixeira, pontos e configurações. Serve para ler no Obsidian ou em outro app. Para guardar e restaurar, use o backup completo.</p>
-      <div class="row bk-btns">${M.remoto ? '<small style="color:var(--faint)">💻 Só dá para exportar no computador onde o MyLoot está instalado.</small>' : '<a class="btn ghost" id="cExp" href="/api/exportar-md" style="flex:none">' + M.uiIc('pasta', '🗂️') + ' Exportar tudo em Markdown (.zip)</a>'}${M.hint('Extraia o .zip e abra a pasta no Obsidian como cofre. Dentro vem um LEIA-ME com a lista do que foi exportado.')}</div>
-    </div>`;
+      <div class="bk-t">${M.uiIc('pasta', '🗂️')} Exportar ${M.hint('Vem no .zip: ' + exporta + '. Não vem: Lixeira, pontos e configurações. Extraia e abra a pasta no Obsidian como cofre. Para guardar e restaurar, use o backup completo.')}</div>
+      <p class="bk-p">Para ler no Obsidian ou em outro app.</p>
+      <div class="row bk-btns">${M.remoto ? '<small style="color:var(--faint)">💻 Só dá para exportar no computador onde o MyLoot está instalado.</small>' : '<a class="btn ghost" id="cExp" href="/api/exportar-md" style="flex:none">' + M.uiIc('pasta', '🗂️') + ' Exportar tudo em Markdown (.zip)</a>'}</div>
+    </div>
+    </div></div>`;
   };
 
   // pergunta antes de trocar os dados, dizendo o que entra e o que sai (as linhas já chegam prontas e com o texto de fora escapado)

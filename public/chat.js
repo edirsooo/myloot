@@ -130,7 +130,7 @@
   function pinta() {
     pintaAbas();
     if (S.aba === 'video' && M.videoPanel) {
-      fecharVoz(); cx.fecharMenu(); cx.pararDitado(false);
+      cx.fecharMenu(); cx.pararDitado(false);
       M.videoPanel(corpo, { abrirConversa: M.iaAbrirSessao });
       return;
     }
@@ -1072,7 +1072,8 @@
     } finally { S.enviando = false; seloCx = ''; pintaTopo(); pintaCompor(); }
   }
   // voz ao vivo: cada fala é um envio de verdade; o rascunho digitado fica como está
-  let vozAtiva = null;
+  // a conversa por voz continua enquanto a pessoa navega pelo MyLoot ou usa outra janela: só acaba se ela encerrar ou abrir outra conversa
+  let vozAtiva = null, parciais = new Map();
   function fecharVoz() {
     const v = vozAtiva;
     if (!v) return;
@@ -1094,12 +1095,14 @@
     const configuracao = (c) => JSON.stringify([c.profileId, c.modelId, c.effort, c.modeId, c.speed, c.ultracode]);
     let conversa = S.id;
     const v = { espera: new AbortController(), painel: null };
+    let vezes = 0; parciais = new Map();
     vozAtiva = v;
-    const mesmaConversa = () => vozAtiva === v && dentro && S.aba === 'chat' && (conversa ? S.id === conversa : chaveR() === gen0 || S.enviando);
+    const mesmaConversa = () => vozAtiva === v && (conversa ? S.id === conversa : chaveR() === gen0 || S.enviando);
     v.painel = M.vozVivo({
       titulo: parte()?.label || pf.providerLabel,
       conversaAtiva: mesmaConversa,
-      aoFalar: async (texto, turno) => {
+      abrirConversa: () => mostrarChat().catch(avisa),
+      aoFalar: async (texto, turno, aoParte) => {
         const sinal = turno ? AbortSignal.any([turno, v.espera.signal]) : v.espera.signal;
         if (!mesmaConversa()) throw new Error('A conversa mudou. Abra a voz de novo.');
         if (S.enviando) throw new Error('Um envio ainda está em andamento.');
@@ -1109,34 +1112,39 @@
           const esc = S.s ? cx.escolha() : await cx.escolhaPronta(pf.id);
           sinal.throwIfAborted();
           if (!esc?.modeId || temAcessoAmplo(esc, parte()) || (conversa && (parte()?.id !== alvo?.id || configuracao(esc) !== configuracao(escolhaVoz)))) throw new Error('A IA ou seus ajustes mudaram. Abra a voz de novo.');
-          r = await manda({ texto, escolha: esc, alvos: [{ profileId: esc.profileId, provider: esc.provider, participantId: alvo?.id, texto }], anexos: [], levarConversa: false }, false, sinal);
+          // na primeira fala a IA fica sabendo que é voz: resposta curta começa e termina mais rápido
+          const pedido = vezes ? texto : texto + '\n\n[Conversa por voz: daqui em diante responda curto, em até 3 frases faladas, sem listas, tabelas nem código. Só use ferramentas quando o pedido precisar.]';
+          r = await manda({ texto, marcado: !vezes, escolha: esc, alvos: [{ profileId: esc.profileId, provider: esc.provider, participantId: alvo?.id, texto: pedido }], anexos: [], levarConversa: false }, false, sinal);
         }
         finally { S.enviando = false; seloCx = ''; pintaTopo(); pintaCompor(); }
         sinal.throwIfAborted();
         if (!r) throw new Error('A mensagem não foi enviada.');
+        vezes++;
         if (!conversa && S.id === r.id) { alvo = parte(); escolhaVoz = cx.escolha(); }
         conversa = r.id;
         setTimeout(() => listar(false, true), 300);
         desce();
-        return respostaDe(r, sinal);
+        return respostaDe(r, sinal, aoParte);
       },
       aoInterromper: () => { if (mesmaConversa()) return parar(); },
-      aoFechar: () => {
+      aoFechar: (motivo, tinhaFoco) => {
         v.espera.abort();
-        if (vozAtiva === v) { vozAtiva = null; if (dentro) cx.focar(); }
+        if (vozAtiva === v) { vozAtiva = null; if (dentro && tinhaFoco) cx.focar(); }
+        if (!dentro && !vozAtiva) { pararSse(); S.gen++; }
       },
       precisaDecisao: () => mesmaConversa() && rodando() && !!fala.querySelector('.ia-pede:not(.feito)'),
     });
     if (v.painel === null) fecharVoz();
   }
   let finais = new Map(), erros = new Map();
-  async function respostaDe({ id, runs }, sinal) {
+  async function respostaDe({ id, runs }, sinal, aoParte) {
     sinal.throwIfAborted();
     await new Promise((ok, falha) => {
       const limpar = () => { clearInterval(timer); sinal.removeEventListener('abort', cancelar); };
       const cancelar = () => { limpar(); falha(sinal.reason); };
       const conferir = () => {
-        if (S.id !== id || !dentro) { limpar(); falha(new Error('A conversa mudou. A resposta continua nela.')); }
+        if (aoParte) { const t = runs.map((r) => parciais.get(r.id)?.t).filter(Boolean).join('\n\n'); if (t) aoParte(t); }
+        if (S.id !== id) { limpar(); falha(new Error('A conversa mudou. A resposta continua nela.')); }
         else if (runs.every((r) => { const x = S.runs.get(r.id); return x && x.status && !['queued', 'running'].includes(x.status); })) { limpar(); ok(); }
       };
       const timer = setInterval(conferir, 150);
@@ -1273,7 +1281,7 @@
         Array.isArray(d.quotes) ? d.quotes.filter((q) => typeof q?.author === 'string' && typeof q.text === 'string').map((q) =>
           h('details', null, h('summary', null, 'Trecho de ' + q.author), h('pre', null, q.text))) : null));
     }
-    else if (e.type === 'message.delta') { const n = bolha(d.messageId, e.participantId); n.texto += d.delta; agenda(n); }
+    else if (e.type === 'message.delta') { const n = bolha(d.messageId, e.participantId); n.texto += d.delta; agenda(n); if (vozAtiva && e.runId) { const x = parciais.get(e.runId) || { t: '', m: d.messageId }; if (x.m !== d.messageId) { x.t += '\n\n'; x.m = d.messageId; } x.t += d.delta; parciais.set(e.runId, x); } }
     else if (e.type === 'message.final') { const n = bolha(d.messageId, e.participantId); n.texto = d.text; if (e.runId && d.text) finais.set(e.runId, d.text); n.quote.hidden = !d.text; sujos.delete(n); pintaTexto(n); }
     else if (e.type.startsWith('tool.')) ferramenta(S.s?.participants.length > 1 ? { ...d, name: autor(e.participantId) + ' · ' + d.name } : d);
     else if (e.type === 'approval.requested') pedido(e);
@@ -1318,7 +1326,7 @@
       if (trocou) { cx.atualizar(); S.agent = (participantes().find((p) => p.id === S.ultimo) || participantes()[0])?.id || null; trazRascunho(); }
       if (trocou && !gravando) retomaAjustes(d.session);
       pinta(); desce();
-      if (M.ui.page === 'ia') ouvir(gen);
+      if (M.ui.page === 'ia' || vozAtiva) ouvir(gen);
       return true;
     } catch (e) {
       if (gen !== S.gen) return;
@@ -1398,10 +1406,10 @@
     if (dentro) return;
     dentro = true;
     if (S.estado !== 'ok') iniciar();
-    else { pinta(); refresca(); if (S.id) abrir(S.id); if (!pronto()) procurar().then(pinta, () => {}); }
+    else { pinta(); refresca(); if (S.id && !vozAtiva) abrir(S.id); else desce(); if (!pronto()) procurar().then(pinta, () => {}); }
   };
   const antes = M.onRender;
-  M.onRender = (p) => { if (antes) antes(p); if (p !== 'ia' && dentro) { dentro = false; fecharVoz(); guardaRascunho(); despeja(); pararSse(); S.gen++; chat.classList.remove('aberto'); cx.fecharMenu(); cx.pararDitado(false); } };
+  M.onRender = (p) => { if (antes) antes(p); if (p !== 'ia' && dentro) { dentro = false; guardaRascunho(); despeja(); if (!vozAtiva) { pararSse(); S.gen++; } chat.classList.remove('aberto'); cx.fecharMenu(); cx.pararDitado(false); } };
   // trabalho em outras conversas: a lista se atualiza sozinha enquanto a tela está aberta
   setInterval(() => { if (dentro && !document.hidden && S.estado === 'ok' && S.aba === 'chat' && S.sess.length <= 30) listar(false, true); }, 10000);
   addEventListener('pagehide', () => { fecharVoz(); guardaRascunho(); despeja(); });

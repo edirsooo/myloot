@@ -1,6 +1,7 @@
 /* Mascote (pet.js): bichinho voxel que anda pela tela */
 #pet{position:fixed;left:0;top:0;width:0;height:0;z-index:290;pointer-events:none;will-change:transform}
 #pet[hidden]{display:none}
+#pet.na-voz{visibility:hidden}
 .pet-cv{position:absolute;pointer-events:none;transition:opacity .3s}
 #pet.leve .pet-cv{opacity:.45}
 .pet-hit{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;border-radius:12px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}

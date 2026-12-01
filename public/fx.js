@@ -5,14 +5,14 @@
   const modern = window.FXModerno;
   const FX = { confetti: true };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W = 0, H = 0, cubes = [], parts = [], raf = 0;
+  let W = 0, H = 0, cubes = [], parts = [], raf = 0, espera = 0;
   const LOOT = ['#ff7e00', '#ffb36b', '#8b5cf6', '#a78bfa', '#3ad7ff', '#3cffaa', '#ff7e00'];
   let colors = LOOT;
   const colorIndex = () => (Math.random() * colors.length) | 0;
   const novaCor = () => colors[colorIndex()];
 
   function size() {
-    const d = Math.min(devicePixelRatio || 1, 2);
+    const d = 1; // quadradinhos e cubos não precisam de mais pontos: com 2 a tela cheia custava quatro vezes mais
     W = innerWidth; H = innerHeight;
     [bg, fx].forEach((c) => { c.width = W * d; c.height = H * d; });
     bctx.setTransform(d, 0, 0, d, 0, 0); fctx.setTransform(d, 0, 0, d, 0, 0);
@@ -38,9 +38,9 @@
   function frame(t) {
     raf = 0;
     if (modern.modern()) return;
-    // cubos a ~30 quadros por segundo (o movimento é lento; 60 gastava o dobro de CPU), andando pelo tempo que passou
-    const dt = ultimo ? Math.min(4, (t - ultimo) / 16.7) : 1;
-    const desenhaFundo = !still && t - ultimo >= 30;
+    // cubos a ~15 quadros por segundo (o movimento é lento), andando pelo tempo que passou
+    const dt = ultimo ? Math.min(8, (t - ultimo) / 16.7) : 1;
+    const desenhaFundo = !still && t - ultimo >= 60;
     if (desenhaFundo || !ultimo) {
       ultimo = t;
       bctx.clearRect(0, 0, W, H);
@@ -62,9 +62,15 @@
     }
     fctx.globalAlpha = 1;
     // parado (movimento reduzido) e sem confete: não pede o próximo quadro; burst/rain religam
-    if (!still || parts.length || sujo) raf = requestAnimationFrame(frame);
+    // com a janela em segundo plano ou escondida, o fundo para
+    if (parts.length || sujo) raf = requestAnimationFrame(frame);
+    else if (!still && emUso()) espera = setTimeout(anda, 62);
   }
-  const anda = () => { if (!raf && !modern.modern()) raf = requestAnimationFrame(frame); };
+  const emUso = () => !document.hidden && document.hasFocus();
+  const anda = () => { clearTimeout(espera); espera = 0; if (!raf && !modern.modern()) raf = requestAnimationFrame(frame); };
+  // enfeites que giram sem parar também descansam quando a pessoa está em outra janela (classe "quieto", style.css)
+  const uso = () => { document.documentElement.classList.toggle('quieto', !emUso()); if (emUso()) anda(); };
+  addEventListener('focus', uso); addEventListener('blur', () => setTimeout(uso, 50)); document.addEventListener('visibilitychange', uso); uso();
   FX.burst = function (x, y, n, power) {
     if (!FX.confetti) return;
     if (modern.modern()) return modern.burst(x, y);
@@ -78,6 +84,7 @@
   FX.rain = function () {
     if (!FX.confetti || modern.modern()) return;
     for (let i = 0; i < 90; i++) parts.push({ x: Math.random() * W, y: -10 - Math.random() * 200, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 3, s: 6 + ((Math.random() * 3) | 0) * 2, c: novaCor(), life: 160 });
+    anda();
   };
   // "+10 XP" flutuando
   FX.float = function (text, x, y, color) {
@@ -110,8 +117,8 @@
     wasModern = active;
     modern.reset();
     if (active) {
-      cancelAnimationFrame(raf);
-      raf = 0;
+      cancelAnimationFrame(raf); clearTimeout(espera);
+      raf = espera = 0;
       parts = [];
       sujo = false;
       bctx.clearRect(0, 0, W, H);

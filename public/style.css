@@ -57,7 +57,8 @@ kbd{font:700 10px var(--mono);background:var(--panel2);border:1px solid var(--ed
 .side-foot{display:flex;flex-direction:column;gap:8px}
 
 #main{flex:1;min-width:0;display:flex;flex-direction:column}
-#hud{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:2px solid var(--edge);background:color-mix(in srgb,var(--bg2) 88%,transparent);backdrop-filter:blur(8px)}
+#hud{display:flex;align-items:center;gap:14px;padding:12px 22px;border-bottom:2px solid var(--edge);background:color-mix(in srgb,var(--bg2) 94%,transparent)}
+.quieto :is(.cube,.qc-cubo,.qc-f,.side-upd,.dot){animation-play-state:paused!important}
 #menuBtn{display:none}
 .hud-title{font:700 18px var(--mono);letter-spacing:.5px}
 .hud-grow{flex:1}
@@ -170,7 +171,7 @@ select{cursor:pointer}
 .empty .big{font-size:56px;filter:drop-shadow(0 4px 0 #0005)}
 
 /* modal e cartão */
-#overlay{position:fixed;inset:0;z-index:100;background:#02051099;display:none;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow:auto;backdrop-filter:blur(3px)}
+#overlay{position:fixed;inset:0;z-index:100;background:#02051099;display:none;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow:auto}
 #overlay.on{display:flex}
 .modal{width:min(760px,100%);background:var(--bg2);border:2px solid var(--edge2);border-radius:16px;box-shadow:0 8px 0 var(--tema-sombra,#04070f),0 30px 80px #0008;padding:0;animation:pop .16s ease-out}
 .modal.sm{width:min(560px,100%)}
@@ -267,7 +268,7 @@ select{cursor:pointer}
 .pal mark{background:#ffbe4655;color:inherit;border-radius:3px}
 
 /* level up */
-#levelup{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#05031088;backdrop-filter:blur(3px);cursor:pointer}
+#levelup{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:#05031099;cursor:pointer}
 #levelup .lu{text-align:center;animation:lu .6s cubic-bezier(.2,1.6,.4,1)}
 @keyframes lu{from{transform:scale(.2) rotate(-8deg);opacity:0}}
 #levelup .big{font:700 clamp(40px,9vw,92px) var(--mono);color:var(--amber);text-shadow:0 6px 0 #7a4a00,0 0 40px #ffbe4688;letter-spacing:4px}

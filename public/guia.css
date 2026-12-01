@@ -1,0 +1,71 @@
+/* Guia em etapas (guia.js), aviso do microfone e a tela Dados e backup em duas colunas. Tokens comuns aos dois visuais. */
+.guia { max-width: 620px; margin: 0 auto; padding: 22px; background: var(--panel); border: 2px solid var(--edge); border-radius: 18px; box-shadow: var(--shadow); }
+html[data-visual="modern"] .guia { background: var(--surface-panel); border: 1px solid var(--line); box-shadow: var(--card-shadow); }
+.guia-h { display: flex; gap: 14px; align-items: center; }
+.guia-ic { display: grid; place-items: center; width: 56px; height: 56px; flex: none; font-size: 28px; border-radius: 14px; background: var(--accent-soft); border: 2px solid var(--accent); }
+html[data-visual="modern"] .guia-ic { border-width: 1px; }
+.guia-h h2 { margin: 0; font-size: 21px; line-height: 1.2; }
+.guia-h p { margin: 4px 0 0; color: var(--dim); font-size: 14px; }
+.guia-prog { position: relative; height: 22px; margin: 16px 0 14px; border-radius: 8px; overflow: hidden; background: var(--bg2); border: 2px solid var(--edge2); }
+html[data-visual="modern"] .guia-prog { border-width: 1px; border-radius: 99px; }
+.guia-prog i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 35%, transparent), color-mix(in srgb, var(--accent) 65%, transparent)); transition: width .3s; }
+.guia-prog span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 12px var(--mono); color: var(--text); }
+.guia-etapas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.guia-etapas > li { border: 2px solid var(--edge); border-radius: 14px; background: var(--bg2); }
+html[data-visual="modern"] .guia-etapas > li { border-width: 1px; background: var(--surface-app); }
+.guia-etapas > li.on { border-color: var(--accent); }
+.guia-t { display: flex; width: 100%; min-height: 48px; align-items: center; gap: 12px; padding: 8px 14px; background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.guia-t:disabled { cursor: default; opacity: .55; }
+.guia-t:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.guia-n { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; border: 2px solid var(--edge2); font: 700 13px var(--mono); }
+.on > .guia-t .guia-n { border-color: var(--accent); background: var(--accent-soft); }
+.feita > .guia-t .guia-n { border-color: var(--green); color: var(--green); }
+.guia-corpo { padding: 0 14px 14px 54px; }
+.guia-corpo[hidden] { display: none; }
+.guia-lista { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.guia-lista label { display: flex; gap: 10px; align-items: center; min-height: 40px; cursor: pointer; line-height: 1.4; }
+.guia-lista input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.guia-cx { width: 22px; height: 22px; flex: none; display: grid; place-items: center; border: 2px solid var(--edge2); border-radius: 6px; background: var(--panel); }
+.guia-lista input:checked + .guia-cx { border-color: var(--green); background: color-mix(in srgb, var(--green) 20%, var(--panel)); animation: guiaOk .25s; }
+.guia-lista input:checked + .guia-cx::after { content: "✔"; color: var(--green); font: 700 13px/1 var(--f); }
+.guia-lista input:checked ~ span:last-child { color: var(--dim); text-decoration: line-through; }
+.guia-lista input:focus-visible + .guia-cx { outline: 2px solid var(--accent); outline-offset: 2px; }
+.guia-campo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; padding: 10px; border: 2px dashed var(--accent); border-radius: 12px; background: var(--accent-soft); }
+.guia-campo > span { font-size: 20px; }
+.guia-campo input { flex: 1 1 180px; min-width: 0; min-height: 44px; }
+.guia-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.guia-b .btn { min-height: 44px; flex: none; }
+.pronta.on .guia-b .btn:not(.ghost) { animation: guiaVez .8s ease-out 1; }
+@keyframes guiaOk { 40% { transform: scale(1.25); } }
+@keyframes guiaVez { 30% { transform: translateY(-3px) scale(1.04); } }
+@media (max-width: 600px) { .guia { padding: 14px; } .guia-corpo { padding-left: 14px; } .guia-ic { width: 44px; height: 44px; } }
+
+/* microfone */
+.mic-ok { position: fixed; inset: 0; z-index: 9500; display: grid; place-items: center; padding: 16px; background: #020510b3; }
+.mic-ok > section { width: min(400px, 100%); max-height: calc(100dvh - 32px); overflow: auto; padding: 22px; text-align: center; background: var(--bg2); color: var(--text); border: 2px solid var(--accent); border-radius: 18px; box-shadow: 0 24px 70px #000a; }
+html[data-visual="modern"] .mic-ok > section { background: var(--surface-pop); border: 1px solid var(--line); }
+.mic-ok canvas { width: 84px; height: 84px; }
+.mic-ok h2 { margin: 8px 0 6px; font-size: 21px; }
+.mic-ok p { margin: 0 0 14px; color: var(--dim); line-height: 1.5; }
+.mic-ok ol { margin: 0 0 14px; padding-left: 22px; text-align: left; line-height: 1.7; }
+.mic-ok ol[hidden], .mic-seta[hidden] { display: none; }
+.mic-b { display: flex; gap: 8px; }
+.mic-b .btn { flex: 1; min-height: 44px; }
+.mic-ok small { display: block; margin-top: 12px; color: var(--dim); }
+.mic-seta { position: fixed; left: 14px; top: 190px; padding: 10px 14px; border-radius: 12px; background: var(--accent); color: var(--on-accent, #fff); font-size: 15px; box-shadow: 0 10px 30px #0008; }
+
+/* Dados e backup: o que se usa à esquerda, o que fica guardado à direita */
+.cfg-cols.uma:has(section.stat:not([style*="none"]) > .bk-grade) { max-width: 1120px; }
+.bk-grade { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.bk-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.bk-grade .bk-bloco, .bk-grade .bk-bloco:first-of-type, .bk-grade .bk-bloco:last-child { padding: 16px; border: 2px solid var(--edge); border-radius: 14px; background: var(--bg2); }
+html[data-visual="modern"] .bk-grade .bk-bloco { border: 1px solid var(--line); background: var(--surface-app); }
+.bk-grade .bk-bloco.destaque { border-color: var(--accent); background: var(--accent-soft); }
+.bk-grade .bk-p { margin: 6px 0 12px; }
+.bk-grade .bk-btns { flex-wrap: wrap; }
+.bk-grade #cCopias { max-height: 420px; overflow: auto; overscroll-behavior: contain; }
+.bk-rota { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 10px 0 12px; padding: 0; list-style: none; counter-reset: r; }
+.bk-rota li { display: flex; gap: 7px; align-items: center; padding: 6px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--edge2); font-size: 13px; }
+.bk-rota li::before { counter-increment: r; content: counter(r); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--accent); color: var(--on-accent, #fff); font: 700 12px var(--mono); }
+@media (max-width: 1100px) { .bk-grade { grid-template-columns: minmax(0, 1fr); } .bk-grade #cCopias { max-height: none; } }
+@media (prefers-reduced-motion: reduce) { .guia *, .guia *::after { animation: none !important; transition: none !important; } }

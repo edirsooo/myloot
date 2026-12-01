@@ -13,7 +13,11 @@
     for (const p of pedidos.values()) { clearTimeout(p.tempo); p.no(erro); }
     pedidos.clear();
   }
+  // 5 minutos sem uso: solta o motor e devolve a memória (volta a carregar do navegador em segundos)
+  let folga = 0;
+  const descansa = () => { clearTimeout(folga); folga = setTimeout(() => { if (worker && !pedidos.size && !M.vozVivo?.ativo?.()) { worker.terminate(); worker = null; } else if (worker) descansa(); }, 5 * 60000); };
   function motor() {
+    descansa();
     if (worker) return worker;
     worker = new Worker('/voz-worker.js', { type: 'module' });
     worker.onmessage = (e) => {
@@ -77,6 +81,11 @@
   let captura = null;
   async function gravar(aoNivel, vale, dono) {
     if (captura || M.vozVivo?.ativo?.()) throw new Error('O microfone já está em uso no MyLoot.');
+    if (M.micPermissao && !M.remoto) {
+      if (!(await M.micPermissao())) throw new DOMException('Toque no microfone de novo quando quiser.', 'AbortError');
+      if (!vale()) throw new DOMException('Gravação cancelada.', 'AbortError');
+      if (captura || M.vozVivo?.ativo?.()) throw new Error('O microfone já está em uso no MyLoot.');
+    }
     const sessao = { dono, parar: null };
     captura = sessao;
     const libera = () => { if (captura === sessao) captura = null; };
@@ -301,17 +310,17 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
         <div class="voz-topo">
           <button class="voz-mic" id="vMic" aria-label="Gravar"><span>${M.uiIc('voz', '🎙️', { size: 16 })}</span><i id="vNiv"></i></button>
 <div class="voz-inf"><b id="vSt">${podeGravar() ? 'Toque no microfone e fale' : 'Este navegador não deixa gravar aqui'}</b>
-            <small id="vSub">Fale do jeito que você mandaria um áudio: “lembrar de ligar pro Rafael amanhã às 10 e anotar a ideia do post de sexta”.</small></div>
+            <small id="vSub">Fale como num áudio: “lembrar de ligar pro Rafael amanhã às 10”.</small></div>
         </div>
-        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><label class="btn ghost sm" style="flex:none;cursor:pointer">${M.uiIc("anexo", "📎")} Mandar um arquivo de áudio<input type="file" id="vArq" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm" hidden></label>
-          <small style="color:var(--faint)">Serve áudio do WhatsApp, gravação do celular, mp3…</small></div>
+        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap"><label class="btn ghost sm" style="flex:none;cursor:pointer">${M.uiIc("anexo", "📎")} Usar um áudio pronto<input type="file" id="vArq" accept="audio/*,.ogg,.opus,.m4a,.mp3,.wav,.webm" hidden></label>
+          ${M.hint('Serve áudio do WhatsApp, gravação do celular, mp3…')}</div>
         <div id="vRes" hidden>
           <textarea id="vTx" aria-label="Texto transcrito" placeholder="O que você falou aparece aqui. Dá para corrigir antes de salvar."></textarea>
           <label class="voz-chk"><input type="checkbox" id="vGuarda"> Guardar o áudio junto (no item)</label>
           <div class="row voz-acoes"><button class="btn" id="vIA">${M.uiIc("ia", "✨")} Organizar com IA</button><button class="btn ghost" id="vNota">${M.uiIc("arquivo", "📝")} Salvar como nota</button><button class="btn ghost" id="vTar">${M.uiIc("tasks", "✅")} Virar tarefa</button></div>
           <div id="vLista"></div>
         </div>
-        <small style="color:var(--faint)">${M.uiIc('cadeado', '🔒', { size: 16 })} A transcrição roda no seu computador. Na primeira vez ele baixa o motor de voz (uns 80 MB) e depois funciona rápido.</small>
+        <small style="color:var(--faint)">${M.uiIc('cadeado', '🔒', { size: 16 })} Fica tudo no seu computador ${M.hint('A transcrição roda aqui. Na primeira vez ele baixa o motor de voz (uns 80 MB) e depois funciona rápido.')}</small>
       </div>`, { small: true, onClose: () => { clearInterval(relogio); soltaGravador(m); } });
     $('#x', m).onclick = M.closeModal;
     const st = (t, sub) => { $('#vSt', m).textContent = t; if (sub !== undefined) $('#vSub', m).textContent = sub; };
@@ -342,7 +351,7 @@ Regras: "tarefa" é algo a fazer (comece com verbo); datas faladas (amanhã, sex
         const r = rec; rec = null;
         return processar(await r.parar());
       }
-      if (!podeGravar()) return st('Este navegador não deixa gravar aqui', 'Use “Mandar um arquivo de áudio” ou abra o MyLoot no Chrome ou no Edge.');
+      if (!podeGravar()) return st('Este navegador não deixa gravar aqui', 'Use “Usar um áudio pronto” ou abra o MyLoot no Chrome ou no Edge.');
       mic.disabled = true;
       try {
         rec = await gravar((n) => { const e = $('#vNiv', m); if (e) e.style.transform = `scale(${0.4 + n * 0.9})`; }, () => m.isConnected, m);

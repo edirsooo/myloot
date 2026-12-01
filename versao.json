@@ -1,14 +1,23 @@
 {
-  "versao": "3.3.1",
+  "versao": "3.4.0",
   "data": "2026-12-01",
   "novidades": [
+    "🎙️ Voz ao vivo sem travar a tela: o mascote vira um controle pequeno no canto. Dá para navegar, minimizar ou deixar ele por cima das outras janelas, com silenciar, interromper, abrir a conversa e encerrar",
+    "⚡ Ele começa a falar enquanto a resposta ainda chega. Escolha como entender a sua voz: neste computador (padrão, privado), pelo navegador (rápido e grátis) ou com a sua chave da OpenAI",
+    "🐾 O mascote não some mais ao abrir janelas, a música ou o histórico",
+    "🧭 Conectar o Notion e o Trello virou um passo a passo com etapas, lista para marcar e progresso",
+    "💾 Dados e backup em duas colunas, com menos texto e os detalhes no “?”",
+    "🎤 Aviso do microfone com a cara do MyLoot, explicando o que fazer antes de o navegador perguntar",
+    "🍃 Mais leve: menos processamento com a tela parada, e quase nada quando você está em outra janela"
+  ],
+  "historico": {
+    "3.3.1": [
     "🎞️ Edição de vídeo: abaixo do vídeo pronto aparece uma tira de quadros. Clique num quadro, ou pause no ponto certo, e o pedido de mudança já sai com o instante e a miniatura",
     "🛟 O pedido que espera na fila fica guardado: sai mesmo com a tela fechada e, se algo falhar ou você parar, o texto e os anexos voltam para a caixa",
     "📁 O vídeo pronto é copiado para a sua pasta sem depender da tela aberta e sem sobrescrever nada. Se a cópia falhar, o MyLoot avisa e deixa tentar de novo",
     "🔓 Edição que ficava presa em “rodando” quando a IA parava agora libera a fila sozinha",
     "🪟 A pergunta de confiança na pasta virou uma janela do MyLoot, no meio da tela, com o caminho em destaque"
-  ],
-  "historico": {
+    ],
     "3.3.0": [
     "🐾 36 mascotes novos: quatro opções a mais para Claude, GPT, Gemini, Pinguim, Coruja e Slime, e três turmas novas (Gato, Cachorro e Coelho). Os antigos continuam, e a sua escolha também",
     "💬 O mascote agora anda por cima da caixa de escrever, sobe nas mensagens, nos cartões e nas pastas do Chat e da Edição de vídeo, e não some mais atrás deles",

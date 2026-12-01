@@ -35,27 +35,27 @@
 
   // ----- passo a passo para cada pessoa ligar o PRÓPRIO Notion -----
   function conectarHTML(st) {
-    return `<div class="tr-con">
-      <h2>${M.uiIc('notion', '📓')} Conecte o seu Notion</h2>
-      <p class="pg-sub">Cada pessoa liga a própria conta. O segredo fica só neste computador (em data/segredos.json), fora do backup, do Drive e do GitHub.</p>
-      <ol class="tr-passos">
-        <li><b>Crie a integração</b> (de graça): abra <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">notion.so/profile/integrations</a>, clique em <b>Nova integração</b>, dê o nome <i>MyLoot</i>, escolha o seu espaço de trabalho, deixe o tipo <b>Interna</b> e clique em <b>Salvar</b>.</li>
-        <li><b>Pegue o segredo:</b> na página da integração, em <b>Recursos</b> deixe marcados <i>Ler, Atualizar e Inserir conteúdo</i>. Depois copie o <b>Segredo da integração interna</b> (começa com <code>ntn_</code>). Cole aqui:
-          <div class="row" style="margin-top:6px"><input type="password" id="ntTok" autocomplete="off" placeholder="${st && st.temToken ? 'Segredo guardado ✔ (cole outro para trocar)' : 'Cole o segredo (ntn_…)'}" aria-label="Segredo da integração do Notion"></div></li>
-        <li><b>Escolha o que o MyLoot pode ver:</b> no Notion, abra a página ou a base que você quer usar aqui, clique em <b>•••</b> (no canto de cima) → <b>Conexões</b> → procure <i>MyLoot</i> → <b>Confirmar</b>. Tudo o que estiver dentro dela também aparece. Dá para repetir em outras páginas quando quiser.</li>
-        <li><b>Pronto:</b> <button type="button" class="btn" id="ntSalva">${M.uiIc('check', '✔', { size: 15 })} Conectar</button></li>
-      </ol>
-      <small style="color:var(--dim)">Para cortar o acesso a qualquer hora: aqui em ${M.uiIc('cfg', '⚙️', { size: 15 })} → “Desconectar”, ou no Notion, na página da integração.</small>
-    </div>`;
+    const temT = st && st.temToken;
+    return M.guiaHTML('notion', { icone: 'notion', emoji: '📓', titulo: 'Conecte o seu Notion', sub: 'Três etapas, uns dois minutos. É grátis.',
+      dica: 'O segredo fica só neste computador (data/segredos.json), fora do backup, do Drive e do GitHub. Para cortar o acesso: Configurações → Desconectar, ou no Notion, na página da integração.',
+      etapas: [
+        { t: 'Criar a integração', itens: [`Abrir o Notion: <a class="btn ghost sm" data-marca="0" href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener">${M.uiIc('abrir', '↗', { size: 14 })} Integrações</a>`, 'Clicar em <b>Nova integração</b>, com o nome <b>MyLoot</b>', 'Deixar o tipo <b>Interna</b> e <b>Salvar</b>'] },
+        { t: 'Colar o segredo', itens: ['Na página da integração, copiar o <b>Segredo</b>', 'Conferir em <b>Recursos</b>: ler, atualizar e inserir'],
+          depois: `<div class="guia-campo"><span aria-hidden="true">🔑</span><input type="password" id="ntTok" autocomplete="off" placeholder="${temT ? 'Guardado ✔ (cole outro para trocar)' : 'Cole aqui: ntn_…'}" aria-label="Segredo da integração do Notion"></div>` },
+        { t: 'Escolher o que aparece aqui', itens: ['No Notion, abrir a página ou base e clicar em <b>•••</b>', 'Em <b>Conexões</b>, escolher <b>MyLoot</b> e confirmar ' + M.hint('Tudo o que estiver dentro dela também aparece. Dá para repetir em outras páginas quando quiser.')],
+          fim: `<button type="button" class="btn" id="ntSalva">${M.uiIc('check', '✔', { size: 15 })} Conectar</button>` },
+      ] });
   }
   function conectarBind() {
+    const falta = () => { if ($('#ntTok').value.trim()) return false; M.falta($('#ntTok'), '🔑 Cole o segredo aqui'); return true; };
+    const guia = M.guiaBind('notion', (i) => !(i === 1 && falta()));
     $('#ntSalva').onclick = async () => {
       const token = $('#ntTok').value.trim();
-      if (!token) return M.falta($('#ntTok'), '🔑 Cole o segredo (passo 2)');
+      if (!token) { guia.vai(1, false); return falta(); }
       try {
         await M.api('/api/int/salvar', { method: 'POST', body: JSON.stringify({ notion: { token } }) });
         M.notionReset(); const eu = await api('eu');
-        SFX.play('coin'); M.toast('✅ Notion conectado' + (eu.espaco ? ': ' + eu.espaco : ''));
+        guia.fim(); SFX.play('coin'); M.toast('✅ Notion conectado' + (eu.espaco ? ': ' + eu.espaco : ''));
         if (M.intStatus) await M.intStatus(true).catch(() => {});
         lista = null; erro = ''; M.render();
       } catch (e) { M.toast('⚠️ ' + e.message); }
