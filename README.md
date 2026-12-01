@@ -17,12 +17,14 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 - **Acompanhar pelo celular.** O recurso vem desligado. Para usar, pareie pelo QR Code via Tailscale e mantenha o computador ligado. Os pedidos que exigem confirmação ficam no PC. [Guia de acesso pelo celular](docs/acesso-celular.md).
 - **Conectar e personalizar.** Trabalhe com quadros do Trello e bases do Notion. Escolha o visual Voxel ou Moderno, com modo claro, escuro ou automático. Mascotes, XP e música são opcionais.
 
-## Novidades da 3.3
+## Novidades da 3.4
 
 - **36 mascotes novos.** Claude, GPT, Gemini, Pinguim, Coruja e Slime ganham quatro opções cada. Gato, Cachorro e Coelho chegam com quatro cada. Os 12 de antes continuam, e a sua escolha também. Em **Configurações → Diversão**.
 - **Mascote no Chat e na Edição de vídeo.** Ele anda por cima da caixa de escrever, sobe nas mensagens e nos cartões e evita parar na frente do que você está lendo.
 
 ![Escolha do mascote nas configurações](docs/site/telas/mascote.webp)
+
+**3.4.0 · Voz que não trava a tela.** O mascote vira um controle pequeno: você navega, minimiza ou deixa ele por cima das outras janelas enquanto conversa, e ele fala enquanto a resposta chega. Para entender a voz, escolha o modo local (padrão e privado), o do navegador ou a sua chave da OpenAI (opcional e cobrada por ela). O Notion e o Trello se conectam por etapas, Dados e backup ficou em duas colunas e o app gasta menos processamento.
 
 **3.3.1 · Edição de vídeo revisada.** Tira de quadros para escolher o instante exato de uma mudança, pedido da fila guardado mesmo com a tela fechada, vídeo pronto copiado para a sua pasta sem sobrescrever nada e janela de confiança na pasta dentro do app.
 
