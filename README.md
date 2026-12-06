@@ -24,6 +24,8 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 
 ![Escolha do mascote nas configurações](docs/site/telas/mascote.webp)
 
+**3.4.1 · Menu que rola e Moderno caprichado.** O menu lateral rola em qualquer tela, então Configurações aparece mesmo em notebook ou com zoom. O botão Menu da janela estreita abre de primeira e o Esc fecha. O visual Moderno ganhou o anel da meta do dia com luz na cor do tema, números grandes e ícones de linha. O Voxel não mudou.
+
 **3.4.0 · Voz que não trava a tela.** O mascote vira um controle pequeno: você navega, minimiza ou deixa ele por cima das outras janelas enquanto conversa, e ele fala enquanto a resposta chega. Para entender a voz, escolha o modo local (padrão e privado), o do navegador ou a sua chave da OpenAI (opcional e cobrada por ela). O Notion e o Trello se conectam por etapas, Dados e backup ficou em duas colunas e o app gasta menos processamento.
 
 **3.3.1 · Edição de vídeo revisada.** Tira de quadros para escolher o instante exato de uma mudança, pedido da fila guardado mesmo com a tela fechada, vídeo pronto copiado para a sua pasta sem sobrescrever nada e janela de confiança na pasta dentro do app.
