@@ -7,6 +7,9 @@
   let qcMode = 'tarefa', qcTxt = ''; // qcTxt: o que está digitado na captura; sobrevive quando a tela é redesenhada (trocar o tipo, sincronizar)
   let org = false; // modo "Organizar Início" ligado
 
+  const moderno = () => document.documentElement.dataset.visual === 'modern';
+  const iconeMissao = { '⚔️': 'tasks', '🧱': 'lib', '⏱': 'foco', '🎯': 'rot', '☑️': 'check', '📎': 'arquivo' };
+
   // ----- missões do dia -----
   // a pessoa escolhe as missões e os números no ⚙️ do widget Missões (cfg.missoes = ['task:2', 'item:1', …]; 0 desliga)
   const MISSOES = [
@@ -37,7 +40,7 @@
 
   function rowItem(it) {
     const t = M.type(it.type);
-    return `<div class="rowi" data-id="${esc(it.id)}" style="--c:${t.color}"><span class="ic">${t.em}</span><b>${esc(it.title || 'Sem título')}</b><small>${new Date(it.updated).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></div>`;
+    return `<div class="rowi" data-id="${esc(it.id)}" style="--c:${t.color}"><span class="ic">${moderno() ? M.uiIc(({ '📚': 'livro', '✨': 'ia', '🔗': 'link' })[t.em] || 'arquivo', t.em) : t.em}</span><b>${esc(it.title || 'Sem título')}</b><small>${new Date(it.updated).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</small></div>`;
   }
   const vazio = (t) => `<small style="color:var(--faint)">${t}</small>`;
   const num = (v, pad, min, max) => { const n = Math.round(+v); return Number.isFinite(n) && n >= min && n <= max ? n : pad; };
@@ -58,10 +61,10 @@
       html(w, c) {
         const g = M.db.game, s = M.db.settings;
         return `<div class="hero"><img class="pix" src="/bau.png" alt="">
-          <div class="grow"><h1>${esc(c.hi.slice(0, c.hi.lastIndexOf(" ") + 1))}<span class="hero-sauda-fim">${esc(c.hi.slice(c.hi.lastIndexOf(" ") + 1))}! <span class="hero-aceno" aria-hidden="true">👋</span></span></h1><p class="hero-data">${c.date}</p><p>${c.sum}${c.sumFin}${c.sumBk}</p>
+          <div class="grow"><h1>${esc(c.hi.slice(0, c.hi.lastIndexOf(" ") + 1))}<span class="hero-sauda-fim">${esc(c.hi.slice(c.hi.lastIndexOf(" ") + 1))}${moderno() ? '' : '! <span class="hero-aceno" aria-hidden="true">👋</span>'}</span></h1><p class="hero-data">${c.date}</p><p>${c.sum}${c.sumFin}${c.sumBk}</p>
             <div class="mini" style="margin-top:12px">${s.gamify ? `<div>Nv ${M.levelOf(g.xp)}<small>${esc(M.levelName(M.levelOf(g.xp)))}</small></div><div>${M.uiIc('streak', '🔥')} ${$('#hudStreak b') ? $('#hudStreak b').textContent : 0}<small>dias seguidos</small></div>` : ''}<div>${M.db.items.length}<small>itens no loot</small></div><div>${c.open.length}<small>tarefas abertas</small></div></div>
           </div>
-          ${s.gamify ? `<div class="ring" style="--p:${c.pct}" title="Meta de hoje: ${c.dayXp} / ${Number(s.dailyGoal) || 50} XP"><span>${c.pct}%<small>META</small></span></div>` : ''}
+          ${s.gamify ? `<div class="ring" style="--p:${c.pct}" title="Meta de hoje: ${c.dayXp} / ${Number(s.dailyGoal) || 50} XP"><span>${c.pct}%<small>${moderno() ? 'Meta' : 'META'}</small></span></div>` : ''}
         </div>`;
       } },
     // v2.23.1: quem testou no celular não entendeu para que serve cada tela; este quadro explica e some com "Entendi"
@@ -100,12 +103,12 @@
       html: () => '<aside class="panel g-side" id="gSide"></aside>', depois: () => M.graphPanel($('#gSide')) },
     hoje: { em: '🌞', nome: 'Para hoje', desc: 'Tarefas de hoje e atrasadas, e os hábitos do dia.', un: 1, tam: 'm',
       aj: [['habitos', 'sim', 'Mostrar os hábitos de hoje', true]],
-      html(w, c) { return `<div class="panel principal"><h4>${titIcone(w, 'hoje', '🌞', 'Para hoje')} <a data-go="tasks">ver todas →</a></h4>${[...c.late, ...c.now].map(M.taskHTML).join('') || '<div class="empty" style="padding:22px">Tudo em dia ✨</div>'}${w.cfg.habitos !== false && M.rotinaHojeHTML ? M.rotinaHojeHTML() : ''}</div>`; } },
+      html(w, c) { return `<div class="panel principal"><h4>${titIcone(w, 'hoje', '🌞', 'Para hoje')} <a data-go="tasks">ver todas →</a></h4>${[...c.late, ...c.now].map(M.taskHTML).join('') || `<div class="empty" style="padding:22px">Tudo em dia ${M.uiIc('check', '✨')}</div>`}${w.cfg.habitos !== false && M.rotinaHojeHTML ? M.rotinaHojeHTML() : ''}</div>`; } },
     missoes: { em: '🎯', nome: 'Missões do dia', desc: 'Missões que dão bônus de XP quando você completa todas. Zeram todo dia.', un: 1, tam: 'm',
       aj: [['missoes', 'missoes', 'Missões (0 desliga)']],
       html(w) {
         if (!M.db.settings.gamify) return `<div class="panel"><h4>${titIcone(w, 'rot', '🎯', 'Missões do dia')}</h4>${vazio('Os pontos estão desligados. Ligue em Configurações → Diversão.')}</div>`;
-        return `<div class="panel"><h4>${titIcone(w, 'rot', '🎯', 'Missões do dia')} ${M.hint('Complete todas para ganhar um bônus de XP. Zera todo dia. Escolha as missões no ⚙️ (em ✏️ Organizar Início).')}</h4>${M.quests().map((q) => `<div class="quest ${q.v >= q.max ? 'ok' : ''}"><span>${q.em} ${q.t}</span><div class="bar"><i style="width:${Math.min(100, (q.v / q.max) * 100)}%"></i></div><small>${q.v >= q.max ? '✔' : q.v + '/' + q.max}</small></div>`).join('')}</div>`;
+        return `<div class="panel"><h4>${titIcone(w, 'rot', '🎯', 'Missões do dia')} ${M.hint('Complete todas para ganhar um bônus de XP. Zera todo dia. Escolha as missões no ⚙️ (em ✏️ Organizar Início).')}</h4>${M.quests().map((q) => `<div class="quest ${q.v >= q.max ? 'ok' : ''}"><span>${M.uiIc(iconeMissao[q.em], q.em)} ${q.t}</span><div class="bar"><i style="width:${Math.min(100, (q.v / q.max) * 100)}%"></i></div><small>${q.v >= q.max ? '✔' : q.v + '/' + q.max}</small></div>`).join('')}</div>`;
       } },
     andamento: { em: '⛏️', nome: 'Itens por status', desc: 'Os itens de um status (por padrão, “Em andamento”).', tam: 'p',
       aj: [['status', 'status', 'Status'], ['n', 'n', 'Quantos mostrar', 5]],
@@ -203,7 +206,7 @@
     const open = M.db.tasks.filter(M.tarefaPendente); // compromisso que já passou não conta como pendente
     const late = open.filter((t) => t.date && M.diaOrd(t.date) < today), now = open.filter((t) => M.dia(t.date) === today);
     const dayXp = Number((g.log[today] || { xp: 0 }).xp) || 0, pct = Math.min(100, Math.round((dayXp / (s.dailyGoal || 50)) * 100));
-    const sum = late.length || now.length ? `${now.length} tarefa${now.length === 1 ? '' : 's'} para hoje${late.length ? ` · <b style="color:var(--red)">${late.length} atrasada${late.length === 1 ? '' : 's'}</b>` : ''}` : 'Nada marcado para hoje. Dia livre! 🎉';
+    const sum = late.length || now.length ? `${now.length} tarefa${now.length === 1 ? '' : 's'} para hoje${late.length ? ` · <b style="color:var(--red)">${late.length} atrasada${late.length === 1 ? '' : 's'}</b>` : ''}` : (moderno() ? M.uiIc('check', '✔') + ' Dia livre, nada marcado para hoje' : 'Nada marcado para hoje. Dia livre! 🎉');
     const contas = M.finHoje ? M.finHoje() : [];
     const sumFin = contas.length ? ` · <a data-go="fin" style="color:var(--amber);cursor:pointer">${M.uiIc('fin', '💰')} ${contas.length} conta${contas.length > 1 ? 's' : ''} para hoje ou atrasada${contas.length > 1 ? 's' : ''}</a>` : '';
     // lembrete de backup: nunca fez (e já tem bastante coisa) ou o último backup tem mais de 14 dias
@@ -223,7 +226,7 @@
       return `<section class="wdg t-${w.tipo} tam-${w.tam}${w.alto === 'duplo' ? ' duplo' : ''}${d.topo ? ' home-topo' : ''}${w.oculto || foraAqui(w) ? ' oculto' : ''}" data-w="${esc(w.id)}">${org ? barra(w, i, L.length) : ''}${html}</section>`;
     }).join('');
     v.innerHTML = `<div class="home-acoes${org ? ' on' : ''}">${org
-      ? `<span class="home-org-t">🧩 Organizando o Início ${M.hint('Arraste pelo ⠿ (ou use ↑ ↓) para mudar a ordem. P, M, G e ▭ mudam o tamanho. ⚙️ tem os ajustes de cada um, 🙈 oculta sem perder e ✕ tira do Início (dá para pôr de volta em ＋ Adicionar). Tudo tem Desfazer.')}</span><span class="grow"></span><button class="btn ghost sm" id="hPad">${M.uiIc('desfazer', '↺')} Voltar ao padrão</button><button class="btn ghost sm" id="hAdd">${M.uiIc("novo", "＋")} Adicionar widget</button><button class="btn sm" id="hOrg">${M.uiIc("check", "✔")} Pronto</button>`
+      ? `<span class="home-org-t">${M.uiIc("editar", "🧩")} Organizando o Início ${M.hint('Arraste pelo ⠿ (ou use ↑ ↓) para mudar a ordem. P, M, G e ▭ mudam o tamanho. ⚙️ tem os ajustes de cada um, 🙈 oculta sem perder e ✕ tira do Início (dá para pôr de volta em ＋ Adicionar). Tudo tem Desfazer.')}</span><span class="grow"></span><button class="btn ghost sm" id="hPad">${M.uiIc('desfazer', '↺')} Voltar ao padrão</button><button class="btn ghost sm" id="hAdd">${M.uiIc("novo", "＋")} Adicionar widget</button><button class="btn sm" id="hOrg">${M.uiIc("check", "✔")} Pronto</button>`
       : `<span class="grow"></span><button class="btn ghost sm" id="hOrg" title="Escolher, mover, mudar de tamanho e tirar os quadros do Início">${M.uiIc('editar', '✏️')} Organizar Início</button>`}</div>
       <div class="home-g${org ? ' org' : ''}">${corpo || `<div class="empty wdg tam-cheio"><div class="big">🧩</div><h3>Seu Início está vazio</h3><p>Escolha os quadros que quer ver aqui.</p><button class="btn" id="hAdd2" style="margin-top:12px">${M.uiIc("novo", "＋")} Adicionar widget</button></div>`}</div>`;
     L.forEach((w) => { const d = W[w.tipo]; if (d.depois && (!w.oculto || org)) try { d.depois(w); } catch (_) {} });

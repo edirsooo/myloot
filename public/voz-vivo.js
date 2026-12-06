@@ -743,7 +743,7 @@
       if (!pos) { el.style.right = el.style.bottom = ''; return; }
       const r = el.getBoundingClientRect(); // guardado pela distância da direita e de baixo: o balão cresce para cima
       el.style.right = Math.max(8, Math.min(innerWidth - Math.min(r.width, innerWidth) - 8, pos.r)) + 'px';
-      el.style.bottom = Math.max(8, Math.min(innerHeight - 140, pos.b)) + 'px';
+      el.style.bottom = Math.max(8, Math.min(innerHeight - r.height - 8, pos.b)) + 'px';
     }
     const orbe = q('.vv-orbe');
     orbe.onpointerdown = (e) => {
@@ -753,6 +753,8 @@
       orbe.onpointermove = (m) => { pos = { r: r0 - (m.clientX - x0), b: b0 - (m.clientY - y0) }; coloca(); };
       orbe.onpointerup = orbe.onpointercancel = () => { orbe.onpointermove = orbe.onpointerup = orbe.onpointercancel = null; if (pos) guarda(LSP, JSON.stringify(pos)); };
     };
+    const tamanho = typeof ResizeObserver === 'function' ? new ResizeObserver(coloca) : null;
+    tamanho?.observe(el);
     addEventListener('resize', coloca);
 
     // ----- teclado e janela escondida (a conversa continua: só acaba quando a pessoa encerra) -----
@@ -772,7 +774,7 @@
       if (!vivo) return;
       vivo = false; atual = null;
       clearTimeout(relogio); clearInterval(tique);
-      removeEventListener('keydown', tecla, true); removeEventListener('pagehide', sai); removeEventListener('resize', coloca);
+      removeEventListener('keydown', tecla, true); removeEventListener('pagehide', sai); removeEventListener('resize', coloca); tamanho?.disconnect();
       document.removeEventListener('visibilitychange', some);
       soltarMic();
       limpaAudio();

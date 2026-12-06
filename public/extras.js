@@ -13,7 +13,7 @@
       <div class="modal-b novo-b"><div class="mod-grid">
         <button class="mod destaque" data-m=""><span class="em">${M.uiIc('arquivo', '📄')}</span><span class="tx"><b>Em branco</b><small>Começar do zero</small></span></button>
         <button class="mod destaque" data-m="voz"><span class="em">${M.uiIc('voz','🎙️')}</span><span class="tx"><b>Por voz</b><small>Fale e a IA organiza</small></span></button>
-        ${L.map((it) => { const d = it.desc || M.type(it.type).name; return `<button class="mod" data-m="${esc(it.id)}" style="--c:${M.type(it.type).color}" title="${esc(d)}"><span class="em">${M.type(it.type).em}</span><span class="tx"><b>${esc((it.title || 'Sem título').replace(/^modelo:?\s*/i, ''))}</b><small>${esc(d)}</small></span></button>`; }).join('')}
+        ${L.map((it) => { const d = it.desc || M.type(it.type).name; return `<button class="mod" data-m="${esc(it.id)}" style="--c:${M.type(it.type).color}" title="${esc(d)}"><span class="em">${M.uiIc("arquivo", M.type(it.type).em)}</span><span class="tx"><b>${esc((it.title || 'Sem título').replace(/^modelo:?\s*/i, ''))}</b><small>${esc(d)}</small></span></button>`; }).join('')}
       </div><small style="color:var(--faint)">Os modelos são exemplos para adaptar à sua marca. Para criar o seu, abra um item e ligue “${M.uiIc('personalizar', '📐', { size: 14 })} Usar como modelo”.</small></div>`);
     $('#x', m).onclick = M.closeModal;
     m.onclick = (e) => {

@@ -1,7 +1,15 @@
 {
-  "versao": "3.4.0",
-  "data": "2026-12-01",
+  "versao": "3.4.1",
+  "data": "2026-12-06",
   "novidades": [
+    "📐 Menu lateral rola em qualquer tela: em notebook, janela baixa ou com zoom, Configurações sempre aparece",
+    "📱 Botão Menu na janela estreita abre de primeira e o Esc fecha; o painel de voz cabe na tela mesmo com zoom",
+    "✨ Visual Moderno mais caprichado: anel da meta do dia com luz na cor do tema, números grandes e ícones de linha no lugar dos emojis",
+    "🌗 Moderno claro e escuro com espaços, letras e quadros mais calmos nas telas do app",
+    "🐾 O mascote não para mais em cima do botão Organizar Início"
+  ],
+  "historico": {
+    "3.4.0": [
     "🎙️ Voz ao vivo sem travar a tela: o mascote vira um controle pequeno no canto. Dá para navegar, minimizar ou deixar ele por cima das outras janelas, com silenciar, interromper, abrir a conversa e encerrar",
     "⚡ Ele começa a falar enquanto a resposta ainda chega. Escolha como entender a sua voz: neste computador (padrão, privado), pelo navegador (rápido e grátis) ou com a sua chave da OpenAI",
     "🐾 O mascote não some mais ao abrir janelas, a música ou o histórico",
@@ -9,8 +17,7 @@
     "💾 Dados e backup em duas colunas, com menos texto e os detalhes no “?”",
     "🎤 Aviso do microfone com a cara do MyLoot, explicando o que fazer antes de o navegador perguntar",
     "🍃 Mais leve: menos processamento com a tela parada, e quase nada quando você está em outra janela"
-  ],
-  "historico": {
+    ],
     "3.3.1": [
     "🎞️ Edição de vídeo: abaixo do vídeo pronto aparece uma tira de quadros. Clique num quadro, ou pause no ponto certo, e o pedido de mudança já sai com o instante e a miniatura",
     "🛟 O pedido que espera na fila fica guardado: sai mesmo com a tela fechada e, se algo falhar ou você parar, o texto e os anexos voltam para a caixa",

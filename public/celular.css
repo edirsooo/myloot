@@ -630,10 +630,18 @@ a.btn{text-decoration:none}
 @media (max-width:700px){.cfg-cols .cfg-row{flex-wrap:wrap}.cfg-cols .seg{max-width:100%;flex-wrap:wrap}.cfg-cols.uma section.stat{padding:14px}}
 
 @media (max-width:900px){.cfg-wrap{grid-template-columns:minmax(0,1fr)}.cfg-cols.uma{max-width:100%}.cfg-menu{gap:6px}}
-/* menu lateral sem rolagem: mais justo, e encolhe em telas baixas */
+/* Controles usados com o dedo, inclusive com o telefone deitado. */
+@media (max-width:700px), (pointer:coarse) and (max-height:480px){
+  #view :is(a[data-go], a[data-bk], #gFull){display:inline-flex;align-items:center;min-height:40px;min-width:40px}
+  #app #view :is(button, a.btn, summary), :where(#overlay) :is(button, a.btn, summary),
+  #app #side :is(button, .credit), #app #hud button, body .pet-ola-pular{
+    min-height:40px;min-width:40px
+  }
+}
+/* Menu compacto no desktop, com rolagem quando faltar altura. */
 @media (min-width:901px){
   #side{gap:8px;padding:12px 12px 10px}
-  #nav{overflow:hidden;gap:1px;padding:0 2px}
+  #nav{min-height:0;overflow-y:auto;gap:1px;padding:2px}
   #nav .nav-i{padding:6px 12px;font-size:14px}
   .nav-i .em{font-size:16px}
   .nav-g{padding:8px 12px 1px}
@@ -655,7 +663,7 @@ a.btn{text-decoration:none}
   .brand small,.credit{display:none}
 }
 
-@media (min-width:901px) and (max-height:680px){.side-foot .side-bug{display:none}#nav .nav-i{padding:1px 12px}.side-foot .btn,.side-foot .btn.big{min-height:30px}}
+@media (min-width:901px) and (max-height:680px){#nav .nav-i{padding:1px 12px}.side-foot .btn,.side-foot .btn.big{min-height:30px}}
 /* ===== iPhone e telas com recorte: nada fica atrás do relógio, da ilha/notch nem da barra de início =====
    A página usa viewport-fit=cover (ocupa a tela toda); as áreas seguras vêm de env(safe-area-inset-*). */
 #hud{padding-top:calc(12px + env(safe-area-inset-top));padding-left:calc(22px + env(safe-area-inset-left));padding-right:calc(22px + env(safe-area-inset-right))}

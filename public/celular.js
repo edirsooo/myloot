@@ -30,7 +30,7 @@
   bnav.onclick = (e) => {
     const b = e.target.closest('[data-b]'); if (!b) return;
     const id = b.dataset.b; SFX.play('click');
-    if (id === 'mais') { e.stopPropagation(); document.body.classList.toggle('menu'); return; }
+    if (id === 'mais') { M.alternarMenu(e); return; }
     if (id === 'novo') return M.novoComModelo();
     M.go(id);
   };

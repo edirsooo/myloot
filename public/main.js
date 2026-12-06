@@ -124,13 +124,26 @@
   $('#btnVoz').onclick = () => M.voz();
   $('#btnBug').onclick = () => M.reportar();
   $('#btnUpd').onclick = () => { document.body.classList.remove('menu'); M.checarAtualizacao(true); };
-  $('#menuBtn').onclick = () => document.body.classList.toggle('menu');
+  let acionadorMenu;
+  M.alternarMenu = (e) => {
+    e.stopPropagation();
+    if (document.body.classList.toggle('menu')) {
+      acionadorMenu = e.target.closest('button');
+      $('#nav .on')?.focus();
+    }
+  };
+  $('#menuBtn').onclick = M.alternarMenu;
   $('#main').addEventListener('click', () => document.body.classList.remove('menu'));
 
   // atalhos
   document.addEventListener('keydown', (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (M.modalOpen()) { M.fecharPeloUsuario(); if (M.modalOpen()) return; } M.openSearch(); return; } // janela com mudança não salva pergunta antes
+    if (e.key === 'Escape' && document.body.classList.contains('menu')) {
+      document.body.classList.remove('menu');
+      acionadorMenu?.focus();
+      return;
+    }
     if (e.key === 'Escape') { if (!$('#levelup').hidden) $('#levelup').hidden = true; else if (M.modalOpen()) M.fecharPeloUsuario(); $('#ctx').hidden = true; return; }
     if (typing || e.ctrlKey || e.altKey || e.metaKey || M.modalOpen()) return;
     if (e.key === '/') { e.preventDefault(); M.openSearch(); }

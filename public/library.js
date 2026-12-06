@@ -3,6 +3,7 @@
   const { esc, $, $$ } = M;
 
   const hex = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#8b5cf6');
+  const rotuloTipo = (t) => `<span class="mc-voxel" style="display:contents">${esc(t.em + ' ' + t.name)}</span><span class="mc-icon tipo-rotulo" hidden><i class="tipo-ponto" aria-hidden="true"></i>${esc(t.name)}</span>`;
   const POR_VEZ = 200; // cartões desenhados de cada vez (com milhares de itens a tela travava)
   const sel = new Set(); // itens marcados no modo "Selecionar vários"
   const progress = (it) => it.checklist.length ? Math.round((it.checklist.filter((c) => c && c.done).length / it.checklist.length) * 100) : -1;
@@ -138,9 +139,9 @@
       : `<button class="favbtn ${it.fav ? 'on' : ''}" data-fav="${esc(it.id)}" title="Favorito" aria-label="${it.fav ? 'Tirar dos favoritos' : 'Favoritar'}: ${nomeIt}">${M.uiIc(it.fav ? 'estrela-cheia' : 'estrela', '⭐', { size: 16 })}</button><button class="maisbtn" data-mais="${esc(it.id)}" title="Mais ações" aria-label="Mais ações de ${nomeIt}">${M.uiIc('mais', '⋯', { size: 16 })}</button>`;
     const at = `tabindex="0" role="button" aria-label="${M.ui.selModo ? 'Selecionar' : 'Abrir'} ${nomeIt}" data-id="${esc(it.id)}"`, cls = `card${sel.has(it.id) ? ' sel' : ''}${it.arq ? ' arq' : ''}`;
     if (view === 'list') {
-      return `<div class="${cls}" style="--c:${hex(t.color)}" draggable="true" ${at}><div class="top"><span class="badge">${t.em} ${t.name}</span></div>${anxPrevHTML(it, 'list')}<div class="mid"><h3>${esc(it.title || 'Sem título')}</h3></div><div class="meta">${meta}</div>${fav}</div>`;
+      return `<div class="${cls}" style="--c:${hex(t.color)}" draggable="true" ${at}><div class="top"><span class="badge">${rotuloTipo(t)}</span></div>${anxPrevHTML(it, 'list')}<div class="mid"><h3>${esc(it.title || 'Sem título')}</h3></div><div class="meta">${meta}</div>${fav}</div>`;
     }
-    return `<div class="${cls}" style="--c:${hex(cat ? cat.color : t.color)}" draggable="true" ${at}><div class="top"><span class="badge" style="--c:${t.color}">${t.em} ${t.name}</span>${fav}</div>${anxPrevHTML(it, view)}<h3>${esc(it.title || 'Sem título')}</h3>${preview ? `<p>${esc(preview)}</p>` : ''}${p >= 0 ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}${col}<div class="meta">${meta}</div><span class="abrir">Abrir →</span></div>`;
+    return `<div class="${cls}" style="--c:${hex(cat ? cat.color : t.color)}" draggable="true" ${at}><div class="top"><span class="badge" style="--c:${t.color}">${rotuloTipo(t)}</span>${fav}</div>${anxPrevHTML(it, view)}<h3>${esc(it.title || 'Sem título')}</h3>${preview ? `<p>${esc(preview)}</p>` : ''}${p >= 0 ? `<div class="prog"><i style="width:${p}%"></i></div>` : ''}${col}<div class="meta">${meta}</div><span class="abrir">Abrir →</span></div>`;
   }
 
   // filtros ligados agora (para dizer "o filtro escondeu" em vez de "não tem nada")
@@ -155,7 +156,7 @@
     const s = M.ui.sort;
     return `<table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}">${n} ${s.k === k ? (s.d > 0 ? '▲' : '▼') : ''}</th>`).join('')}</tr></thead><tbody>${L.map((it) => {
       const t = M.type(it.type), c = M.cat(it.cat), st = M.statusDe(it.status);
-      return `<tr data-id="${esc(it.id)}" tabindex="0" role="button" class="${sel.has(it.id) ? 'sel' : ''}"><td>${M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span> ` : ''}${it.fav ? '⭐ ' : ''}<b>${esc(it.title || 'Sem título')}</b></td><td><span class="badge" style="--c:${t.color}">${t.em} ${t.name}</span></td><td>${c ? esc(c.icon + ' ' + c.name) : '<span class="tdate">—</span>'}</td><td><span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span></td><td>${it.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join(' ')}</td><td class="tdate">${M.fmtDate(it.date)}</td><td class="tdate">${new Date(it.updated).toLocaleDateString('pt-BR')}</td></tr>`;
+      return `<tr data-id="${esc(it.id)}" tabindex="0" role="button" class="${sel.has(it.id) ? 'sel' : ''}"><td>${M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span> ` : ''}${it.fav ? '⭐ ' : ''}<b>${esc(it.title || 'Sem título')}</b></td><td><span class="badge" style="--c:${t.color}">${rotuloTipo(t)}</span></td><td>${c ? esc(c.icon + ' ' + c.name) : '<span class="tdate">—</span>'}</td><td><span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span></td><td>${it.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join(' ')}</td><td class="tdate">${M.fmtDate(it.date)}</td><td class="tdate">${new Date(it.updated).toLocaleDateString('pt-BR')}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
@@ -203,7 +204,7 @@
       <p class="pg-sub">Seus materiais guardados: prompts, PDFs, instruções, links e notas. Clique num cartão para abrir.</p>
       <div class="lib-topo"><div class="hotbar" id="hotbar" data-lab="Tipo">
         <div class="slot ${!u.type ? 'on' : ''}" data-type="" tabindex="0" role="button">${M.uiIc('lib', '📦')} Tudo <span class="n">${vivos.length}</span></div>
-        ${M.TYPES.map((t) => `<div class="slot ${u.type === t.id ? 'on' : ''}" data-type="${esc(t.id)}" style="--c:${t.color}" tabindex="0" role="button">${t.em} ${t.name} <span class="n">${count(t.id)}</span></div>`).join('')}
+        ${M.TYPES.map((t) => `<div class="slot ${u.type === t.id ? 'on' : ''}" data-type="${esc(t.id)}" style="--c:${t.color}" tabindex="0" role="button">${rotuloTipo(t)} <span class="n">${count(t.id)}</span></div>`).join('')}
       ${M.opcBtn('itemTypes')}</div>
         <div class="lib-ver">${s.view === 'board' ? `<select id="fby" title="Colunas do quadro"><option value="status" ${s.boardBy === 'status' ? 'selected' : ''}>Colunas: status</option><option value="cat" ${s.boardBy === 'cat' ? 'selected' : ''}>Colunas: categoria</option><option value="type" ${s.boardBy === 'type' ? 'selected' : ''}>Colunas: tipo</option></select>` : ''}
         <select id="fso" title="Ordem dos itens" aria-label="Ordem dos itens">${[['updated:-1', '🕘 Mexidos por último'], ['created:-1', '🆕 Mais novos'], ['created:1', '📜 Mais antigos'], ['title:1', '🔤 Nome (A–Z)'], ['ord:1', '✋ Minha ordem']].map(([v, n]) => `<option value="${v}" ${v === u.sort.k + ':' + u.sort.d ? 'selected' : ''}>${n}</option>`).join('')}</select>

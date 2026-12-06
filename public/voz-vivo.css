@@ -1,5 +1,8 @@
 /* Conversa por voz (voz-vivo.js): o mascote flutuante com os controles. Não cobre nem trava a tela. Tokens comuns aos dois visuais. */
 .vv { --vv-cor: var(--accent); --n: 0; position: fixed; right: 18px; bottom: 18px; z-index: 320; width: 316px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; color: var(--text); font-size: 14px; }
+.vv:not(.solta) { max-height: calc(100dvh - 32px); }
+.vv-pe { flex: none; }
+.vv-menu { min-height: 0; overflow-y: auto; }
 .vv [hidden] { display: none !important; }
 .vv > * { pointer-events: auto; }
 .vv-balao, .vv-menu { width: 100%; background: var(--bg2); border: 2px solid var(--edge2); border-radius: 16px; box-shadow: 0 10px 30px #0007; }
@@ -63,6 +66,6 @@ body.vv-fora .vv.solta { position: fixed; inset: 0; width: auto; max-width: none
 .vv.solta .vv-balao { flex: 1 1 auto; min-height: 0; max-height: none; }
 .vv.solta :is(.vv-pe, .vv-balao, .vv-menu) { box-shadow: none; }
 .vv.solta .vv-orbe { cursor: default; }
-@media (max-width: 700px) { .vv:not(.solta) { right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); } }
+@media (max-width: 700px) { .vv:not(.solta) { right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); max-height: calc(100dvh - 84px - env(safe-area-inset-bottom)); } }
 @media (max-height: 480px) { .vv:not(.solta) .vv-balao { max-height: 40vh; } .vv-priv { display: none; } }
 @media (prefers-reduced-motion: reduce) { .vv-anel, .vv-barra i { transition: none !important; } .vv[data-estado="ouvindo"] .vv-anel { transform: none; opacity: 1; } .vv-pontos b { animation: none !important; opacity: 1; } }

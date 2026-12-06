@@ -21,6 +21,11 @@
   }
   const bt = (txt, fn, cls = 'ghost sm', extra) => h('button', Object.assign({ type: 'button', class: 'btn ' + cls, onclick: fn }, extra), txt);
   const icone = (nome, emoji) => { const s = h('span', { class: 'ia-ic', 'aria-hidden': 'true' }); s.innerHTML = M.uiIc ? M.uiIc(nome, emoji) : emoji; return s; }; // só ícones fixos do app
+  const rotuloIcone = (nome, emoji, texto) => {
+    const sinal = h('span', { style: 'display:contents', 'aria-hidden': 'true' });
+    sinal.innerHTML = M.uiIc(nome, emoji);
+    return h('span', null, sinal, ' ' + texto);
+  };
   const botaoIc = (nome, emoji, rotulo, fn) => h('button', { type: 'button', class: 'icon-btn', title: rotulo, 'aria-label': rotulo, onclick: fn }, icone(nome, emoji));
   const hora = (t) => new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const uuid = () => crypto.randomUUID();
@@ -197,7 +202,7 @@
   }
   function vazio() {
     if (!pronto()) { fala.replaceChildren(cartao(h('h2', null, 'Conecte uma ferramenta local'), h('p', null, 'Instale ou faça login no Claude Code, Codex ou Antigravity.'), bt('Contas e ferramentas', telaContas, ''))); return; }
-    fala.replaceChildren(cartao(h('h2', null, '💬 Converse com suas IAs'), h('p', null, 'Escolha uma pasta e use as ferramentas e permissões da sua instalação.'), bt('➕ Nova conversa', novaConversa, '')));
+    fala.replaceChildren(cartao(h('h2', null, rotuloIcone('conversa', '💬', 'Converse com suas IAs')), h('p', null, 'Escolha uma pasta e use as ferramentas e permissões da sua instalação.'), bt(rotuloIcone('novo', '➕', 'Nova conversa'), novaConversa, '')));
   }
 
   // ---------- painel da esquerda ----------
@@ -224,7 +229,7 @@
     if (!lista.firstChild) lista.append(h('p', { class: 'ia-nada' }, S.filtro === 'active' ? 'Nenhuma conversa ainda.' : S.filtro === 'archived' ? 'Nada arquivado.' : 'A lixeira está vazia.'));
     if (S.prox) lista.append(bt('Mostrar mais', () => listar(true)));
     const rola = lado.querySelector('.ia-lista'), y = rola ? rola.scrollTop : 0;
-    lado.replaceChildren(h('div', { class: 'ia-lado-h' }, bt('➕ Nova conversa', novaConversa, '', { disabled: !pronto() }), botaoIc('mais', '⋯', 'Retomar sessão e backup do chat', menuGeral)),
+    lado.replaceChildren(h('div', { class: 'ia-lado-h' }, bt(rotuloIcone('novo', '➕', 'Nova conversa'), novaConversa, '', { disabled: !pronto() }), botaoIc('mais', '⋯', 'Retomar sessão e backup do chat', menuGeral)),
       h('div', { class: 'ia-filtro', role: 'group', 'aria-label': 'Quais conversas mostrar' }, Object.entries(ativos).map(([k, n]) => h('button', { type: 'button', class: S.filtro === k ? 'on' : '', 'aria-pressed': String(S.filtro === k), onclick: () => { S.filtro = k; listar(); } }, n))), lista);
     lista.scrollTop = y;
   }

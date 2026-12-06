@@ -68,7 +68,23 @@
     if (ligado) { poe(); const now = performance.now(); desenha(anim(now), now / 1000); }
     return true;
   }
-  const poe = () => { el.style.transform = `translate(${(P.x / K).toFixed(1)}px,${((P.y - P.salto) / K).toFixed(1)}px)`; };
+  let orgR = null, orgT = 0; // posição do botão Organizar Início, relida no máximo 4 vezes por segundo (não mede a página a cada quadro)
+  const poe = () => {
+    let x = P.x;
+    let y = P.y - P.salto;
+    const agora = performance.now();
+    if (agora - orgT > 250) { orgT = agora; const b = document.getElementById('hOrg'); orgR = b && b.offsetParent ? b.getBoundingClientRect() : null; }
+    if (orgR && !seg) {
+      const r = orgR;
+      const margem = meia() + 8;
+      if (y > r.top && y - alt() < r.bottom && x > r.left - margem && x < r.right + margem) {
+        if (r.left >= margem * 2) x = r.left - margem;
+        else if (innerWidth - r.right >= margem * 2) x = r.right + margem;
+        else y = r.bottom + alt() + 8;
+      }
+    }
+    el.style.transform = `translate(${(x / K).toFixed(1)}px,${(y / K).toFixed(1)}px)`;
+  };
 
   function diz(txt, ms) {
     if (!el || !ligado) return;

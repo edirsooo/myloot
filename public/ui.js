@@ -443,7 +443,7 @@
       sel = 0; draw(q);
     }
     function draw(q) {
-      if (!list.length) { res.innerHTML = '<div class="empty" style="padding:26px">Nada encontrado 🕳️</div>'; return; }
+      if (!list.length) { res.innerHTML = '<div class="empty" style="padding:var(--busca-vazio-espaco,26px)">Nada encontrado<span class="mc-voxel" style="display:contents"> 🕳️</span></div>'; return; }
       res.innerHTML = (q ? '' : '<div class="sub">Comandos · digite para buscar em tudo</div>') + list.map((r, i) => r.kind === 'cmd'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc(cmdIcons[r.c[0]], r.c[0])}</span><span>${hi(r.c[1], q)}</span>${r.c[2] ? `<kbd>${r.c[2]}</kbd>` : '<small>comando</small>'}</div>`
         : r.kind === 'item'

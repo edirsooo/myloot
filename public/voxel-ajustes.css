@@ -290,6 +290,8 @@ html:not([data-visual="modern"]) #ctx.ctx {
    3. Responsividade e sobreposição (<= 900px, 390x844 e 360px)
    ========================================================================== */
 @media (max-width: 900px) {
+  html:not([data-visual="modern"]) #side { overflow-y: auto; overscroll-behavior: contain; }
+  html:not([data-visual="modern"]) #nav { flex: none; overflow: visible; }
   /* Menu lateral aberto fica acima da barra inferior (#bnav) e o mascote fica atrás da gaveta */
   html:not([data-visual="modern"]) body.menu #app {
     z-index: 150;
@@ -308,11 +310,11 @@ html:not([data-visual="modern"]) #ctx.ctx {
   /* Gaveta: a lista inteira rola junto com o rodapé, e o rodapé ocupa menos altura (Lixeira e Configurações à vista) */
   html:not([data-visual="modern"]) #side { overflow-y: auto; gap: 8px; }
   html:not([data-visual="modern"]) #nav { flex: none; overflow: visible; gap: 1px; }
-  html:not([data-visual="modern"]) #nav .nav-i { padding-top: 5px; padding-bottom: 5px; }
+  html:not([data-visual="modern"]) #nav .nav-i { min-height: 40px; padding-top: 5px; padding-bottom: 5px; }
   html:not([data-visual="modern"]) .side-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: auto; }
   html:not([data-visual="modern"]) .side-foot > :is(.side-upd, .credit) { grid-column: 1 / -1; }
   html:not([data-visual="modern"]) .side-foot > [hidden] { display: none; }
-  html:not([data-visual="modern"]) .side-foot > :is(.btn, .side-bug) { min-width: 0; min-height: 36px; margin: 0; font-size: 12.5px; padding: 4px 6px; }
+  html:not([data-visual="modern"]) .side-foot > :is(.btn, .side-bug) { min-width: 0; min-height: 40px; margin: 0; font-size: 12.5px; padding: 4px 6px; }
   html:not([data-visual="modern"]) .side-foot kbd { display: none; }
 
   /* Hotbars com rótulo (Biblioteca, Tarefas, Clientes, Ferramentas): quebram linha sem cortar abas */

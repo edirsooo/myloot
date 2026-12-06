@@ -1,0 +1,461 @@
+/* Lapidação do Moderno (amostra no Início). Só vale com html[data-visual="modern"]; o Voxel não lê nada daqui.
+   As cores saem do tema ativo (--accent, --surface-panel, --ink), então funcionam com qualquer cor escolhida. */
+html[data-visual="modern"] .home-g {
+  --home-edge: color-mix(in srgb, var(--ink-muted) 22%, var(--surface-panel));
+  --home-track: color-mix(in srgb, var(--accent) 24%, var(--surface-panel));
+  gap: 16px;
+}
+html[data-visual="modern"][data-theme="dark"] .home-g {
+  --home-relief: inset 0 1px 0 color-mix(in srgb, var(--ink) 4.5%, transparent), 0 1px 0 #00000059, 0 18px 36px -18px #000000b3;
+  --home-heroi-luz: color-mix(in srgb, var(--accent) 17%, transparent);
+  --home-heroi-borda: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+html[data-visual="modern"][data-theme="light"] .home-g {
+  --home-relief: 0 4px 12px #0000000c, inset 0 1px #fffa;
+  --home-heroi-luz: color-mix(in srgb, var(--accent) 9%, transparent);
+  --home-heroi-borda: #ffffffd9;
+}
+html[data-visual="modern"] .home-g :is(.panel, .qc, .hero) {
+  border: 1px solid var(--home-edge);
+  background: var(--surface-panel);
+  box-shadow: var(--home-relief);
+}
+
+/* Quadro do dia: o único com luz. A luz da cor do tema fica atrás do anel da meta. */
+html[data-visual="modern"] .home-g .hero {
+  container-type: inline-size;
+  isolation: isolate;
+  gap: 16px;
+  padding: clamp(16px, 2vw, 32px);
+  border-radius: 20px;
+  background:
+    radial-gradient(260px 190px at 88% 50%, var(--home-heroi-luz), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--ink) 2.5%, transparent), transparent 140px),
+    var(--surface-panel);
+}
+/* aresta de luz: 1 px mais claro no meio do topo, que some nas pontas */
+html[data-visual="modern"] .home-g .hero::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  inset: 0 12% auto; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--home-heroi-borda), transparent);
+}
+/* grão fino, só no quadro do dia */
+html[data-visual="modern"][data-theme="dark"] .home-g .hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+html[data-visual="modern"] .home-g .hero h1 {
+  font: 500 2rem/1.12 var(--f);
+  letter-spacing: -.035em;
+}
+
+/* números grandes em letra de horário; rótulos pequenos */
+html[data-visual="modern"] .home-g .mini {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: 12px;
+}
+html[data-visual="modern"] .home-g .hero .mini > div {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: 700 1.5rem/1.25 JBMono, monospace;
+  font-variant-numeric: tabular-nums;
+}
+html[data-visual="modern"] .home-g .hero .mini small {
+  font: 400 .75rem/1.4 var(--f);
+  color: var(--ink-muted);
+}
+
+/* anel da meta: peça com espessura; a luz cresce com o progresso real (--p vem do XP do dia) */
+html[data-visual="modern"] .home-g .hero .ring {
+  --shine: calc(22% + var(--p) * .38%);
+  width: clamp(84px, 20cqi, 144px);
+  height: auto;
+  aspect-ratio: 1;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--home-track) 0);
+  box-shadow:
+    inset 0 1px 2px #ffffff63, inset 0 -3px 4px #0003,
+    0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent),
+    0 6px 14px #0003,
+    0 0 calc(16px + var(--p) * .24px) color-mix(in srgb, var(--accent) var(--shine), transparent);
+}
+html[data-visual="modern"] .home-g .hero .ring::before {
+  inset: 9%;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-panel) 90%, var(--accent)), var(--surface-panel));
+  box-shadow: inset 0 2px 4px #0003;
+}
+html[data-visual="modern"] .home-g .hero .ring span { font: 700 1.5rem/1 JBMono, monospace; }
+html[data-visual="modern"] .home-g .hero .ring small { font-size: .75rem; }
+
+/* caixa de frase no lugar de rótulo em caixa alta */
+html[data-visual="modern"] .home-g :is(h4, .qc-lab, .mini small, .ring small, .hero-data) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+html[data-visual="modern"] .home-g .panel h4 { font: 600 1rem/1.4 var(--f); }
+html[data-visual="modern"] .home-g .w-guia-i { background: transparent; border-color: var(--home-edge); }
+html[data-visual="modern"] .home-g .w-guia-i:hover { background: var(--home-track); }
+html[data-visual="modern"] .home-g .qc-3d { display: none; }
+html[data-visual="modern"] .home-g .g-side canvas { opacity: .8; }
+html[data-visual="modern"] .home-g :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-visual="modern"] .home-g .qc { padding: 16px; }
+
+@media (max-width: 600px) {
+  html[data-visual="modern"] #hOrg,
+  html[data-visual="modern"] .home-g :is(button, a[data-bk], #gFull) {
+    min-height: 44px;
+  }
+  html[data-visual="modern"] .home-g .g-zoom button { min-width: 44px; }
+  html[data-visual="modern"] .home-g .hero h1 { font-size: 1.75rem; }
+}
+
+/* Conversa. O cartão de entrada recebe a luz, e o texto permanece em primeiro plano. */
+html[data-visual="modern"][data-theme="dark"] body {
+  --lap-luz: color-mix(in srgb, var(--accent) 18%, transparent);
+  --lap-relevo: inset 0 1px #ffffff12, 0 10px 22px -14px #000b;
+}
+html[data-visual="modern"][data-theme="light"] body {
+  --lap-luz: color-mix(in srgb, var(--accent) 8%, transparent);
+  --lap-relevo: inset 0 1px #fffd, 0 8px 16px -14px #0004;
+}
+html[data-visual="modern"] .ia .ia-cartao {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  padding: clamp(16px, 3vw, 32px);
+}
+html[data-visual="modern"] .ia-cartao h2 {
+  font: 500 clamp(1.5rem, 3vw, 2rem)/1.2 var(--f);
+  letter-spacing: -.025em;
+}
+html[data-visual="modern"] .ia .ia-sua {
+  border-inline-end: 2px solid var(--accent);
+  background: var(--selected);
+  padding: 8px 16px;
+}
+
+/* Menu e topo */
+html[data-visual="modern"] .hud-title { font-weight: 600; letter-spacing: -.025em; }
+html[data-visual="modern"] #nav .nav-i.on { box-shadow: inset 2px 0 var(--accent); }
+/* lib */
+html[data-visual="modern"] #view .lib-topo {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+}
+html[data-visual="modern"] #libres .aprev {
+  border-radius: 12px;
+}
+html[data-visual="modern"] #libres .card .meta {
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+html[data-visual="modern"] .tipo-ponto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--c, var(--accent));
+}
+html[data-visual="modern"] #libres :is(.badge, .meta, .tag, .abrir) {
+  text-transform: none;
+  letter-spacing: normal;
+}
+html[data-visual="modern"] #nav .nav-g {
+  text-transform: none;
+  letter-spacing: normal;
+  font: 600 .75rem/1.4 var(--f);
+}
+html[data-visual="modern"] #nav .nav-i { padding-block: 4px; }
+html[data-visual="modern"] #side :is(.side-foot, .brand) { gap: 8px; }
+html[data-visual="modern"] #view .toolbar.barra { margin-block-end: 16px; }
+html[data-visual="modern"] #view .lib-topo .slot { padding-inline: 12px; }
+html[data-visual="modern"] #libres .badge:has(.tipo-ponto)::before { content: none; }
+
+/* biblioteca-vazia */
+html[data-visual="modern"] #libres .empty {
+  padding: clamp(24px, 5vw, 48px) 16px;
+  color: var(--ink-muted);
+}
+
+/* tasks */
+html[data-visual="modern"] #view .tnova {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-radius: 16px;
+}
+html[data-visual="modern"] .task .tx {
+  line-height: 1.45;
+}
+html[data-visual="modern"] .task .tmeta {
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* rot */
+html[data-visual="modern"] .rot-grid .rot-hab {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-radius: 16px;
+}
+html[data-visual="modern"] .rot-hab .hab {
+  gap: 12px;
+}
+html[data-visual="modern"] .hab-sem {
+  font-variant-numeric: tabular-nums;
+}
+
+/* cal */
+html[data-visual="modern"] .cal .day.today {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-color: var(--accent);
+}
+html[data-visual="modern"] .cal .dn {
+  font-variant-numeric: tabular-nums;
+}
+html[data-visual="modern"] #cliRes > .empty,
+html[data-visual="modern"] #overlay .cli-ficha .modal-h {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+}
+html[data-visual="modern"] #cliRes .cli:focus-within {
+  border-color: var(--focus);
+}
+
+/* clients */
+html[data-visual="modern"] #view .cli-bar.big {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-radius: 16px;
+  padding: 12px;
+}
+html[data-visual="modern"] .cli .av {
+  box-shadow: inset 0 1px #ffffff30;
+}
+html[data-visual="modern"] .cli .meta {
+  gap: 8px;
+}
+
+/* fin */
+html[data-visual="modern"] .fin-resumo .fr-saldo {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-radius: 16px;
+}
+html[data-visual="modern"] .fin-resumo .fr-saldo b {
+  font: 600 clamp(1.5rem, 3vw, 2.25rem)/1.2 var(--f);
+  font-variant-numeric: tabular-nums;
+}
+html[data-visual="modern"] .fin-row .fv {
+  font-variant-numeric: tabular-nums;
+}
+html[data-visual="modern"] #nav .nav-i,
+html[data-visual="modern"] #side #btnNew { gap: 8px; }
+html[data-visual="modern"] #nav .nav-g { margin-block-start: 12px; }
+html[data-visual="modern"] #side #btnNew { padding-block: 8px; }
+html[data-visual="modern"] #hud { padding-block: 8px; }
+
+/* trello */
+html[data-visual="modern"] .guia .guia-h {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  padding: 16px;
+  border-radius: 16px;
+  gap: 16px;
+}
+html[data-visual="modern"] .guia-h h2 {
+  font: 600 clamp(1.5rem, 3vw, 2rem)/1.2 var(--f);
+}
+html[data-visual="modern"] .guia-etapas .guia-t {
+  gap: 12px;
+}
+
+/* notion */
+html[data-visual="modern"] .nt-tree .nt-pag {
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+/* tools */
+html[data-visual="modern"] #view .tool-abas {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  padding: 8px;
+  border-radius: 12px;
+}
+html[data-visual="modern"] .card.tool .meta {
+  gap: 8px;
+}
+
+/* ach */
+html[data-visual="modern"] #view .stat.ach-grafico {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-radius: 16px;
+}
+html[data-visual="modern"] .ach .a.on .ic {
+  box-shadow: inset 0 1px #ffffff36, 0 2px 6px #0002;
+  border-radius: 12px;
+}
+html[data-visual="modern"] .ach .a small {
+  line-height: 1.45;
+}
+@media (max-width: 600px) {
+  html[data-visual="modern"] #app #view :is(button, a.btn, summary, .hotbar .slot),
+  html[data-visual="modern"] #overlay :is(button, a.btn, summary),
+  html[data-visual="modern"] #app #hud button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  html[data-visual="modern"] .tool-abas .seg {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+/* trash */
+html[data-visual="modern"] #app:has(.nav-i.on[data-p="trash"]) #view > .empty {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  padding: 24px 16px;
+  border-radius: 16px;
+}
+html[data-visual="modern"] .lix-grid .lix-row {
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* cfg */
+html[data-visual="modern"] .cfg-wrap .cfg-topo {
+  background: color-mix(in srgb, var(--lap-luz), var(--surface-panel) 60%);
+  box-shadow: var(--card-shadow);
+  border-inline-start: 3px solid var(--accent);
+  padding: 16px;
+  border-radius: 12px;
+}
+html[data-visual="modern"] .cfg-wrap .cfg-row { padding-block: 8px; }
+html[data-visual="modern"] .cfg-topo h2 {
+  font: 600 clamp(1.5rem, 3vw, 2rem)/1.2 var(--f);
+}
+html[data-visual="modern"] .cfg-menu .cfg-gt {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* backup */
+html[data-visual="modern"] .bk-grade .bk-bloco.destaque {
+  border-inline-start: 3px solid var(--accent);
+}
+html[data-visual="modern"] .bk-bloco .bk-t {
+  line-height: 1.35;
+}
+
+/* novo */
+html[data-visual="modern"] #overlay .modal:has(.novo-b) .modal-h {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+}
+html[data-visual="modern"] .novo-b .mod-grid {
+  gap: 12px;
+}
+html[data-visual="modern"] #overlay .modal:has(.novo-b) .modal-h {
+  gap: 12px;
+  padding-inline: 16px;
+}
+html[data-visual="modern"] #overlay .modal:has(.novo-b) .modal-h h2 {
+  font: 600 clamp(1.5rem, 3vw, 2rem)/1.2 var(--f);
+}
+html[data-visual="modern"] #overlay .novo-b { padding: 16px; }
+html[data-visual="modern"] .novo-b .mod { gap: 8px; padding: 8px 12px; }
+
+/* busca */
+html[data-visual="modern"] .pal #gq {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  border-radius: 12px;
+}
+html[data-visual="modern"] .pal .res .r {
+  gap: 12px;
+}
+html[data-visual="modern"] .pal #gq {
+  padding: 12px 16px;
+  border-block-end: 1px solid var(--line-strong);
+}
+html[data-visual="modern"] .pal #gq:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+html[data-visual="modern"] .pal .res .r { min-height: 44px; }
+
+/* busca-vazia */
+html[data-visual="modern"] .pal .res .empty {
+  --busca-vazio-espaco: 24px 16px;
+  color: var(--ink-muted);
+}
+html[data-visual="modern"] #overlay .pal:has(.res .empty) #gq {
+  border-block-end: 3px solid var(--accent);
+}
+html[data-visual="modern"] .vv .vv-balao { padding: 12px 16px; }
+html[data-visual="modern"] .vv .vv-rot {
+  font: 600 clamp(1.25rem, 2.5vw, 2rem)/1.15 var(--f);
+}
+html[data-visual="modern"] .vv .vv-balao .btn { padding: 8px 12px; }
+
+/* voz */
+html[data-visual="modern"] .vv .vv-orbe {
+  box-shadow: var(--lap-relevo);
+}
+html[data-visual="modern"] .vv .vv-st {
+  font-weight: 600;
+  letter-spacing: normal;
+}
+html[data-visual="modern"] .vv .vv-tempo {
+  font-variant-numeric: tabular-nums;
+}
+
+/* organizar */
+html[data-visual="modern"] .home-acoes:has(.home-org-t) {
+  background: radial-gradient(ellipse at top left, var(--lap-luz), transparent 72%), var(--surface-panel);
+  box-shadow: var(--lap-relevo);
+  padding: 8px;
+  border-radius: 12px;
+}
+html[data-visual="modern"] .home-org-t {
+  line-height: 1.4;
+}
+/* O símbolo identifica o resultado que Enter vai abrir. */
+html[data-visual="modern"] .pal .r > span:first-child {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 32px;
+  inline-size: 32px;
+  block-size: 32px;
+}
+html[data-visual="modern"] .pal .r.on > span:first-child {
+  background: var(--action);
+  color: var(--action-ink);
+  border-radius: 8px;
+}
+
+html[data-visual="modern"] .tipo-rotulo { align-items: center; gap: 4px; }
+
+@media (max-width: 600px) {
+  /* A ficha rola entre o título e Salvar, sem esconder as ações do cliente. */
+  html[data-visual="modern"] #overlay .modal.cli-ficha {
+    display: flex;
+    flex-direction: column;
+    max-height: 100dvh;
+  }
+  html[data-visual="modern"] .cli-ficha > .modal-b {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  html[data-visual="modern"] .cli-ficha > :is(.modal-h, .salvar-bar) {
+    position: static;
+    flex: none;
+  }
+}
