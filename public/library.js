@@ -1,6 +1,7 @@
 // Biblioteca: filtros, as 4 formas de ver (grade, lista, tabela, quadro), arquivados e seleção de vários itens.
 (function () {
   const { esc, $, $$ } = M;
+  const ehMod = () => document.documentElement.dataset.visual === 'modern';
 
   const hex = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '#8b5cf6');
   const rotuloTipo = (t) => `<span class="mc-voxel" style="display:contents">${esc(t.em + ' ' + t.name)}</span><span class="mc-icon tipo-rotulo" hidden><i class="tipo-ponto" aria-hidden="true"></i>${esc(t.name)}</span>`;
@@ -51,7 +52,7 @@
     const mais = it.attachments.length > 1 ? `<span class="ap-mais">+${it.attachments.length - 1}</span>` : '';
     let h;
     if (AP.img.test(n)) h = `<img src="${url}" loading="lazy" alt="" draggable="false">`;
-    else if (AP.vid.test(n)) h = `<video src="${url}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video><span class="ap-play" aria-hidden="true">▶</span>`;
+    else if (AP.vid.test(n)) h = `<video src="${url}#t=0.5" preload="metadata" muted playsinline tabindex="-1"></video><span class="ap-play" aria-hidden="true">${M.uiIc('play', '▶')}</span>`;
     else if (AP.pdf.test(n) && !M.pdfMiniFalhou(a.file)) h = `<img class="ap-pdf" src="/miniaturas/${encodeURIComponent(a.file || '')}.jpg${M.pdfMiniV(a.file)}" data-pdfmini="${esc(a.file || '')}" loading="lazy" alt="" draggable="false"><span class="ap-pdf-espera" aria-hidden="true">${M.uiIc("pdf", "📕", { size: 26 })}</span>`;
     else if (AP.txt.test(n) && !mini) h = `<pre class="ap-txt" data-aptxt="${esc(a.file || '')}">${esc(txtCache.get(a.file) || '…')}</pre>`;
     else h = `<span class="ap-ic" aria-hidden="true">${AP.aud.test(n) ? M.uiIc('audio', '🎧', { size: 22 }) : AP.pdf.test(n) ? M.uiIc('pdf', '📕', { size: 22 }) : AP.txt.test(n) ? M.uiIc('arquivo', '📄', { size: 22 }) : AP.vid.test(n) ? M.uiIc('video', '🎬', { size: 22 }) : M.uiIc('anexo', '📎', { size: 22 })}</span>`;
@@ -61,7 +62,7 @@
   const miniFalhou = new Set(), miniFeita = new Map(), miniFila = [];
   let miniRodando = false, pdfjs = null, miniAtual = '';
   M.pdfMiniFalhou = (f) => miniFalhou.has(f);
-  M.pdfMiniV = (f) => (miniFeita.has(f) ? '?v=' + miniFeita.get(f) : '');
+  M.pdfMiniV = (f) => (miniFeita.has(f) ? '?v=' + miniFeita.get(f) : '?opcional=1');
   // ctl.on = true quando a fila desiste (tempo esgotado): o trabalho para e não envia a imagem atrasada
   async function geraMini(f, ctl) {
     if (!pdfjs) { pdfjs = await import('/vendor/pdfjs/pdf.min.mjs'); pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs'; }
@@ -100,7 +101,7 @@
   }
   // sem miniatura: o cartão mostra o livrinho 📕 (nunca a imagem quebrada do navegador)
   const virouIcone = (im) => { const b = im.closest('.aprev'); if (b) b.classList.remove('ap-espera'); const ic = document.createElement('span'); ic.className = 'ap-ic'; ic.setAttribute('aria-hidden', 'true'); ic.innerHTML = M.uiIc('pdf', '📕', { size: 22 }); im.replaceWith(ic); };
-  // a imagem ainda não existe (404): entra na fila, uma de cada vez; enquanto isso, o cartão mostra o 📕 com "gerando prévia"
+  // a imagem ainda não existe (204): entra na fila, uma de cada vez; enquanto isso, o cartão mostra o 📕 com "gerando prévia"
   document.addEventListener('error', (e) => {
     const im = e.target; if (!im || !im.matches || !im.matches('img[data-pdfmini]')) return;
     const f = im.dataset.pdfmini;
@@ -127,12 +128,13 @@
     const t = M.type(it.type), cat = M.cat(it.cat), p = progress(it);
     const st = M.statusDe(it.status), st0 = M.STATUS[0];
     const preview = it.desc || (it.type === 'link' ? it.content : it.content);
-    const col = cat ? `<div class="colec">${esc(cat.icon)} ${esc(cat.name)}</div>` : '';
+    const mod = ehMod();
+    const col = cat ? `<div class="colec">${mod ? '' : esc(cat.icon) + ' '}${esc(cat.name)}</div>` : '';
     const pId = M.pastaDoItem ? M.pastaDoItem(it) : '', pObj = pId && M.pasta ? M.pasta(pId) : null;
     const pastaTag = pObj && M.db.settings.view !== 'pastas'
-      ? `<button type="button" class="tag pasta-tag" data-irpasta="${esc(pId)}" data-itemid="${esc(it.id)}" title="Localizar na pasta: ${esc(M.caminhoPasta ? M.caminhoPasta(pId) : pObj.name)}">📁 ${esc(pObj.name || '')}</button>`
+      ? `<button type="button" class="tag pasta-tag" data-irpasta="${esc(pId)}" data-itemid="${esc(it.id)}" title="Localizar na pasta: ${esc(M.caminhoPasta ? M.caminhoPasta(pId) : pObj.name)}">${M.uiIc('pasta', '📁', { size: 13 })} ${esc(pObj.name || '')}</button>`
       : '';
-    const meta = `${it.rascunho ? '<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">📝 rascunho</span>' : ''}${view === 'list' && cat ? `<span class="tag">${esc(cat.icon)} ${esc(cat.name)}</span>` : ''}${pastaTag}${st !== st0 ? `<span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span>` : ''}${it.tags.slice(0, 2).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}${it.date ? `<span class="mi">${M.ic('data', 14)} ${M.fmtDate(it.date)}</span>` : ''}${it.attachments.length ? `<span class="mi" title="Anexos">${M.ic('clipe', 14)} ${it.attachments.length}</span>` : ''}`;
+    const meta = `${it.rascunho ? `<span class="tag rasc" title="Tem alterações não salvas. Abra para salvar ou descartar.">${M.uiIc('editar', '📝', { size: 13 })} rascunho</span>` : ''}${view === 'list' && cat ? `<span class="tag">${mod ? '' : esc(cat.icon) + ' '}${esc(cat.name)}</span>` : ''}${pastaTag}${st !== st0 ? `<span class="st" style="--sc:${hex(st.color)}">${mod ? '' : esc(st.em) + ' '}${esc(st.name)}</span>` : ''}${it.tags.slice(0, 2).map((x) => `<span class="tag">#${esc(x)}</span>`).join('')}${it.date ? `<span class="mi">${M.ic('data', 14)} ${M.fmtDate(it.date)}</span>` : ''}${it.attachments.length ? `<span class="mi" title="Anexos">${M.ic('clipe', 14)} ${it.attachments.length}</span>` : ''}`;
     const nomeIt = esc(it.title || 'item sem título');
     // no modo de seleção o cartão mostra a caixinha; fora dele, a estrela e o botão "⋯" (as mesmas ações do clique direito, para o toque)
     const fav = M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? M.uiIc('check', '✔', { size: 14 }) : ''}</span>`
@@ -147,25 +149,25 @@
   // filtros ligados agora (para dizer "o filtro escondeu" em vez de "não tem nada")
   const filtrando = () => { const u = M.ui; return !!(u.q || u.type || u.cat || u.status || u.tag || u.pasta || u.fav || u.ref || u.arq); };
   function emptyHTML() {
-    if (filtrando()) return `<div class="empty"><div class="big">🔎</div><h3>Nenhum item com estes filtros</h3><p>${M.ui.arq ? 'Você está vendo só os arquivados.' : 'Seus itens continuam guardados: é o filtro que está escondendo.'}</p><button class="btn" data-limpa style="margin-top:12px">✖ Limpar filtros</button></div>`;
-    return `<div class="empty"><div class="big">🕳️</div><h3>Sua Biblioteca ainda está vazia</h3><p>Crie o primeiro item ou arraste um arquivo para a janela.</p><button class="btn" data-novo style="margin-top:12px">＋ Novo item</button></div>`;
+    if (filtrando()) return `<div class="empty"><div class="big">${M.uiIc('buscar', '🔎', { size: 28 })}</div><h3>Nenhum item com estes filtros</h3><p>${M.ui.arq ? 'Você está vendo só os arquivados.' : 'Seus itens continuam guardados: é o filtro que está escondendo.'}</p><button class="btn" data-limpa style="margin-top:12px">${M.uiIc('fechar', '✖', { size: 14 })} Limpar filtros</button></div>`;
+    return `<div class="empty"><div class="big">${M.uiIc('lib', '🕳️', { size: 28 })}</div><h3>Sua Biblioteca ainda está vazia</h3><p>Crie o primeiro item ou arraste um arquivo para a janela.</p><button class="btn" data-novo style="margin-top:12px">${M.uiIc('novo', '＋', { size: 14 })} Novo item</button></div>`;
   }
 
   function tableHTML(L) {
     const cols = [['title', 'Título'], ['type', 'Tipo'], ['cat', 'Categoria'], ['status', 'Status'], ['tags', 'Etiquetas'], ['date', 'Data'], ['updated', 'Alterado']];
-    const s = M.ui.sort;
+    const s = M.ui.sort, mod = ehMod();
     return `<table class="tbl"><thead><tr>${cols.map(([k, n]) => `<th data-sort="${k}">${n} ${s.k === k ? (s.d > 0 ? '▲' : '▼') : ''}</th>`).join('')}</tr></thead><tbody>${L.map((it) => {
       const t = M.type(it.type), c = M.cat(it.cat), st = M.statusDe(it.status);
-      return `<tr data-id="${esc(it.id)}" tabindex="0" role="button" class="${sel.has(it.id) ? 'sel' : ''}"><td>${M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span> ` : ''}${it.fav ? '⭐ ' : ''}<b>${esc(it.title || 'Sem título')}</b></td><td><span class="badge" style="--c:${t.color}">${rotuloTipo(t)}</span></td><td>${c ? esc(c.icon + ' ' + c.name) : '<span class="tdate">—</span>'}</td><td><span class="st" style="--sc:${hex(st.color)}">${esc(st.em)} ${esc(st.name)}</span></td><td>${it.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join(' ')}</td><td class="tdate">${M.fmtDate(it.date)}</td><td class="tdate">${new Date(it.updated).toLocaleDateString('pt-BR')}</td></tr>`;
+      return `<tr data-id="${esc(it.id)}" tabindex="0" role="button" class="${sel.has(it.id) ? 'sel' : ''}"><td>${M.ui.selModo ? `<span class="selbox ${sel.has(it.id) ? 'on' : ''}" aria-hidden="true">${sel.has(it.id) ? '✔' : ''}</span> ` : ''}${it.fav ? M.uiIc('estrela-cheia', '⭐', { size: 13 }) + ' ' : ''}<b>${esc(it.title || 'Sem título')}</b></td><td><span class="badge" style="--c:${t.color}">${rotuloTipo(t)}</span></td><td>${c ? esc((mod ? '' : c.icon + ' ') + c.name) : '<span class="tdate">—</span>'}</td><td><span class="st" style="--sc:${hex(st.color)}">${mod ? '' : esc(st.em) + ' '}${esc(st.name)}</span></td><td>${it.tags.map((x) => `<span class="tag">#${esc(x)}</span>`).join(' ')}</td><td class="tdate">${M.fmtDate(it.date)}</td><td class="tdate">${new Date(it.updated).toLocaleDateString('pt-BR')}</td></tr>`;
     }).join('')}</tbody></table>`;
   }
 
   function boardHTML(L) {
-    const by = M.db.settings.boardBy;
+    const by = M.db.settings.boardBy, mod = ehMod();
     let cols;
-    if (by === 'status') cols = M.STATUS.map((s) => ({ id: s.id, name: s.em + ' ' + s.name, opc: 1 }));
-    else if (by === 'type') cols = M.TYPES.map((t) => ({ id: t.id, name: t.em + ' ' + t.name }));
-    else cols = [{ id: '', name: '📦 Sem categoria' }].concat(M.db.categories.map((c) => ({ id: c.id, name: c.icon + ' ' + c.name })));
+    if (by === 'status') cols = M.STATUS.map((s) => ({ id: s.id, name: (mod ? '' : s.em + ' ') + s.name, opc: 1 }));
+    else if (by === 'type') cols = M.TYPES.map((t) => ({ id: t.id, name: (mod ? '' : t.em + ' ') + t.name }));
+    else cols = [{ id: '', name: mod ? 'Sem categoria' : '📦 Sem categoria' }].concat(M.db.categories.map((c) => ({ id: c.id, name: (mod ? '' : c.icon + ' ') + c.name })));
     const key = by === 'status' ? 'status' : by === 'type' ? 'type' : 'cat';
     return `<div class="board">${cols.map((c) => {
       const its = L.filter((it) => (key === 'status' ? M.statusDe(it.status).id : it[key] || '') === c.id); // status que não existe mais cai na primeira coluna
@@ -207,16 +209,16 @@
         ${M.TYPES.map((t) => `<div class="slot ${u.type === t.id ? 'on' : ''}" data-type="${esc(t.id)}" style="--c:${t.color}" tabindex="0" role="button">${rotuloTipo(t)} <span class="n">${count(t.id)}</span></div>`).join('')}
       ${M.opcBtn('itemTypes')}</div>
         <div class="lib-ver">${s.view === 'board' ? `<select id="fby" title="Colunas do quadro"><option value="status" ${s.boardBy === 'status' ? 'selected' : ''}>Colunas: status</option><option value="cat" ${s.boardBy === 'cat' ? 'selected' : ''}>Colunas: categoria</option><option value="type" ${s.boardBy === 'type' ? 'selected' : ''}>Colunas: tipo</option></select>` : ''}
-        <select id="fso" title="Ordem dos itens" aria-label="Ordem dos itens">${[['updated:-1', '🕘 Mexidos por último'], ['created:-1', '🆕 Mais novos'], ['created:1', '📜 Mais antigos'], ['title:1', '🔤 Nome (A–Z)'], ['ord:1', '✋ Minha ordem']].map(([v, n]) => `<option value="${v}" ${v === u.sort.k + ':' + u.sort.d ? 'selected' : ''}>${n}</option>`).join('')}</select>
+        <select id="fso" title="Ordem dos itens" aria-label="Ordem dos itens">${[['updated:-1', ehMod() ? 'Mexidos por último' : '🕘 Mexidos por último'], ['created:-1', ehMod() ? 'Mais novos' : '🆕 Mais novos'], ['created:1', ehMod() ? 'Mais antigos' : '📜 Mais antigos'], ['title:1', ehMod() ? 'Nome (A–Z)' : '🔤 Nome (A–Z)'], ['ord:1', ehMod() ? 'Minha ordem' : '✋ Minha ordem']].map(([v, n]) => `<option value="${v}" ${v === u.sort.k + ':' + u.sort.d ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <button type="button" class="btn ghost sm" id="fprev" aria-pressed="${s.previaAnexo !== false}" title="Mostrar no cartão uma prévia do anexo (imagem, vídeo, PDF ou texto)">${M.uiIc('previa', '🖼️')} Prévias: ${s.previaAnexo !== false ? 'sim' : 'não'}</button>
         <div class="seg" id="views" title="Jeito de ver">${[['grid', '▦', 'Grade', 'grade'], ['list', '☰', 'Lista', 'lista'], ['pastas', '📁', 'Pastas', 'pasta'], ['table', '▤', 'Tabela', 'tabela'], ['board', '▥', 'Quadro', 'quadro'], ['map', '🕸️', 'Mapa', 'mapa']].map(([k, em, n, ic]) => `<button data-v="${k}" data-label="${n}" class="${s.view === k ? 'on' : ''}">${M.uiIc(ic, em, { size: 16 })} ${n}</button>`).join('')}</div></div></div>
       <div class="toolbar barra ${u.filtAberto ? '' : 'fechado'}" data-lab="Filtrar">
         <input class="search" id="fq" type="search" placeholder="Filtrar esta lista…" value="${esc(u.q)}">
         <button type="button" class="btn ghost sm" id="filtBt" aria-expanded="${!!u.filtAberto}" title="Mostrar ou esconder categoria, status, etiqueta e favoritos">${M.uiIc('filtro', '⚙️')} Filtros${nFilt ? ` <span class="n">${nFilt}</span>` : ''}</button>
-        <select id="fcat"><option value="">Todas as categorias</option>${M.db.categories.map((c) => `<option value="${esc(c.id)}" ${u.cat === c.id ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('')}</select>
-        <select id="fst"><option value="">Qualquer status</option>${M.STATUS.map((x) => `<option value="${esc(x.id)}" ${u.status === x.id ? 'selected' : ''}>${esc(x.em)} ${esc(x.name)}</option>`).join('')}</select>${M.opcBtn('itemStatus')}
+        <select id="fcat"><option value="">Todas as categorias</option>${M.db.categories.map((c) => `<option value="${esc(c.id)}" ${u.cat === c.id ? 'selected' : ''}>${ehMod() ? '' : esc(c.icon) + ' '}${esc(c.name)}</option>`).join('')}</select>
+        <select id="fst"><option value="">Qualquer status</option>${M.STATUS.map((x) => `<option value="${esc(x.id)}" ${u.status === x.id ? 'selected' : ''}>${ehMod() ? '' : esc(x.em) + ' '}${esc(x.name)}</option>`).join('')}</select>${M.opcBtn('itemStatus')}
         <select id="ftag"><option value="">Todas as etiquetas</option>${M.allTags().map((x) => `<option ${u.tag === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
-        ${(M.db.pastas || []).length || u.pasta ? `<select id="fpasta" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option><option value="_sem" ${u.pasta === '_sem' ? 'selected' : ''}>📦 Fora de pastas</option>${M.pastaOpcoes(u.pasta)}</select>` : ''}
+        ${(M.db.pastas || []).length || u.pasta ? `<select id="fpasta" aria-label="Filtrar por pasta"><option value="">Todas as pastas</option><option value="_sem" ${u.pasta === '_sem' ? 'selected' : ''}>${ehMod() ? 'Fora de pastas' : '📦 Fora de pastas'}</option>${M.pastaOpcoes(u.pasta)}</select>` : ''}
         ${M.sw('ffav', u.fav, M.uiIc('estrela-cheia', '⭐') + ' Favoritos', 'Mostra só os itens marcados com estrela.')}
         ${M.db.items.some((i) => i.origem) ? M.sw('fref', u.ref, M.uiIc('baixar', '📥') + ' Recebidos', 'Mostra só o que chegou de outro programa pelas Conexões.') : ''}
         ${nArq ? M.sw('farq', u.arq, `${M.uiIc('arquivar', '📦')} Arquivados <span class="n">${nArq}</span>`, 'Itens que você arquivou: saem da lista do dia a dia, mas continuam guardados. Clique com o botão direito (ou no ⋯) para desarquivar.') : ''}

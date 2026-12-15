@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), crypto = require('crypto');
 const { spawn } = require('child_process'), RAIZ = path.resolve(process.env.MYLOOT_TESTE_APP || path.join(__dirname, '../..'));
 const createChat = require(path.join(RAIZ, 'chat')), createMobile = require(path.join(RAIZ, 'mobile')), createVideo = require(path.join(RAIZ, 'video')), { jsonAtomico, revNome } = require(path.join(RAIZ, 'video/arquivos'));
-const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'myloot-celular-revisao2-'));
+const BASE = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'myloot-celular-revisao2-')));
 const LEVE = [process.env.MYLOOT_TESTE_LEVE, path.join(__dirname, '../../_ferramentas/teste_leve.js')].find((f) => f && fs.existsSync(f));
 if (LEVE) require(LEVE).preparar(__dirname, BASE);
 const CONTA = 'pessoa@exemplo.test', HOST = 'maquina.teste.ts.net', ORIGEM = 'https://' + HOST;

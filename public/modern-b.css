@@ -317,12 +317,12 @@ html[data-visual="modern"] .fin-row.mini-row.cli-fin:hover { background: var(--h
 html[data-visual="modern"] .fin-h,
 html[data-visual="modern"] .fin-resumo,
 html[data-visual="modern"] .fin-grid { max-width: 100%; }
-html[data-visual="modern"] .fin-h { gap: 8px; margin-bottom: 16px; }
+html[data-visual="modern"] .fin-h { gap: 8px 12px; margin-bottom: 0; }
 html[data-visual="modern"] .fin-h h3 {
   font: 650 18px/24px var(--f);
   color: var(--ink);
   min-width: 0;
-  text-transform: capitalize;
+  text-transform: none;
 }
 html[data-visual="modern"] .btn.fin-e {
   background: var(--ok-bg);
@@ -426,7 +426,7 @@ html[data-visual="modern"] .fin-cab > :last-child { text-align: right; }
 
 html[data-visual="modern"] .fin-row {
   display: grid;
-  grid-template-columns: 44px 56px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 10px;
@@ -434,6 +434,28 @@ html[data-visual="modern"] .fin-row {
   border: 0;
   border-bottom: 1px solid var(--line);
   border-radius: 0;
+}
+html[data-visual="modern"] .fin-row.mini-row {
+  grid-template-columns: 44px 56px minmax(0, 1fr) auto;
+}
+html[data-visual="modern"] .fin-abrir {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+html[data-visual="modern"] .fin-abrir:focus-visible,
+html[data-visual="modern"] .fin-alvo-pago input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 html[data-visual="modern"] .fin-row:last-child { border-bottom: 0; }
 html[data-visual="modern"] .fin-row:hover { background: var(--hover); border-color: var(--line); }
@@ -455,9 +477,30 @@ html[data-visual="modern"] .fin-row .fv {
   text-align: right;
   white-space: nowrap;
 }
-html[data-visual="modern"] .fin-ano .fin-cab,
-html[data-visual="modern"] .fin-ano .fin-row {
+html[data-visual="modern"] .fin-ano .fin-cab {
   grid-template-columns: 44px 72px minmax(0, 1fr) auto;
+}
+html[data-visual="modern"] .fin-ano .fin-row {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+html[data-visual="modern"] .fin-ano .fin-row.mini-row {
+  grid-template-columns: 44px 72px minmax(0, 1fr) auto;
+}
+html[data-visual="modern"] .fin-ano .fin-abrir {
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+}
+html[data-visual="modern"] .fin-st,
+html[data-visual="modern"] .fin-badge {
+  background: var(--surface-app);
+  border-color: var(--line);
+  color: var(--ink-muted);
+}
+html[data-visual="modern"] .fin-card-item,
+html[data-visual="modern"] .fin-card-row,
+html[data-visual="modern"] .fin-ret-box,
+html[data-visual="modern"] .fin-baixas {
+  background: var(--surface-app);
+  border-color: var(--line);
 }
 html[data-visual="modern"] .fin-ano .fin-row .fd,
 html[data-visual="modern"] .fin-ano .fin-cab .fd { width: auto; }
@@ -856,19 +899,30 @@ html[data-visual="modern"] .nt-mais { color: var(--ink-muted); }
   html[data-visual="modern"] #cliRes .col[data-col],
   html[data-visual="modern"] #cliRes .col.col-nova { flex-basis: 82vw; max-height: calc(100dvh - 280px); }
 
-  html[data-visual="modern"] .fin-h h3 { flex: 1 1 auto; }
-  html[data-visual="modern"] .fin-h .btn { flex: 1 1 auto; }
   html[data-visual="modern"] .fin-grid .panel { padding: 14px 12px; }
   html[data-visual="modern"] .fin-grid .panel h4 .fin-cli { max-width: 100%; flex: 1 1 100%; }
-  html[data-visual="modern"] .fin-cab,
-  html[data-visual="modern"] .fin-row {
+  html[data-visual="modern"] .fin-cab {
     grid-template-columns: 36px 48px minmax(0, 1fr) auto;
     gap: 6px;
     padding: 8px 6px;
   }
-  html[data-visual="modern"] .fin-ano .fin-cab,
-  html[data-visual="modern"] .fin-ano .fin-row {
+  html[data-visual="modern"] .fin-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 8px 6px;
+  }
+  html[data-visual="modern"] .fin-abrir {
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  html[data-visual="modern"] .fin-ano .fin-cab {
     grid-template-columns: 36px 60px minmax(0, 1fr) auto;
+  }
+  html[data-visual="modern"] .fin-ano .fin-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+  html[data-visual="modern"] .fin-ano .fin-abrir {
+    grid-template-columns: 60px minmax(0, 1fr) auto;
   }
   html[data-visual="modern"] .fin-row .fx b { white-space: normal; }
   html[data-visual="modern"] .calc-res { grid-template-columns: 1fr; }

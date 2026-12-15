@@ -169,13 +169,14 @@
 
   M.pages.notion = () => {
     const v = $('#view');
+    v.innerHTML = '<div class="empty" role="status">Abrindo o Notion…</div>';
     M.intStatus().then((st) => {
       if (M.ui.page !== 'notion') return;
       if (!st.notion.temToken) { v.innerHTML = conectarHTML(st.notion); conectarBind(); return; }
-      if (!lista && carregando) { v.innerHTML = '<div class="empty"><div class="big">📓</div><h3>Abrindo o seu Notion…</h3></div>'; return; } // segundo desenho no meio da primeira busca
-      if (!lista && !carregando && !erro) { v.innerHTML = '<div class="empty"><div class="big">📓</div><h3>Abrindo o seu Notion…</h3></div>'; carregar(); return; }
+      if (!lista && carregando) { v.innerHTML = `<div class="empty"><div class="big">${M.uiIc('notion', '📓', { size: 28 })}</div><h3>Abrindo o seu Notion…</h3></div>`; return; } // segundo desenho no meio da primeira busca
+      if (!lista && !carregando && !erro) { v.innerHTML = `<div class="empty"><div class="big">${M.uiIc('notion', '📓', { size: 28 })}</div><h3>Abrindo o seu Notion…</h3></div>`; carregar(); return; }
       desenha(v);
-    }).catch((e) => { if (M.ui.page === 'notion') v.innerHTML = `<div class="empty"><div class="big">⚠️</div><h3>Não consegui abrir o Notion</h3><p>${esc(e.message)}</p></div>`; });
+    }).catch((e) => { if (M.ui.page === 'notion') v.innerHTML = `<div class="empty"><div class="big">${M.uiIc('alerta', '⚠️', { size: 28 })}</div><h3>Não consegui abrir o Notion</h3><p>${esc(e.message)}</p></div>`; });
   };
 
   function desenha(v) {
@@ -203,8 +204,8 @@
       ${erro ? `<div class="carrega-erro" role="alert">${M.uiIc('alerta', '⚠️', { size: 16 })} ${esc(erro)}</div>` : ''}
       ${lista.mais ? '<small style="color:var(--faint);display:block;margin:-4px 0 8px">A lista mostra as páginas e bases mais recentes (até 300). Se faltar alguma, abra-a pelo link de uma página que aparece aqui.</small>' : ''}
       <div class="nt-wrap">${arvoreHTML}<div class="nt-conteudo">${caminhoHTML}
-      <div id="ntCorpo">${vazio ? `<div class="empty"><div class="big">🔌</div><h3>O MyLoot ainda não enxerga nada no seu Notion</h3><p>No Notion, abra a página ou a base → <b>•••</b> → <b>Conexões</b> → adicione <i>MyLoot</i>. Depois clique em Atualizar.</p></div>`
-        : carregando && !base && !pagina ? '<div class="empty"><div class="big">⏳</div><h3>Abrindo…</h3></div>'
+      <div id="ntCorpo">${vazio ? `<div class="empty"><div class="big">${M.uiIc('conexoes', '🔌', { size: 28 })}</div><h3>O MyLoot ainda não enxerga nada no seu Notion</h3><p>No Notion, abra a página ou a base → <b>•••</b> → <b>Conexões</b> → adicione <i>MyLoot</i>. Depois clique em Atualizar.</p></div>`
+        : carregando && !base && !pagina ? `<div class="empty"><div class="big">${M.uiIc('relogio', '⏳', { size: 28 })}</div><h3>Abrindo…</h3></div>`
         : base ? baseHTML() : pagina ? paginaHTML() : ''}</div></div></div>`;
     $('#ntQ').onchange = (e) => { busca = ''; abrirAlvo(e.target.value, false); };
     const arv = $('.nt-tree', v);

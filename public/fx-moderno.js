@@ -42,7 +42,7 @@
   }
 
   function burst(x = innerWidth / 2, y = innerHeight * .35) {
-    if (motion.matches || document.hidden) return;
+    if (motion.matches || document.hidden || modern()) return;
     const start = performance.now();
     particles = Array.from({ length: 14 }, (_, index) => {
       const angle = (index + Math.random()) * 2 * Math.PI / 14;
@@ -58,7 +58,7 @@
   }
 
   function float(text, x, y) {
-    if (document.hidden) return;
+    if (document.hidden || modern()) return;
     clearLabel();
     label = document.createElement('div');
     label.className = 'mc-float';

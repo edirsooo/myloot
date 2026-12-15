@@ -139,14 +139,14 @@
     const abrir = uOk ? `<a class="btn sm" href="${esc(uOk)}" target="_blank" rel="noopener" style="flex:1">${M.uiIc("abrir", "↗")} Abrir</a>`
       : `<button type="button" class="btn sm" disabled title="${f.u ? 'Este tipo de endereço não abre por aqui. Ele continua guardado: veja em Editar.' : 'Sem link'}" style="flex:1;opacity:.5">↗ ${f.u ? 'Não abre aqui' : 'Sem link'}</button>`;
     return `<div class="card tool${f.arq ? ' arq' : ''}" style="--c:${g.cor}" ${meu ? `data-id="${esc(f.id)}"` : `data-i="${F.indexOf(f)}"`}>
-      <div class="top"><span class="badge">${g.em} ${g.nome}</span><button type="button" class="maisbtn" data-mais title="Mais ações" aria-label="Mais ações" aria-haspopup="menu">⋯</button></div>
+      <div class="top"><span class="badge">${document.documentElement.dataset.visual === 'modern' ? '' : g.em + ' '}${g.nome}</span><button type="button" class="maisbtn" data-mais title="Mais ações" aria-label="Mais ações" aria-haspopup="menu">⋯</button></div>
       <h3>${esc(f.n)}</h3>
       ${selo(f)}
       ${f.s ? `<p>Substitui <b style="color:var(--text)">${esc(f.s)}</b>${f.p ? ' · ' + esc(f.p) : ''}</p>` : f.p ? `<p style="-webkit-line-clamp:3">${esc(f.p)}</p>` : ''}
       <div class="meta"><span class="tdate" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%">${esc(f.onde || host(f.u))}</span></div>
       <div class="row" style="margin-top:10px;gap:8px">${abrir}${!meu
-        ? `<button class="btn sm ghost" data-save="${F.indexOf(f)}" style="flex:1" ${ja ? 'disabled' : ''} title="${ja ? 'Já está em Minhas ferramentas' : 'Copia para Minhas ferramentas, onde você pode editar'}">${ja ? '✔ Nas minhas' : '⭐ Salvar'}</button>`
-        : f.arq ? `<button class="btn sm ghost" data-arq="${esc(f.id)}" style="flex:1" title="Volta para a lista das suas ferramentas">📤 Desarquivar</button>`
+        ? `<button class="btn sm ghost" data-save="${F.indexOf(f)}" style="flex:1" ${ja ? 'disabled' : ''} title="${ja ? 'Já está em Minhas ferramentas' : 'Copia para Minhas ferramentas, onde você pode editar'}">${ja ? M.uiIc('check', '✔') + ' Nas minhas' : M.uiIc('estrela', '⭐') + ' Salvar'}</button>`
+        : f.arq ? `<button class="btn sm ghost" data-arq="${esc(f.id)}" style="flex:1" title="Volta para a lista das suas ferramentas">${M.uiIc('enviar', '📤')} Desarquivar</button>`
         : `<button class="btn sm ghost" data-ed="${esc(f.id)}" style="flex:1" title="Mudar o nome, o link, a descrição ou o grupo">${M.uiIc("editar", "✏️")} Editar</button><button class="btn sm ghost tool-x" data-rm="${esc(f.id)}" style="flex:none" title="Mandar para a Lixeira (dá para restaurar)" aria-label="Remover ${esc(f.n)} das minhas ferramentas">${M.uiIc("trash", "🗑️")}</button>`}</div>
     </div>`;
   }
@@ -158,7 +158,7 @@
     $('#fCount').textContent = base.length ? L.length + ' de ' + base.length : '';
     $('#fRes').innerHTML = (meu && !base.length
       ? `<div class="empty"><div class="big">🧰</div><h3>Monte a sua caixa de ferramentas</h3><p>Adicione os sites e programas que você usa, ou salve os que gostar nas Recomendadas. Depois dá para editar, duplicar, arquivar e remover.</p>
-        <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" data-nova style="flex:none">${M.uiIc("novo", "＋")} Adicionar ferramenta</button><button class="btn ghost" data-aba="rec" style="flex:none">💡 Ver as recomendadas</button></div></div>`
+        <div class="row" style="justify-content:center;gap:8px;margin-top:12px"><button class="btn" data-nova style="flex:none">${M.uiIc("novo", "＋")} Adicionar ferramenta</button><button class="btn ghost" data-aba="rec" style="flex:none">${M.uiIc('info', '💡')} Ver as recomendadas</button></div></div>`
       : L.length ? `<div class="grid">${L.map(cartao).join('')}</div>` : `<div class="empty"><div class="big">🕳️</div><h3>Nada encontrado</h3><p>${st.fr ? 'O filtro de preço pode estar escondendo o que você procura.' : 'Tente outra palavra ou escolha “Tudo” nos grupos.'}</p>${st.q || st.g || st.fr ? '<button type="button" class="btn" data-limpaf style="margin-top:12px">✖ Limpar filtros</button>' : ''}</div>`) + arq;
     if ($('#fArq')) $('#fArq summary').onclick = () => { st.arq = !$('#fArq').open; }; // lembra se a pessoa abriu ou recolheu
   }
@@ -167,14 +167,14 @@
   function form(t) {
     const novo = !t; t = t || { n: '', u: '', p: '', g: 'outras', gr: '' };
     const desc = [t.s ? 'Substitui ' + t.s + '.' : '', t.p || ''].filter(Boolean).join(' '); // numa recomendada salva, "substitui X" vira texto editável
-    const m = M.modal(`<div class="modal-h"><h2>${novo ? '＋ Nova ferramenta' : '✏️ Editar ferramenta'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${novo ? M.uiIc('novo', '＋') + ' Nova ferramenta' : M.uiIc('editar', '✏️') + ' Editar ferramenta'}</h2><button class="icon-btn" id="x" title="Fechar" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
       <div class="modal-b">
         <div class="fld"><label for="tfN">Nome</label><input type="text" id="tfN" value="${esc(t.n)}" placeholder="Ex.: Canva" maxlength="80"></div>
         <div class="fld"><label for="tfU">Link ${M.hint('O endereço do site ou do programa. Pode colar só “canva.com”.')}</label><input type="text" id="tfU" value="${esc(t.u)}" placeholder="https://…" inputmode="url" autocapitalize="off" spellcheck="false"></div>
         <div class="fld"><label for="tfP">Para que serve <small style="color:var(--faint)">(opcional)</small></label><textarea id="tfP" rows="2" maxlength="240" placeholder="Uma linha para você lembrar depois">${esc(desc)}</textarea></div>
-        <div class="row"><div class="fld"><label for="tfG">Grupo</label><select id="tfG">${todos().map((g) => `<option value="${esc(g.id)}" ${grupo(t.g).id === g.id ? 'selected' : ''}>${g.em} ${g.nome}</option>`).join('')}</select></div>
+        <div class="row"><div class="fld"><label for="tfG">Grupo</label><select id="tfG">${todos().map((g) => `<option value="${esc(g.id)}" ${grupo(t.g).id === g.id ? 'selected' : ''}>${document.documentElement.dataset.visual === 'modern' ? '' : g.em + ' '}${g.nome}</option>`).join('')}</select></div>
           <div class="fld"><label for="tfGr">É grátis? <small style="color:var(--faint)">(opcional)</small></label><input type="text" id="tfGr" value="${esc(t.gr || '')}" placeholder="Ex.: Sim, com limite · Não · Teste" maxlength="40"></div></div>
-        <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="tfNo" style="flex:none">Cancelar</button><button class="btn" id="tfOk" style="flex:none">${novo ? '＋ Adicionar ferramenta' : '✔ Salvar'}</button></div>
+        <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="tfNo" style="flex:none">Cancelar</button><button class="btn" id="tfOk" style="flex:none">${novo ? M.uiIc('novo', '＋') + ' Adicionar ferramenta' : M.uiIc('check', '✔') + ' Salvar'}</button></div>
       </div>`, { small: true });
     const ok = () => {
       const n = $('#tfN', m).value.trim(); let u = $('#tfU', m).value.trim();
@@ -254,11 +254,12 @@
     const meu = st.aba === 'minhas', base = fonte();
     const gs = todos().filter((g) => (meu ? base.some((f) => noGrupo(f, g.id)) : !g.minha));
     if (st.g && !gs.some((g) => g.id === st.g)) st.g = '';
+    const ehMod = document.documentElement.dataset.visual === 'modern';
     v.innerHTML = `${M.parceiroHTML()}
       <div class="tool-abas"><div class="seg" role="tablist" aria-label="Quais ferramentas mostrar"><button type="button" role="tab" aria-selected="${meu}" class="${meu ? 'on' : ''}" data-aba="minhas">${M.uiIc("estrela", "⭐")} Minhas ferramentas <span class="n">${T.filter((t) => !t.arq).length}</span></button><button type="button" role="tab" aria-selected="${!meu}" class="${meu ? '' : 'on'}" data-aba="rec">${M.uiIc("info", "💡")} Recomendadas <span class="n">${F.length}</span></button></div>
         <span class="grow"></span>${meu ? M.opcBtn('toolGroups', 'Meus grupos') : ''}<button class="btn sm" id="fNova" title="Incluir um site ou programa seu">${M.uiIc("novo", "＋")} Adicionar ferramenta</button></div>
-      ${base.length ? `<div class="hotbar" id="fG" data-lab="Grupo"><div class="slot ${!st.g ? 'on' : ''}" data-g="">${M.uiIc('tools', '🧰', { size: 16 })} Tudo <span class="n">${base.length}</span></div>${gs.map((g) => `<div class="slot ${st.g === g.id ? 'on' : ''}" data-g="${esc(g.id)}" style="--c:${g.cor}">${g.em} ${g.nome} <span class="n">${base.filter((f) => noGrupo(f, g.id)).length}</span></div>`).join('')}</div>
-      <div class="toolbar"><input class="search" id="fQ" type="search" aria-label="Buscar ferramenta" placeholder="Buscar ferramenta… (ex.: vídeo, Photoshop)" value="${esc(st.q)}" style="max-width:340px">
+      ${base.length ? `<div class="hotbar" id="fG" data-lab="Grupo"><div class="slot ${!st.g ? 'on' : ''}" data-g="">${M.uiIc('tools', '🧰', { size: 16 })} Tudo <span class="n">${base.length}</span></div>${gs.map((g) => `<div class="slot ${st.g === g.id ? 'on' : ''}" data-g="${esc(g.id)}" style="--c:${g.cor}">${ehMod ? '' : g.em + ' '}${g.nome} <span class="n">${base.filter((f) => noGrupo(f, g.id)).length}</span></div>`).join('')}</div>
+      <div class="toolbar"><input class="search" id="fQ" type="search" aria-label="Buscar ferramenta" placeholder="${ehMod ? 'Buscar ferramenta…' : 'Buscar ferramenta… (ex.: vídeo, Photoshop)'}" value="${esc(st.q)}" style="max-width:340px">
         <div class="seg" id="fFr" role="group" aria-label="Filtrar por preço"><button type="button" data-fr="" class="${!st.fr ? 'on' : ''}">Todas</button><button type="button" data-fr="todos" class="${st.fr === 'todos' ? 'on' : ''}" title="Tudo o que dá para usar sem pagar, mesmo com limite ou só para testar">${M.uiIc('etiqueta', '🆓', { size: 16 })} Dá para usar grátis</button><button type="button" data-fr="so" class="${st.fr === 'so' ? 'on' : ''}" title="Só as que são grátis de verdade: uso recorrente ou no seu PC">${M.uiIc('check', '🟢', { size: 16 })} Grátis de verdade</button></div>
         ${M.hint(meu ? 'As suas ferramentas: as que você adicionou e as recomendadas que salvou. Dá para editar e remover (o que sai vai para a Lixeira). O botão ⋯ de cada cartão tem mais ações: duplicar, arquivar e guardar o link na Biblioteca.' : 'Sugestões tiradas dos guias em PDF que vêm no MyLoot. “Salvar” copia a ferramenta para Minhas ferramentas, onde você pode editar. O botão ⋯ do cartão também guarda o link na sua Biblioteca. Preços e planos mudam sempre: confira no site oficial.')}
         <span class="grow"></span><small id="fCount" style="color:var(--faint);font-family:var(--mono)"></small></div>` : '<small id="fCount" hidden></small>'}

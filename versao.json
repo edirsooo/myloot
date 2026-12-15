@@ -1,14 +1,20 @@
 {
-  "versao": "3.4.1",
-  "data": "2026-12-06",
+  "versao": "3.5.0",
+  "data": "2026-12-15",
   "novidades": [
+    "Moderno em claro e escuro com resumo panorâmico, captura rápida e tarefas em destaque.",
+    "Biblioteca com filtros alinhados e prévias de PDF sob demanda.",
+    "Financeiro com cartões, faturas, baixas parciais e recuperação de rascunhos.",
+    "Correções na edição simultânea de clientes e no uso do teclado em fichas."
+  ],
+  "historico": {
+    "3.4.1": [
     "📐 Menu lateral rola em qualquer tela: em notebook, janela baixa ou com zoom, Configurações sempre aparece",
     "📱 Botão Menu na janela estreita abre de primeira e o Esc fecha; o painel de voz cabe na tela mesmo com zoom",
     "✨ Visual Moderno mais caprichado: anel da meta do dia com luz na cor do tema, números grandes e ícones de linha no lugar dos emojis",
     "🌗 Moderno claro e escuro com espaços, letras e quadros mais calmos nas telas do app",
     "🐾 O mascote não para mais em cima do botão Organizar Início"
   ],
-  "historico": {
     "3.4.0": [
     "🎙️ Voz ao vivo sem travar a tela: o mascote vira um controle pequeno no canto. Dá para navegar, minimizar ou deixar ele por cima das outras janelas, com silenciar, interromper, abrir a conversa e encerrar",
     "⚡ Ele começa a falar enquanto a resposta ainda chega. Escolha como entender a sua voz: neste computador (padrão, privado), pelo navegador (rápido e grátis) ou com a sua chave da OpenAI",

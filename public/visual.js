@@ -36,6 +36,17 @@
   }
 
   function navigation() {
+    const search = $('#btnSearch');
+    const wordmark = $('#side .brand b');
+    const atalho = search.querySelector('kbd');
+    if (atalho && /Mac|iPhone|iPad/.test(navigator.platform)) atalho.textContent = '⌘ K';
+    if (modern()) {
+      if (search.parentElement !== $('#side')) $('#side').insertBefore(search, $('#nav'));
+      wordmark.textContent = 'MyLoot';
+    } else {
+      if (search.parentElement === $('#side')) $('#btnUpd').before(search);
+      wordmark.textContent = 'MYLOOT';
+    }
     document.querySelectorAll('#nav [data-p], #bnav [data-b]').forEach((button) => {
       const id = button.dataset.p || button.dataset.b;
       icon(button.querySelector('span'), navIcons[id]);
@@ -56,6 +67,7 @@
     const picker = $('#modernLibView');
     if (!modern()) {
       if (picker) picker.remove();
+      $('#modernLibType')?.remove();
       views.querySelectorAll('[aria-pressed]').forEach((button) => button.removeAttribute('aria-pressed'));
       return;
     }
@@ -76,6 +88,22 @@
       $('#modernLibView')?.focus();
     };
     views.before(select);
+    const barra = $('#hotbar');
+    if (!barra) return;
+    const tipos = [...barra.querySelectorAll('[data-type]')];
+    const filtro = document.createElement('select');
+    filtro.id = 'modernLibType';
+    filtro.setAttribute('aria-label', 'Tipo de item');
+    for (const tipo of tipos) {
+      const nome = tipo.querySelector('.tipo-rotulo')?.textContent || 'Todos os tipos';
+      const total = tipo.querySelector('.n')?.textContent;
+      filtro.add(new Option(nome + ' (' + total + ')', tipo.dataset.type, false, tipo.classList.contains('on')));
+    }
+    filtro.onchange = () => {
+      tipos.find((tipo) => tipo.dataset.type === filtro.value)?.click();
+      $('#modernLibType')?.focus();
+    };
+    barra.prepend(filtro);
   }
 
   let appearanceControls;
@@ -129,6 +157,7 @@
     navigation();
     if (page !== 'cfg') appearanceControls = null;
     if (page === 'lib') library();
+    if (modern()) M.pet?.reposicionar?.(page);
   };
 
   const configuration = M.pages.cfg;

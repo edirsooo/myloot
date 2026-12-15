@@ -61,7 +61,11 @@ def medir(page, w, h, zoom, visual, tema):
     for aba in abas + ["backup"]:
         if aba == "backup":
             page.evaluate("M.go('cfg')")
-            page.locator('#cfgMenu button').filter(has_text='Dados e backup').click()
+            if page.locator('#cfgSeletor').is_visible():
+                page.locator('#cfgSeletor').select_option(label="Dados e backup")
+            else:
+                page.locator('#cfgMenu button').filter(has_text='Dados e backup').click()
+            assert "Dados e backup" in page.locator('.cfg-topo').inner_text()
         else:
             page.evaluate("p => M.go(p)", aba)
         if page.evaluate("""() => {

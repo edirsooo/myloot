@@ -6,11 +6,11 @@
 (function () {
   const { esc, $ } = M;
   // lista do banco: [singular, plural, gênero]
-  const COL = { items: ['item', 'itens', 'o'], tasks: ['tarefa', 'tarefas', 'a'], clients: ['cliente', 'clientes', 'o'], opps: ['oportunidade', 'oportunidades', 'a'], fin: ['lançamento', 'lançamentos', 'o'], habits: ['hábito', 'hábitos', 'o'], goals: ['meta', 'metas', 'a'], categories: ['coleção', 'coleções', 'a'], tools: ['ferramenta', 'ferramentas', 'a'], cliCols: ['coluna do funil', 'colunas do funil', 'a'], pastas: ['pasta', 'pastas', 'a'],
+  const COL = { items: ['item', 'itens', 'o'], tasks: ['tarefa', 'tarefas', 'a'], clients: ['cliente', 'clientes', 'o'], opps: ['oportunidade', 'oportunidades', 'a'], fin: ['lançamento', 'lançamentos', 'o'], cartoes: ['cartão', 'cartões', 'o'], habits: ['hábito', 'hábitos', 'o'], goals: ['meta', 'metas', 'a'], categories: ['coleção', 'coleções', 'a'], tools: ['ferramenta', 'ferramentas', 'a'], cliCols: ['coluna do funil', 'colunas do funil', 'a'], pastas: ['pasta', 'pastas', 'a'],
     itemStatus: ['status de item', 'status de item', 'o'], taskPrios: ['prioridade', 'prioridades', 'a'], finCats: ['categoria do financeiro', 'categorias do financeiro', 'a'],
     finFormas: ['forma de pagamento', 'formas de pagamento', 'a'], toolGroups: ['grupo de ferramentas', 'grupos de ferramentas', 'o'], homeWidgets: ['widget do Início', 'widgets do Início', 'o'], itemTypes: ['tipo de item', 'tipos de item', 'o'], taskLists: ['lista de tarefas', 'listas de tarefas', 'a'], cliCampos: ['campo do cliente', 'campos do cliente', 'o'], trash: ['', '', 'o'] };
-  const EM = { cliCols: '▥', pastas: '📁', itemStatus: '🏷️', taskPrios: '🚦', finCats: '🧾', finFormas: '💳', toolGroups: '🧰', homeWidgets: '🧩', itemTypes: '🧱', taskLists: '🗂️', cliCampos: '🪪', items: '📦', tasks: '✅', clients: '👥', opps: '💼', fin: '💰', habits: '🎯', goals: '🏆', categories: '🗂️', tools: '🧰' };
-  const LIX = { items: 'item', tasks: 'task', clients: 'client', opps: 'opp', fin: 'fin', habits: 'habit', goals: 'goal', tools: 'tool' }; // o que a Lixeira sabe guardar
+  const EM = { cliCols: '▥', pastas: '📁', itemStatus: '🏷️', taskPrios: '🚦', finCats: '🧾', finFormas: '💳', toolGroups: '🧰', homeWidgets: '🧩', itemTypes: '🧱', taskLists: '🗂️', cliCampos: '🪪', items: '📦', tasks: '✅', clients: '👥', opps: '💼', fin: '💰', cartoes: '💳', habits: '🎯', goals: '🏆', categories: '🗂️', tools: '🧰' };
+  const LIX = { items: 'item', tasks: 'task', clients: 'client', opps: 'opp', fin: 'fin', cartoes: 'cartao', habits: 'habit', goals: 'goal', tools: 'tool' }; // o que a Lixeira sabe guardar
   const FORA = ['_salvo', 'rascunho', 'rascunhosIlegiveis', '__proto__', '_new', '_novo', '_xp', 'updated', 'id'];
   const MAX = 200, CHAVE = 'myloot-historico-v2', DIAS = 30; // v2.21.0: fica no navegador por 30 dias (antes: só a aba aberta)
   const FICA = ['xpd']; // campos que o desfazer não mexe (o XP já ganho não volta, então a marca de "já pontuou" também fica)
@@ -93,7 +93,7 @@
     if ((r.k === 'goals' || r.k === 'tools' || r.k === 'items') && campos.includes('arq')) return ['📦', `${U} ${o.arq ? 'arquivad' : 'desarquivad'}${g}:${N}`];
     if (r.k === 'goals' && campos.includes('hist')) return ['🎯', `Avanço da meta:${N}`];
     if (r.k === 'tasks' && campos.includes('date') && campos.length <= 3 && !campos.includes('text')) return ['🗓️', `Tarefa mudou de dia:${N}`];
-    if (r.k === 'fin' && campos.includes('pago')) return ['💰', (o.pago ? 'Lançamento marcado como pago:' : 'Lançamento voltou para “a pagar”:') + N];
+    if (r.k === 'fin' && (campos.includes('pago') || campos.includes('baixas'))) return ['💰', (o.pago ? 'Lançamento quitado:' : Array.isArray(o.baixas) && o.baixas.length ? 'Baixa parcial registrada:' : 'Lançamento voltou para “a pagar”:') + N];
     return ['✏️', `${U} alterad${g}:${N}`];
   }
 

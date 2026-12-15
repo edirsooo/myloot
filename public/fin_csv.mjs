@@ -50,14 +50,19 @@ export function parseCSV(txt, sep) {
 }
 
 const ALIASES = {
+  escopo: ['escopo', 'scope', 'area', 'vida', 'perfil'],
   data: ['data', 'data do lancamento', 'data de lancamento', 'data da transacao', 'data movimento', 'vencimento', 'date', 'posting date', 'transaction date'],
   desc: ['descricao', 'historico', 'detalhe', 'descricao da transacao', 'memo', 'description', 'titulo', 'title', 'nome'],
   valor: ['valor', 'valor (r$)', 'valor da transacao', 'amount', 'montante', 'value'],
   tipo: ['tipo', 'tipo de lancamento', 'tipo de transacao', 'type', 'credit/debit'],
   cat: ['categoria', 'category'],
+  client: ['cliente', 'client', 'cli'],
   forma: ['forma', 'forma de pagamento', 'payment method'],
+  realizado: ['realizado', 'pago parcial', 'valor pago'],
   pago: ['situacao', 'status', 'pago', 'paid'],
   pagoEm: ['pago em', 'data de pagamento', 'paid at'],
+  parc: ['parcela', 'parcelas', 'parc', 'installment'],
+  obs: ['observacao', 'observacoes', 'obs', 'notas', 'notes'],
 };
 
 export function mapearColunas(headers) {
@@ -94,58 +99,171 @@ function tipoDe(v, cents) {
   return cents < 0 ? 'saida' : 'entrada';
 }
 
-const assinatura = (f, norm) => JSON.stringify([f.data, f.tipo, Math.round(f.valor * 100), normalizar(norm(f.desc))]);
+export function lerEscopo(v, padrao = 'empresa') {
+  const n = normalizar(v);
+  if (!n) return padrao === 'pessoal' ? 'pessoal' : 'empresa';
+  if (['empresa', 'pj', 'trabalho', 'freela', 'negocio'].includes(n)) return 'empresa';
+  if (['pessoal', 'casa', 'pf', 'particular'].includes(n)) return 'pessoal';
+  return '';
+}
 
-export function prepararImportacao(rows, map, existentes, valemSet, norm = normalizar, largura = Infinity) {
-  const chaveDuplicado = (f) => assinatura(f, norm) + ':' + Boolean(f.pago);
+const escopoF = (f) => (f && f.escopo === 'pessoal' ? 'pessoal' : 'empresa');
+
+function realizadoCents(f) {
+  if (!f || f.dispensado) return 0;
+  if (Array.isArray(f.baixas)) return f.baixas.reduce((s, b) => s + Math.max(0, Math.round(Number(b?.centavos) || 0)), 0);
+  return f.pago ? Math.max(0, Math.round((Number(f.valor) || 0) * 100)) : 0;
+}
+
+function faltaCents(f) {
+  if (!f || f.dispensado || (f.cartaoId && !f.faturaCartaoId)) return 0;
+  return Math.max(0, Math.round((Number(f.valor) || 0) * 100) - realizadoCents(f));
+}
+
+function quitadoF(f) {
+  if (!f || f.dispensado || (f.cartaoId && !f.faturaCartaoId)) return false;
+  const prev = Math.max(0, Math.round((Number(f.valor) || 0) * 100));
+  if (Array.isArray(f.baixas)) return prev > 0 && realizadoCents(f) >= prev;
+  return !!f.pago;
+}
+
+function resolverCliente(campo, clientes) {
+  const bruto = String(campo ?? '').trim();
+  if (!bruto || !Array.isArray(clientes) || !clientes.length) return '';
+  const porId = clientes.find((c) => c && c.id === bruto);
+  if (porId) return porId.id;
+  const n = normalizar(bruto);
+  const matches = clientes.filter((c) => c && normalizar(c.nome) === n);
+  return matches.length === 1 ? matches[0].id : '';
+}
+
+const assinatura = (f, norm, comExtra = false) => {
+  const base = [escopoF(f), f.data, f.tipo, Math.round(f.valor * 100), normalizar(norm(f.desc))];
+  if (comExtra) { base.push(f.client || '', normalizar(f.parc || '')); }
+  return JSON.stringify(base);
+};
+
+export function prepararImportacao(rows, map, existentes, valemSet, norm = normalizar, largura = Infinity, opts = {}) {
+  const escopoPadrao = opts.escopoPadrao === 'pessoal' ? 'pessoal' : 'empresa';
+  const clientes = Array.isArray(opts.clientes) ? opts.clientes : [];
+  const validos = (Array.isArray(existentes) ? existentes : []).filter((f) => f && (!valemSet || valemSet.has(f.id)));
+  const usaExtra = (map.client != null && map.client >= 0) || (map.parc != null && map.parc >= 0);
+
+  const chaveDuplicado = (f, comExtra) => assinatura(f, norm, comExtra) + ':' + Boolean(f.pago) + ':' + Boolean(f.dispensado) + ':' + (f.realizadoCents ?? realizadoCents(f));
   const duplicados = new Map(), usados = new Set();
-  for (const f of existentes) {
-    const chave = chaveDuplicado(f);
-    if (!duplicados.has(chave)) duplicados.set(chave, []);
-    duplicados.get(chave).push(f);
+  for (const f of validos) {
+    const ch = chaveDuplicado({ ...f, realizadoCents: realizadoCents(f) }, usaExtra);
+    if (!duplicados.has(ch)) duplicados.set(ch, []);
+    duplicados.get(ch).push(f);
   }
-  const abertos = new Map();
-  for (const f of existentes) {
-    if (f.pago || !valemSet.has(f.id) || !dataISO(f.data)) continue;
-    const chave = f.tipo + ':' + Math.round(f.valor * 100);
-    if (!abertos.has(chave)) abertos.set(chave, []);
-    abertos.get(chave).push(f);
+  const abertosPorEscopo = new Map();
+  for (const f of validos) {
+    if (quitadoF(f) || f.dispensado || (f.cartaoId && !f.faturaCartaoId) || !dataISO(f.data)) continue;
+    const falta = faltaCents(f);
+    if (falta <= 0) continue;
+    const ch = escopoF(f) + ':' + f.tipo;
+    if (!abertosPorEscopo.has(ch)) abertosPorEscopo.set(ch, []);
+    abertosPorEscopo.get(ch).push(f);
   }
+
+  const clienteBate = (it, f) => {
+    if (!it.clientRaw) return true;
+    if (!f.client) return true;
+    return !!it.client && f.client === it.client;
+  };
+
   let ignoradas = 0;
   const itens = rows.map((row, i) => {
-    const le = (k) => String(row[map[k]] ?? '').trim();
+    const le = (k) => (map[k] != null && map[k] >= 0 ? String(row[map[k]] ?? '').trim() : '');
+    const escopo = lerEscopo(le('escopo'), escopoPadrao);
     const data = dataISO(le('data')), cents = centavos(le('valor'));
-    if (row.length > largura || !data || !Number.isSafeInteger(cents)) {
+    if (row.length > largura || !escopo || !data || !Number.isSafeInteger(cents)) {
       ignoradas++;
-      const erro = row.length > largura ? 'Mais colunas que no cabeçalho' : !data ? 'Data inválida' : 'Valor inválido';
+      const erro = row.length > largura ? 'Mais colunas que no cabeçalho'
+        : !escopo ? 'Escopo desconhecido'
+        : !data ? 'Data inválida'
+        : 'Valor inválido';
       return { linha: i + 2, classificacao: 'invalida', acao: 'pular', erro, campos: row };
     }
     const tipo = tipoDe(le('tipo'), cents);
     const situacao = normalizar(le('pago'));
-    const pago = ['recebido', 'pago', 'sim', 'true', '1', 'quitado', 'paid'].includes(situacao) || (map.pago < 0 || map.pago == null);
-    const f = { data, tipo, valor: Math.abs(cents) / 100, desc: le('desc'), cat: le('cat'), forma: le('forma'), pago, pagoEm: pago ? dataISO(le('pagoEm')) || data : '' };
-    const identico = duplicados.get(chaveDuplicado(f))?.pop();
-    if (identico) usados.add(identico.id);
-    return { ...f, linha: i + 2, classificacao: identico ? 'duplicado' : 'novo', acao: identico ? 'pular' : 'criar', alvoId: '', candidatos: [] };
+    const dispensado = situacao === 'dispensado';
+    const pago = !dispensado && (['recebido', 'pago', 'sim', 'true', '1', 'quitado', 'paid'].includes(situacao) || (map.pago < 0 || map.pago == null));
+    const realLido = map.realizado != null && map.realizado >= 0 ? centavos(le('realizado')) : NaN;
+    const realizadoCentsVal = dispensado ? 0
+      : pago ? Math.abs(cents)
+      : (Number.isSafeInteger(realLido) && realLido > 0 ? Math.abs(realLido) : 0);
+    if (situacao.startsWith('outra versao')) {
+      ignoradas++;
+      return { linha: i + 2, classificacao: 'invalida', acao: 'pular', erro: 'Linha de versão alternativa exportada', campos: row };
+    }
+    const clientRaw = le('client');
+    const client = resolverCliente(clientRaw, clientes);
+    const pagoEmData = dataISO(le('pagoEm'));
+    const f = {
+      escopo,
+      data,
+      tipo,
+      valor: Math.abs(cents) / 100,
+      desc: le('desc'),
+      cat: le('cat'),
+      forma: le('forma'),
+      client,
+      clientRaw,
+      parc: le('parc'),
+      obs: le('obs'),
+      dispensado,
+      pago,
+      realizadoCents: realizadoCentsVal,
+      pagoEm: pago ? (pagoEmData || data) : (realizadoCentsVal > 0 ? (pagoEmData || data) : ''),
+    };
+    const identico = duplicados.get(chaveDuplicado(f, usaExtra))?.pop();
+    const baixaDup = !identico && pago ? validos.find((x) =>
+      !usados.has(x.id) && escopoF(x) === escopo && x.tipo === tipo && clienteBate(f, x) &&
+      Array.isArray(x.baixas) && x.baixas.some((b) => b.data === (f.pagoEm || f.data) && b.centavos === Math.abs(cents)) &&
+      normalizar(norm(x.desc)) === normalizar(norm(f.desc))
+    ) : null;
+    const dup = identico || baixaDup;
+    if (dup) usados.add(dup.id);
+    return { ...f, linha: i + 2, classificacao: dup ? 'duplicado' : 'novo', acao: dup ? 'pular' : 'criar', alvoId: '', candidatos: [] };
   });
 
-  // Reserva primeiro as correspondências exatas, inclusive as contas ainda em aberto da própria planilha.
+  // Reserva primeiro as correspondências exatas dentro do mesmo escopo, inclusive baixas parciais.
   for (const it of itens) {
-    if (!it.pago || it.classificacao === 'duplicado') continue;
-    const chave = assinatura(it, norm);
-    it.candidatos = (abertos.get(it.tipo + ':' + Math.round(it.valor * 100)) || [])
-      .map((f) => ({ f, dias: Math.abs(Date.parse(f.data) - Date.parse(it.data)) / 86400000,
-        igual: assinatura(f, norm) === chave }))
-      .filter(({ dias }) => dias <= 3)
-      .sort((a, b) => Number(b.igual) - Number(a.igual) || a.dias - b.dias)
+    if (!it.pago || it.dispensado || it.classificacao === 'duplicado') continue;
+    const cents = Math.round(it.valor * 100);
+    if (cents <= 0) continue;
+    const chave = assinatura(it, norm, false);
+    it.candidatos = (abertosPorEscopo.get(it.escopo + ':' + it.tipo) || [])
+      .filter((f) => clienteBate(it, f))
+      .map((f) => {
+        const falta = faltaCents(f);
+        const dias = Math.abs(Date.parse(f.data) - Date.parse(it.data)) / 86400000;
+        const exatoSaldo = falta === cents;
+        const igualDesc = normalizar(norm(f.desc)) === normalizar(norm(it.desc));
+        const igualAssin = assinatura(f, norm, false) === chave;
+        return { f, dias, falta, exatoSaldo, igualDesc, igualAssin };
+      })
+      .filter(({ dias, falta }) => dias <= 3 && cents <= falta)
+      .sort((a, b) =>
+        Number(b.igualAssin) - Number(a.igualAssin)
+        || Number(b.exatoSaldo) - Number(a.exatoSaldo)
+        || Number(b.igualDesc) - Number(a.igualDesc)
+        || a.dias - b.dias
+      )
       .map(({ f }) => f);
   }
+
   const pagosNovos = itens.filter((it) => it.candidatos?.length);
-  // Uma sugestão aproximada não pode tomar a conta que bate com outra linha.
   for (const exato of [true, false]) {
     for (const it of pagosNovos) {
       if (it.alvoId) continue;
-      const alvo = it.candidatos.find((f) => !usados.has(f.id) && (!exato || assinatura(f, norm) === assinatura(it, norm)));
+      const cents = Math.round(it.valor * 100);
+      const livres = it.candidatos.filter((f) => !usados.has(f.id));
+      if (!livres.length) continue;
+      const alvo = exato
+        ? livres.find((f) => assinatura(f, norm, false) === assinatura(it, norm, false) || (faltaCents(f) === cents && normalizar(norm(f.desc)) === normalizar(norm(it.desc))))
+        : (livres.length === 1 || faltaCents(livres[0]) === cents ? livres[0] : null);
       if (!alvo) continue;
       usados.add(alvo.id);
       Object.assign(it, { classificacao: 'conciliar', acao: 'baixar', alvoId: alvo.id });

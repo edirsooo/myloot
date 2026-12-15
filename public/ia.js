@@ -65,7 +65,7 @@
     const achadas = M.IAS.filter((i) => s[i.id] && s[i.id].ok);
     const linhas = M.IAS.map((i) => {
       const ok = s[i.id] && s[i.id].ok;
-      return `<div class="cfg-row"><span class="l">${i.em} <span style="font-weight:700">${i.nome}</span><br><small style="color:var(--dim)">${ok ? '● encontrado' + (s[i.id].versao ? ' (v' + esc(s[i.id].versao) + ')' : '') + ' · ' + i.dica : '○ não encontrado neste computador' + comoLink(i.id)}</small></span>${ok ? M.sw('ia_' + i.id, ligada(i.id)) : ''}</div>`;
+      return `<div class="cfg-row"><span class="l">${M.uiIc('ia', i.em)} <span style="font-weight:700">${i.nome}</span><br><small style="color:var(--dim)">${ok ? '● encontrado' + (s[i.id].versao ? ' (v' + esc(s[i.id].versao) + ')' : '') + ' · ' + i.dica : '○ não encontrado neste computador' + comoLink(i.id)}</small></span>${ok ? M.sw('ia_' + i.id, ligada(i.id)) : ''}</div>`;
     }).join('');
     const B = (t) => `<span style="font-weight:700">${t}</span>`;
     const lista = achadas.map((i) => B(i.nome));
@@ -93,7 +93,7 @@
 
   // ----- seção nas Configurações -----
   M.iaSection = () => `<section class="stat"><div class="cfg-h">🤖 IA (Claude, Codex e Gemini)</div>
-    ${M.IAS.map((i) => `<div class="cfg-row"><span class="l">${i.em} ${i.nome} ${M.hint(i.dica + ' Precisa estar instalado e logado.')}<br><small id="iaSt_${i.id}" style="font:700 12px var(--mono);color:var(--faint)">…</small></span>${M.sw('iaOn_' + i.id, ligada(i.id))}</div>`).join('')}
+    ${M.IAS.map((i) => `<div class="cfg-row"><span class="l">${M.uiIc('ia', i.em)} ${i.nome} ${M.hint(i.dica + ' Precisa estar instalado e logado.')}<br><small id="iaSt_${i.id}" style="font:700 12px var(--mono);color:var(--faint)">…</small></span>${M.sw('iaOn_' + i.id, ligada(i.id))}</div>`).join('')}
     <small id="iaAgv" hidden style="color:var(--dim);display:block;margin:2px 0 6px"></small>
     <div class="cfg-row"><span class="l">Qual usar ${M.hint('Automático: usa o Claude Code; se não tiver, o Codex; depois o Gemini CLI; se não tiver nenhum, a primeira chave de API guardada. Dentro do item também dá para escolher na hora.')}</span><select id="aiVia" style="width:auto"><option value="auto">Automático</option>${M.IAS.map((i) => `<option value="${i.id}">${i.nome}</option>`).join('')}${M.IA_CHAVES.map((c) => `<option value="${c.id}">${c.nome}</option>`).join('')}</select></div>
     <div class="cfg-row"><span class="l">Chaves de API (opcional) ${M.hint('Para quem não tem nenhuma das IAs acima instalada. As versões de conversa (Claude.ai, ChatGPT, Gemini) não deixam outros programas usar a assinatura; a chave de API deixa. Fica só neste computador, em data/segredos.json, fora do backup e do Drive.')}</span><select id="aiQual" style="width:auto">${M.IA_CHAVES.map((c) => `<option value="${c.qual}">${c.curto}</option>`).join('')}</select></div>
@@ -117,7 +117,7 @@
     const pinta = (r) => {
       ult = r; aiSt();
       const ag = $('#iaAgv');
-      if (ag) { ag.hidden = !(r.antigravity && !(r.gemini && r.gemini.ok)); ag.innerHTML = '🪐 Vi o Antigravity aqui. Ele não aceita pedidos de outros programas, mas o Gemini CLI entra com a mesma conta Google e funciona no MyLoot' + comoLink('gemini') + '.'; ligaComo(ag); }
+      if (ag) { ag.hidden = !(r.antigravity && !(r.gemini && r.gemini.ok)); ag.innerHTML = M.uiIc('info', '🪐') + ' Vi o Antigravity aqui. Ele não aceita pedidos de outros programas, mas o Gemini CLI entra com a mesma conta Google e funciona no MyLoot' + comoLink('gemini') + '.'; ligaComo(ag); }
       M.IAS.forEach((i) => {
         const e = $('#iaSt_' + i.id); if (!e) return; const ok = r[i.id] && r[i.id].ok;
         if (ok) e.textContent = '● encontrado' + (r[i.id].versao ? ' (v' + r[i.id].versao + ')' : '');

@@ -4,6 +4,7 @@
 // A abertura de boas-vindas toca na primeira vez e uma vez depois de cada atualização (settings.petAbertura); a escolha do mascote abre só na primeira vez (settings.petVisto).
 (function () {
   const q = (s) => document.querySelector(s);
+  const ehModerno = () => document.documentElement.dataset.visual === 'modern';
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const { TIPOS, CORES, generoOriginal, classico, NOVOS, novoDe, medida: medidas, modelo, caixa, ordena, apoio, KX } = window.PetModelos;
   const guardado = () => Object.assign({ on: true, tipo: 'claude', nome: '', tam: 1 }, (M.db && M.db.settings.pet) || {});
@@ -73,12 +74,17 @@
     let x = P.x;
     let y = P.y - P.salto;
     const agora = performance.now();
-    if (agora - orgT > 250) { orgT = agora; const b = document.getElementById('hOrg'); orgR = b && b.offsetParent ? b.getBoundingClientRect() : null; }
-    if (orgR && !seg) {
+    if (agora - orgT > 250) {
+      orgT = agora;
+      const barreira = ehModerno() ? document.getElementById('hud') : document.getElementById('hOrg');
+      orgR = barreira && barreira.offsetParent ? barreira.getBoundingClientRect() : null;
+    }
+    if (orgR && !seg && P.surf?.k !== 'barra') {
       const r = orgR;
       const margem = meia() + 8;
       if (y > r.top && y - alt() < r.bottom && x > r.left - margem && x < r.right + margem) {
-        if (r.left >= margem * 2) x = r.left - margem;
+        if (ehModerno()) y = r.bottom + alt() + 8;
+        else if (r.left >= margem * 2) x = r.left - margem;
         else if (innerWidth - r.right >= margem * 2) x = r.right + margem;
         else y = r.bottom + alt() + 8;
       }
@@ -114,7 +120,7 @@
 
   // ----- onde ele pode pisar: a borda de cima dos quadros, o fundo de dentro dos quadros grandes e o chão -----
   const SEL = '#view .card, #view .panel, #view .hero, #view .qc, #view .task, #view .stat, #view .cnx, #view .quest, #nav button, #btnNew, '
-    + '#view .ia-compor, #view .ia-msg, #view .ia-item, #view .ia-pede, #view .ia-permissoes, #view .ia-cartao, #view .ia-topo, #view .vd-pasta, #view .vd-detalhe, #view .vd-cartao';
+    + '#view .dia, #view .ia-compor, #view .ia-msg, #view .ia-item, #view .ia-pede, #view .ia-permissoes, #view .ia-cartao, #view .ia-topo, #view .vd-pasta, #view .vd-detalhe, #view .vd-cartao';
   const ROLOS = '.ia-rolo, .vd-rolo, .ia-lista, .vd-lista';
   const PULAVEL = '.panel,.hero,.qc,.stat,.card,.ia-compor,.ia-msg,.ia-item,.ia-cartao,.vd-pasta,.vd-detalhe,.vd-cartao';
   const SELM = '#overlay .modal';      // com janela aberta ele fica na beirada dela ou no chão, nunca por cima do conteúdo
@@ -147,7 +153,7 @@
     const w = meia() * 0.8, h = alt(), r = { l: x - w, r: x + w, t: y - h * 0.92, b: y - 3 }, vistos = new Set();
     for (const px of [r.l, x, r.r]) for (const py of [r.t, (r.t + r.b) / 2, r.b]) {
       const e = document.elementsFromPoint(px, py).find((n) => !el.contains(n)); if (!e || vistos.has(e)) continue; vistos.add(e);
-      if (e.matches('button,input,textarea,select,a,img,video,canvas:not(#fx),label,summary,[contenteditable="true"],[role=button]')) return true;
+      if (e.closest('button,input,textarea,select,a,img,video,canvas:not(#fx),label,summary,[contenteditable="true"],[role=button],[role=tab]')) return true;
       for (const n of e.childNodes) {
         if (n.nodeType !== 3 || !n.data.trim()) continue;
         const g = document.createRange(); g.selectNodeContents(n);
@@ -170,7 +176,11 @@
       const rolo = modal ? null : e.closest(ROLOS), cl = rolo ? rolo.getBoundingClientRect() : !modal && vr && view.contains(e) ? vr : { top: 0, bottom: ch, left: 0, right: vw };
       if (e.matches('.ia-compor')) { const d = degrau(); if (d) out.push(d); return; }
       const l = Math.max(r.left, cl.left, 0), d = Math.min(r.right, cl.right, vw), fim = Math.min(cl.bottom, ch) - 6; if (d - l < 40) return;
-      if (r.top > cl.top + 8 && r.top < fim) out.push({ el: e, k: 'topo', l, r: d, y: r.top });
+      if (e.matches('.dia')) {
+        if (r.bottom < fim && r.bottom > cl.top + a) out.push({ el: e, k: 'dentro', l: l + 4, r: d - 4, y: r.bottom - 3 });
+        return;
+      }
+      if (r.top > cl.top + (ehModerno() ? a + 8 : 8) && r.top < fim) out.push({ el: e, k: 'topo', l, r: d, y: r.top });
       const y2 = r.bottom - 3;
       if (e.matches('.panel,.hero,.stat,.card,.cnx,.ia-cartao,.vd-pasta') && r.height > a + 16 && y2 > cl.top + a && y2 < fim) out.push({ el: e, k: 'dentro', l: l + 4, r: d - 4, y: y2 });
     });
@@ -178,7 +188,22 @@
     return out;
   }
   const mesma = (a, b) => !!a && !!b && a.el === b.el && a.k === b.k && (a.k !== 'chao' || Math.abs(a.l - b.l) < 4);
+  function apoioBarra() {
+    const espaco = q('#hud .hud-grow');
+    if (!espaco || !ehModerno()) return null;
+    const livre = espaco.getBoundingClientRect(), barra = espaco.parentElement.getBoundingClientRect();
+    const margem = livre.width > 150 ? 24 : 6;
+    if (livre.width < 2 * (meia() + margem) || barra.height < alt() + 6) return null;
+    return { el: espaco, k: 'barra', l: livre.left + margem, r: livre.right - margem, y: barra.bottom - 2 };
+  }
   function atualiza(s) {
+    if (s.k === 'barra') {
+      const apoio = apoioBarra();
+      if (!apoio) return false;
+      Object.assign(s, apoio);
+      P.x = lim(P.x, s.l + meia(), s.r - meia());
+      return true;
+    }
     if (s.k === 'chao') {
       const L = chaos(), m = meia() * 0.4, x = P.pulo ? P.pulo.x1 : P.x;
       const c = L.find((o) => x >= o.l - 2 && x <= o.r + m); if (!c) return false;
@@ -308,7 +333,7 @@
     P.tm -= dt; if (P.tm > 0) return;
     if (now - ultAcao > 90000) { P.modo = 'dorme'; return; }
     if (calmo) { P.modo = 'parado'; P.tm = 5; return; }
-    if (foco() || !document.hasFocus()) { P.modo = 'senta'; P.tm = 6; return; }
+    if (s.k === 'barra' || foco() || !document.hasFocus()) { P.modo = 'senta'; P.tm = 6; return; }
     const z = Math.random();
     // na IA ele atravessa por cima da caixa: do chão sobe nela e, do outro lado, desce
     const dg = degrau(), pe = dg && (s.k === 'chao' || (s.el === dg.el));
@@ -483,10 +508,15 @@
     monta(); if (el.hidden) el.hidden = false; mede();
     if (!ligado) {
       ligado = true; P.x = Math.max(70, innerWidth - 120); P.y = alt() + 10; P.vx = P.vy = 0; P.modo = 'cai'; P.surf = null; P.dir = -1; P.tonto = 0; P.festa = 0;
+      if (ehModerno()) requestAnimationFrame(() => {
+        const paisagem = q('.dia-paisagem')?.getBoundingClientRect();
+        if (paisagem && P.modo === 'cai' && !seg) P.x = paisagem.right - meia() - 20;
+      });
       ult = performance.now(); ultAcao = ult; desperta(600);
-      setTimeout(() => diz(c.nome ? `Oi! Eu sou ${c.nome}!` : 'Oi!'), 900);
+      setTimeout(() => { if (ligado && !ehModerno()) diz(c.nome ? `Oi! Eu sou ${c.nome}!` : 'Oi!'); }, 900);
     }
   }
+  document.addEventListener('myloot:appearance', () => aplica());
   function muda(patch) { M.db.settings.pet = Object.assign(guardado(), patch); M.save(); aplica(); }
   function retrato(c, k, a, t, g = generoOriginal(k), cor = '', v = '') {
     const x = c.getContext('2d'), u = Math.min(c.width / 28, c.height / (medidas(k, g, v).topo + 6.6)), p = pose(a || 'parado', t || 1); p.lx = p.ly = 0; if (!a) p.olho = 'aberto';
@@ -509,7 +539,7 @@
           <div class="cfg-row"><span class="l">Tamanho</span><div class="seg" id="petTam">${[[0.8, 'P'], [1, 'M'], [1.35, 'G']].map(([v, n]) => `<button data-t="${v}" class="${(+c.tam || 1) === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
           <div class="cfg-row"><label class="l" for="petCor">Cor do detalhe</label><select id="petCor">${CORES.map(([v, n]) => `<option value="${v}"${c.cor === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
           <small class="pet-dica">Clique nele para fazer carinho. Segure para levantar, balance e solte em cima de uma tarefa ou de um quadro. Segure o botão do mouse em outro lugar e ele corre atrás. Com o botão direito você troca ou guarda.</small>
-          ${semAbertura ? '' : '<button type="button" class="btn ghost sm" id="petOla" style="margin-top:10px">▶ Ver a abertura dos mascotes</button>'}
+          ${semAbertura || calmo ? '' : '<button type="button" class="btn ghost sm" id="petOla" style="margin-top:10px">' + M.uiIc('play', '▶') + ' Ver a abertura dos mascotes</button>'}
         </div>`;
   }
   function cfgBind() {
@@ -610,7 +640,7 @@
   function intro() {
     return introP || (introP = (async () => {
       const st = M.db.settings, v = await pegaVersao();
-      if (emTeste() || (st.petVisto && (!v || st.petAbertura === v))) return false;
+      if (ehModerno() || emTeste() || (st.petVisto && (!v || st.petAbertura === v))) return false;
       if ((M.modalOpen && M.modalOpen()) || q('.pet-ola')) return false;         // fica para a próxima entrada
       await new Promise((r) => abertura(r));
       if (v) { st.petAbertura = v; M.save(); }
@@ -629,7 +659,7 @@
     };
     setTimeout(async () => {
       try { await intro(); } catch (_) {}
-      if (M.db.settings.petVisto || emTeste()) return fim();
+      if (ehModerno() || M.db.settings.petVisto || emTeste()) return fim();
       espera();
     }, 1500);
   }
@@ -638,8 +668,9 @@
   // a logo do menu (cubinho + MYLOOT) é o botão da intro: toca a abertura de novo e volta para o Início
   const marca = q('#side .brand');
   if (marca) {
-    marca.setAttribute('role', 'button'); marca.tabIndex = 0; marca.title = 'Ver a abertura do MyLoot';
+    marca.setAttribute('role', 'button'); marca.tabIndex = 0; marca.title = 'Ir para o Início';
     const intro = () => {
+      if (ehModerno()) { document.body.classList.remove('menu'); if (M.go) M.go('home'); return; }
       if (q('.pet-ola') || (M.modalOpen && M.modalOpen())) return;
       abertura(() => { document.body.classList.remove('menu'); if (M.go) M.go('home'); });
     };
@@ -663,5 +694,31 @@
   // durante a conversa por voz o mascote vira o controle flutuante (voz-vivo.js): o daqui se recolhe e volta no fim
   const naVoz = (on) => { guardado2 = !!on; if (el) el.classList.toggle('na-voz', guardado2); if (guardado2) solta(); else { ult = performance.now(); desperta(300); } };
   const figura = (c, a, t) => { const k = cfg(); retrato(c, k.tipo, a, t, k.gen, k.cor || '', k.v); };
-  M.pet = { TIPOS, aplica, diz, festa, cfgHTML, cfgBind, retrato, abertura, estado: P, naVoz, figura, ligado: () => ligado };
+  let ultimaPagina;
+  function reposicionar(pagina) {
+    if (pagina === ultimaPagina && P.surf?.el?.isConnected) return;
+    ultimaPagina = pagina;
+    if (!ligado || seg || guardado2) return;
+    requestAnimationFrame(() => {
+      if (!ligado || seg || !ehModerno() || M.modalOpen() || pagina !== M.ui.page) return;
+      P.olhou = P.pousou = -1e9;
+      const paisagem = pagina === 'home' && superficies().find((local) => local.el?.matches('.dia'));
+      const apoio = paisagem || apoioBarra();
+      const direita = apoio && Math.max((apoio.l + apoio.r) / 2, apoio.r - meia() - 14);
+      if (apoio && direita > apoio.l + meia() && !cobre(direita, apoio.y)) {
+        P.x = direita;
+        pousa(apoio, true);
+      } else {
+        for (const local of [...chaos(), ...superficies()]) {
+          const ponto = livre(local);
+          if (ponto == null) continue;
+          P.x = ponto;
+          pousa(local, true);
+          break;
+        }
+      }
+      desperta(180);
+    });
+  }
+  M.pet = { TIPOS, aplica, reposicionar, diz, festa, cfgHTML, cfgBind, retrato, abertura, estado: P, naVoz, figura, ligado: () => ligado };
 })();

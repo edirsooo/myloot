@@ -71,6 +71,6 @@
   };
 
   M.suporteSection = () => `<section class="stat"><div class="cfg-h">🐞 Ajuda e problemas</div>
-    <div class="cfg-row"><span class="l">Achou um erro ou tem uma ideia? ${M.hint('Abre uma janela para você contar o que aconteceu. A versão e os últimos erros vão junto, para eu conseguir corrigir.')}</span><button class="btn ghost sm" id="cBug" style="flex:none">🐞 Reportar um problema</button></div></section>`;
+    <div class="cfg-row"><span class="l">Achou um erro ou tem uma ideia? ${M.hint('Abre uma janela para você contar o que aconteceu. A versão e os últimos erros vão junto, para eu conseguir corrigir.')}</span><button class="btn ghost sm" id="cBug" style="flex:none">${M.uiIc('bug', '🐞')} Reportar um problema</button></div></section>`;
   M.suporteBind = () => { const b = $('#cBug'); if (b) b.onclick = M.reportar; };
 })();

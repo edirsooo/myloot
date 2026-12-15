@@ -105,6 +105,79 @@
     if (Array.isArray(lo.attachments)) soma(lo.attachments, doOutro('attachments'));
     for (const f of ['_salvo', 'rascunho']) { const d = typeof lo[f] === 'string' ? abre(lo[f]) : null; if (d && Array.isArray(d.attachments) && soma(d.attachments, doOutro(f))) lo[f] = J(d); }
   }
+  function somarBaixas(lo, antes, bo, so) {
+    if (!lo || typeof lo !== 'object') return;
+    const fc = typeof FIN_CALC !== 'undefined' ? FIN_CALC : null;
+    const delSet = new Set([
+      ...(Array.isArray(bo?.baixasDel) ? bo.baixasDel : []),
+      ...(Array.isArray(antes?.baixasDel) ? antes.baixasDel : []),
+      ...(Array.isArray(so?.baixasDel) ? so.baixasDel : []),
+    ].filter((x) => typeof x === 'string' && x));
+    const temArr = (o) => !!(o && Array.isArray(o.baixas));
+    const lTem = temArr(antes), sTem = temArr(so);
+    if (!lTem && !sTem) {
+      if (delSet.size) lo.baixasDel = [...delSet].sort().slice(-100);
+      return;
+    }
+    if (!lTem && sTem && (!bo || !!antes?.pago === !!bo.pago)) {
+      if (delSet.size) lo.baixasDel = [...delSet].sort().slice(-100);
+      if (fc) fc.recalcularPago(lo);
+      return;
+    }
+    if (lTem && !sTem && (!bo || !!so?.pago === !!bo.pago)) {
+      if (delSet.size) lo.baixasDel = [...delSet].sort().slice(-100);
+      if (fc) fc.recalcularPago(lo);
+      return;
+    }
+    const leg = (o) => {
+      if (!o) return [];
+      if (Array.isArray(o.baixas)) return o.baixas;
+      if (!o.pago || o.dispensado) return [];
+      const c = Math.max(0, Math.round((Number(o.valor) || 0) * 100));
+      return c > 0 ? [{ id: 'legado-' + (o.id || lo.id), data: o.pagoEm || o.data || '', centavos: c }] : [];
+    };
+    const bArr = temArr(bo) ? bo.baixas : (lTem && sTem ? leg(bo) : []);
+    const lArr = lTem ? antes.baixas : leg(antes);
+    const sArr = sTem ? so.baixas : leg(so);
+    const mapear = (arr) => new Map((arr || []).filter((x) => x && x.id).map((x) => [String(x.id), x]));
+    const bm = mapear(bArr), lm = mapear(lArr), sm = mapear(sArr);
+    for (const id of bm.keys()) {
+      if (!lm.has(id) || !sm.has(id)) delSet.add(id);
+    }
+    const out = [], vistos = new Set();
+    const copia = (x) => ({ id: String(x.id), data: String(x.data || ''), centavos: Math.max(0, Math.round(Number(x.centavos) || 0)) });
+    for (const [id, lx] of lm) {
+      if (delSet.has(id) || vistos.has(id)) continue;
+      const bx = bm.get(id), sx = sm.get(id);
+      if (bx && sx && J(lx) === J(bx) && J(sx) !== J(bx)) out.push(copia(sx));
+      else out.push(copia(lx));
+      vistos.add(id);
+    }
+    for (const [id, sx] of sm) {
+      if (delSet.has(id) || vistos.has(id)) continue;
+      if (!bm.has(id)) {
+        out.push(copia(sx));
+        vistos.add(id);
+      }
+    }
+    lo.baixas = out.filter((b) => b.centavos > 0);
+    if (delSet.size) lo.baixasDel = [...delSet].sort().slice(-100);
+    else delete lo.baixasDel;
+    if (fc) fc.recalcularPago(lo);
+  }
+  function juntarCamposCliente(original, local, remoto) {
+    const inicio = original.extra || {}, daqui = local.extra || {}, deFora = remoto.extra || {};
+    const campos = { ...daqui };
+    let conflito = false;
+    for (const campo of new Set([...Object.keys(inicio), ...Object.keys(deFora)])) {
+      if (deFora[campo] === inicio[campo] || daqui[campo] === deFora[campo]) continue;
+      if (daqui[campo] !== inicio[campo]) { conflito = true; continue; }
+      if (Object.hasOwn(deFora, campo)) campos[campo] = deFora[campo];
+      else delete campos[campo];
+    }
+    local.extra = campos;
+    if (conflito) M.toast('⚠️ O mesmo campo do cliente mudou em outra janela. Mantive o valor desta janela.');
+  }
   function juntarLista(k, b, l, s) {
     const bm = new Map((b || []).map((o) => [chave(k, o), o])), lm = new Map((l || []).map((o) => [chave(k, o), o])), sm = new Set();
     const out = [];
@@ -118,7 +191,11 @@
         // mudou nos dois aparelhos: junta campo a campo (o título mudado lá e a descrição mudada aqui ficam os dois);
         // se foi o mesmo campo, vale o daqui
         else if (bo && k !== 'trash' && J(so) !== J(bo)) { for (const x of new Set([...Object.keys(so), ...Object.keys(lo)])) if (J(lo[x]) === J(bo[x]) && J(so[x]) !== J(bo[x])) { if (x in so) lo[x] = so[x]; else delete lo[x]; } }
-        if (antes) somarAnexos(lo, antes, bo, so);
+        if (antes) {
+          somarAnexos(lo, antes, bo, so);
+          if (k === 'fin') somarBaixas(lo, antes, bo, so);
+        }
+        if (k === 'clients' && bo && (lo.extra || so.extra || bo.extra)) juntarCamposCliente(bo, lo, so);
         out.push(lo);
       }
       else if (!bo) out.push(so); // novo no outro aparelho
@@ -386,9 +463,10 @@
     const g = M.db.game;
     g.counters[kind] = (g.counters[kind] || 0) + 1;
     const dl = M.dayLog(); dl.n = dl.n || {}; dl.n[kind] = (dl.n[kind] || 0) + 1;
+    const modern = typeof document !== 'undefined' && document.documentElement?.dataset?.visual === 'modern';
     if (kind !== 'bonus' && M.checkQuests) M.checkQuests();
     let given = 0;
-    if (M.db.settings.gamify) {
+    if (M.db.settings.gamify && !modern) {
       const r = RULES[kind], log = M.dayLog();
       const used = log.by[kind] || 0;
       given = Math.max(0, Math.min(r.xp, r.cap - used));
@@ -405,6 +483,8 @@
           g.goalDays++; setTimeout(() => { SFX.play('goal'); FX.burst(null, null, 70); M.toast('⭐ Meta do dia batida!'); }, 400);
         }
       }
+    } else {
+      SFX.play(kind === 'task' ? 'done' : kind === 'check' ? 'check' : kind === 'copy' ? 'copy' : 'coin');
     }
     M.checkAch();
     M.renderHud();
@@ -421,17 +501,18 @@
 
   M.checkAch = () => {
     const g = M.db.game;
+    const modern = typeof document !== 'undefined' && document.documentElement?.dataset?.visual === 'modern';
     M.ACH.forEach((a) => {
       if (!g.achievements[a.id] && a.t(g)) {
         g.achievements[a.id] = M.today();
-        setTimeout(() => { SFX.play('ach'); FX.burst(null, null, 40, 7); M.toast(`🏆 Conquista: ${a.em} ${a.n}`); }, 700);
+        if (!modern) setTimeout(() => { SFX.play('ach'); FX.burst(null, null, 40, 7); M.toast(`🏆 Conquista: ${a.em} ${a.n}`); }, 700);
       }
     });
   };
 
   M.levelUp = (lvl) => {
-    const el = document.getElementById('levelup');
     const modern = document.documentElement.dataset.visual === 'modern';
+    if (modern) return;
     el.classList.toggle('mc-level', modern);
     el.innerHTML = modern
       ? `<div class="lu"><h2>${M.uiIc('ach')} Você subiu de nível</h2>
@@ -462,10 +543,10 @@
 
   M.renderHud = () => {
     const g = M.db.game, xp = g.xp, lv = M.levelOf(xp);
-    document.body.classList.toggle('nogame', !M.db.settings.gamify);
+    const modern = document.documentElement.dataset.visual === 'modern';
+    document.body.classList.toggle('nogame', !M.db.settings.gamify || modern);
     const from = M.levelXp(lv), to = M.levelXp(lv + 1), pct = (xp - from) / (to - from);
     M.$('#lvlBadge').textContent = lv;
-    const modern = document.documentElement.dataset.visual === 'modern';
     M.$('#lvlName').textContent = modern ? `Nível ${lv} · ${xp} XP` : M.levelName(lv);
     M.$('#xpbar').innerHTML = Array.from({ length: 12 }, (_, i) => `<i class="${i < Math.floor(pct * 12) ? 'on' : ''}"></i>`).join('');
     M.$('#xpText').textContent = `${xp - from} / ${to - from} XP`;
@@ -501,7 +582,7 @@
   M.conta = (k, o) => M.valem(k).has(o.id);
   // já deu pontos em outro computador (db.pontuadas vem do «Juntar»)? Vale também para as outras versões do mesmo registro
   M.pontuada = (k, id) => (M.db.pontuadas && Object.prototype.hasOwnProperty.call(M.db.pontuadas, k + ':' + id) ? M.db.pontuadas[k + ':' + id] : 0);
-  M.LIXO = { item: 'items', task: 'tasks', client: 'clients', opp: 'opps', fin: 'fin', habit: 'habits', goal: 'goals', tool: 'tools' };
+  M.LIXO = { item: 'items', task: 'tasks', client: 'clients', opp: 'opps', fin: 'fin', cartao: 'cartoes', habit: 'habits', goal: 'goals', tool: 'tools' };
   // tira o objeto da sua lista e põe na Lixeira (quem chama salva, avisa e redesenha)
   M.paraLixeira = (kind, o) => { const k = M.LIXO[kind]; M.db[k] = (M.db[k] || []).filter((x) => x.id !== o.id); M.db.trash.unshift({ kind, data: o, at: Date.now() }); };
   M.newItem = (o) => {
@@ -528,7 +609,18 @@
     if (kind === 'item') ['tags', 'checklist', 'links', 'attachments'].forEach(lista);
     else if (kind === 'client') { lista('tags'); lista('contatos'); ['nome', 'empresa', 'email', 'whats', 'insta', 'site', 'trello', 'pasta', 'notas'].forEach((k) => { if (o[k] == null) o[k] = ''; }); }
     else if (kind === 'opp') { o.valor = Number(o.valor) || 0; o.titulo = o.titulo || ''; o.obs = o.obs || ''; }
-    else if (kind === 'fin') { if (M.dia(o.data) !== o.data) o.data = M.dia(o.data) || M.today(); o.tipo = o.tipo === 'saida' ? 'saida' : 'entrada'; o.valor = Number(o.valor) || 0; }
+    else if (kind === 'fin') {
+      if (M.dia(o.data) !== o.data) o.data = M.dia(o.data) || M.today();
+      o.tipo = o.tipo === 'saida' ? 'saida' : 'entrada';
+      o.valor = Number(o.valor) || 0;
+      if (o.escopo != null && o.escopo !== '') o.escopo = o.escopo === 'pessoal' ? 'pessoal' : 'empresa';
+      if (Array.isArray(o.baixas) && typeof FIN_CALC !== 'undefined') FIN_CALC.recalcularPago(o);
+    } else if (kind === 'cartao') {
+      o.nome = String(o.nome || '');
+      o.fechamento = Math.min(31, Math.max(1, Math.trunc(Number(o.fechamento) || 1)));
+      o.vencimento = Math.min(31, Math.max(1, Math.trunc(Number(o.vencimento) || 10)));
+      o.escopo = o.escopo === 'empresa' ? 'empresa' : 'pessoal';
+    }
   };
   M.restoreFromTrash = (alvo, silent) => {
     const i = M.db.trash.findIndex((x) => x === alvo || x.data.id === alvo);

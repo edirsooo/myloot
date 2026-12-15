@@ -4,7 +4,7 @@ const { afterEach, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), net = require('net'), crypto = require('crypto');
 const createChat = require('../../chat'), createStore = require('../../chat/store'), proc = require('../../chat/process');
-const BASE = fs.mkdtempSync(path.join(os.tmpdir(), 'myloot-chat-teste-'));
+const BASE = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'myloot-chat-teste-')));
 const uuid = () => crypto.randomUUID(), espera = (n) => new Promise((ok) => setTimeout(ok, n));
 const abertos = new Set(), leitores = new Set(), desfazer = [];
 let n = 0;

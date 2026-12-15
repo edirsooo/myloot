@@ -12,14 +12,18 @@
     const tipo = (e) => (M.LIXO[e.kind] ? e.kind : 'task');
     const quando = (ms) => { const d = new Date(ms); return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
     const entradas = new Map(T.map((e, i) => [e, i]));
+    const mod = document.documentElement.dataset.visual === 'modern';
     const linha = (e) => {
       const it = e.data, k = tipo(e);
-      const [em, nome, sub] = k === 'item' ? [M.type(it.type).em, it.title || 'Sem título', M.type(it.type).name]
-        : k === 'client' ? ['👤', it.nome || 'Cliente', it.empresa || 'Cliente']
-        : k === 'opp' ? ['🎯', it.titulo || 'Oportunidade', M.reais(it.valor)]
-        : k === 'fin' ? [it.tipo === 'saida' ? '💸' : '💵', it.desc || 'Lançamento', M.reais(it.valor)]
-        : k === 'habit' ? [it.em || '🎯', it.nome || 'Hábito', 'Hábito'] : k === 'goal' ? [it.em || '🏆', it.nome || 'Meta', 'Meta'] : k === 'tool' ? ['🧰', it.n || 'Ferramenta', 'Ferramenta'] : ['☑️', it.text || 'Tarefa', 'Tarefa'];
-      return `<div class="lix-row" data-lix="${entradas.get(e)}"><span class="em">${esc(em)}</span><div class="tx"><b>${esc(nome)}</b><small>${esc(sub)} · apagado em ${quando(e.at)}</small></div>
+      const [em, nome, sub] = k === 'item' ? [mod ? M.uiIc('lib', M.type(it.type).em, { size: 16 }) : M.type(it.type).em, it.title || 'Sem título', M.type(it.type).name]
+        : k === 'client' ? [M.uiIc('cliente', '👤', { size: 16 }), it.nome || 'Cliente', it.empresa || 'Cliente']
+        : k === 'opp' ? [M.uiIc('rot', '🎯', { size: 16 }), it.titulo || 'Oportunidade', M.reais(it.valor)]
+        : k === 'fin' ? [M.uiIc(it.tipo === 'saida' ? 'saida' : 'entrada', it.tipo === 'saida' ? '💸' : '💵', { size: 16 }), it.desc || 'Lançamento', M.reais(it.valor)]
+        : k === 'habit' ? [mod ? M.uiIc('repetir', it.em || '🎯', { size: 16 }) : esc(it.em || '🎯'), it.nome || 'Hábito', 'Hábito']
+        : k === 'goal' ? [mod ? M.uiIc('rot', it.em || '🏆', { size: 16 }) : esc(it.em || '🏆'), it.nome || 'Meta', 'Meta']
+        : k === 'tool' ? [M.uiIc('tools', '🧰', { size: 16 }), it.n || 'Ferramenta', 'Ferramenta']
+        : [M.uiIc('tasks', '☑️', { size: 16 }), it.text || 'Tarefa', 'Tarefa'];
+      return `<div class="lix-row" data-lix="${entradas.get(e)}"><span class="em">${em}</span><div class="tx"><b>${esc(nome)}</b><small>${esc(sub)} · apagado em ${quando(e.at)}</small></div>
         <button class="btn sm" data-r="${esc(it.id)}" title="Devolve para o lugar de onde saiu">${M.uiIc('desfazer', '↩')} Restaurar</button><button class="xbtn" data-x="${esc(it.id)}" title="Apagar de vez" aria-label="Apagar ${esc(nome)} de vez">${M.uiIc('trash', '🗑️')}</button></div>`;
     };
     v.innerHTML = `<div class="toolbar"><button class="btn danger sm" id="empty">${M.uiIc('vassoura', '🧹')} Esvaziar lixeira</button><button class="btn ghost sm" data-hist title="Tudo o que você fez nesta sessão, com desfazer e refazer">${M.uiIc('historico', '🕘')} Histórico de ações</button>
@@ -60,7 +64,7 @@
         ${days.map(([k, x]) => `<div style="flex:1;text-align:center"><div title="${x} XP" style="height:${Math.max(4, (x / max) * 100)}px;background:linear-gradient(var(--cyan),var(--accent));border-radius:4px 4px 0 0;border:2px solid #0004"></div><small style="font:10px var(--mono);color:var(--faint)">${k.slice(8)}/${k.slice(5, 7)}</small></div>`).join('')}
       </div>
       <h2 class="sec">Conquistas · ${Object.keys(g.achievements).length}/${M.ACH.length}</h2>
-      <div class="ach">${M.ACH.map((a) => `<div class="a ${g.achievements[a.id] ? 'on' : 'off'}"><div class="ic">${a.em}</div><div><b>${a.n}</b><small>${a.d}${g.achievements[a.id] ? ' · ' + M.fmtDate(g.achievements[a.id]) : ''}</small><small class="mc-status" hidden>${g.achievements[a.id] ? 'Obtida' : 'Bloqueada'}</small></div></div>`).join('')}</div>`;
+      <div class="ach">${M.ACH.map((a) => `<div class="a ${g.achievements[a.id] ? 'on' : 'off'}"><div class="ic">${M.uiIc('ach', a.em)}</div><div><b>${a.n}</b><small>${a.d}${g.achievements[a.id] ? ' · ' + M.fmtDate(g.achievements[a.id]) : ''}</small><small class="mc-status" hidden>${g.achievements[a.id] ? 'Obtida' : 'Bloqueada'}</small></div></div>`).join('')}</div>`;
   };
 
   // ----- configurações -----
@@ -73,15 +77,15 @@
         <div class="cfg-row"><span class="l">Tamanho das letras ${M.hint('Aumenta ou diminui tudo na tela.')}</span><div class="seg" id="cFont">${[[0.9, 'A−'], [1, 'Normal'], [1.1, 'A+'], [1.25, 'A++']].map(([v, n]) => `<button data-f="${v}" class="${(+s.fontScale || 1) === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>
         <div class="cfg-row"><span class="l">Modo compacto ${M.hint('Deixa tudo mais apertadinho, cabe mais coisa na tela.')}</span>${M.sw('cCompact', s.compact)}</div>
       </section>
-      <section class="stat"><div class="cfg-h">🎮 Diversão</div>
-        <div class="cfg-row"><span class="l">Pontos e níveis ${M.hint('Desligando, somem o XP, a meta, a sequência e o level up. Suas conquistas ficam guardadas.')}</span>${M.sw('cGame', s.gamify)}</div>
-        <div class="cfg-row"><span class="l"><span class="mc-voxel">Sons de jogo</span><span class="mc-icon" hidden>Sons da interface</span> ${M.hint('Sons curtinhos feitos no próprio navegador.')}</span>${M.sw('cSnd', s.sounds)}</div>
-        <div class="cfg-row"><span class="l">Confete ${M.hint('Explosão de quadradinhos ao subir de nível ou concluir algo.')}</span>${M.sw('cConf', s.confetti)}</div>
-        ${M.pet ? M.pet.cfgHTML() : ''}
-        <div class="cfg-row"><span class="l">Meta do dia (XP) ${M.hint('Quantos pontos você quer fazer por dia.')}</span><input type="number" id="cGoal" min="10" max="500" step="10" value="${esc(s.dailyGoal)}" style="width:90px"></div>
+      <section class="stat"><div class="cfg-h"><span class="mc-voxel" style="display:contents">🎮 Diversão</span><span class="mc-icon" hidden>Mascote e sons</span></div>
+        <div class="cfg-row cfg-game-only"><span class="l">Pontos e níveis ${M.hint('Desligando, somem o XP, a meta, a sequência e o level up. Suas conquistas ficam guardadas.')}</span>${M.sw('cGame', s.gamify)}</div>
+        <div class="cfg-row"><span class="l"><span class="mc-voxel">Sons de jogo</span><span class="mc-icon" hidden>Sons da interface</span> ${M.hint('Toques sutis feitos no próprio aplicativo.')}</span>${M.sw('cSnd', s.sounds)}</div>
+        <div class="cfg-row cfg-game-only"><span class="l">Confete ${M.hint('Explosão de quadradinhos ao subir de nível ou concluir algo.')}</span>${M.sw('cConf', s.confetti)}</div>
+        <div class="cfg-mascote">${M.pet ? M.pet.cfgHTML() : ''}</div>
+        <div class="cfg-row cfg-game-only"><span class="l">Meta do dia (XP) ${M.hint('Quantos pontos você quer fazer por dia.')}</span><input type="number" id="cGoal" min="10" max="500" step="10" value="${esc(s.dailyGoal)}" style="width:90px"></div>
       </section>
       <section class="stat"><div class="cfg-h">🏷️ Categorias</div><div id="cCats"></div><button class="btn ghost sm" id="cCatAdd" style="margin-top:6px">${M.uiIc('novo', '＋')} Nova categoria</button></section>
-      <section class="stat"><div class="cfg-h">🧩 Personalizar</div><p class="opc-dica">Deixe o MyLoot do seu jeito: crie, renomeie, mude a cor, a ordem ou apague. Tudo tem Desfazer.</p><div class="cfg-pers">${['itemTypes', 'itemStatus', 'taskPrios', 'taskLists', 'finCats', 'finFormas', 'cliCampos', 'toolGroups'].map((k) => `<button class="btn ghost sm" data-opc="${k}">${M.OPC_DEF[k].em} ${M.OPC_DEF[k].t}</button>`).join('')}<button class="btn ghost sm" id="cOrgHome">🏠 Organizar o Início</button><button class="btn ghost sm" id="cMenu">🧭 Menu e barra do celular</button><button class="btn ghost sm" data-go-col="1">▥ Colunas do funil</button></div></section>
+      <section class="stat"><div class="cfg-h">🧩 Personalizar</div><p class="opc-dica">Deixe o MyLoot do seu jeito: crie, renomeie, mude a cor, a ordem ou apague. Tudo tem Desfazer.</p><div class="cfg-pers">${['itemTypes', 'itemStatus', 'taskPrios', 'taskLists', 'finCats', 'finFormas', 'cliCampos', 'toolGroups'].map((k) => `<button class="btn ghost sm" data-opc="${k}">${M.uiIc('ajustes', M.OPC_DEF[k].em)} ${M.OPC_DEF[k].t}</button>`).join('')}<button class="btn ghost sm" id="cOrgHome">${M.uiIc('home', '🏠')} Organizar o Início</button><button class="btn ghost sm" id="cMenu">${M.uiIc('menu', '🧭')} Menu e barra do celular</button><button class="btn ghost sm" data-go-col="1">${M.uiIc('quadro','▥')} Colunas do funil</button></div></section>
       ${M.tourSection()}
       <div class="so-pc" style="display:contents">${M.intSection()}</div>
       ${M.cnxSection()}
@@ -140,19 +144,40 @@
       'IA (Claude e Codex)': 'ia', 'IA (Claude, Codex e Gemini)': 'ia', 'Notion e Trello': 'conexoes', 'Conexões': 'conexoes', 'Acesso pelo celular': 'celular',
       'Google Drive': 'drive', 'Dados e backup': 'backup', 'Versão': 'atualizacao',
       'Ajuda e problemas': 'info', 'Servidor': 'servidor' };
-    const tituloSec = (x) => {
+    const nomeCurto = (secao) => {
+      const nome = semEmoji(nomeSec(secao));
+      if (document.documentElement.dataset.visual !== 'modern') return nome;
+      if (secIcon[nome] === 'ia') return 'Provedores de IA';
+      return nome === 'Diversão' ? 'Mascote e sons' : nome;
+    };
+    const tituloSec = (x, menu = false) => {
       const original = nomeSec(x), texto = semEmoji(original), nome = secIcon[texto];
-      if (!nome) return esc(original);
-      return M.uiIc(nome, original.slice(0, original.indexOf(texto)).trim()) + ' ' + esc(texto);
+      if (menu && nome === 'ia' && document.documentElement.dataset.visual === 'modern') return M.uiIc(nome, '🤖') + ' ' + nomeCurto(x);
+      const visTexto = texto === 'Diversão' ? '<span class="mc-voxel">Diversão</span><span class="mc-icon" hidden>Mascote e sons</span>' : esc(texto);
+      if (!nome) return esc(texto || original);
+      return M.uiIc(nome, original.slice(0, original.indexOf(texto)).trim()) + ' ' + visTexto;
     };
     const grupoDe = (x) => (GRUPOS.find(([, re]) => re.test(nomeSec(x))) || ['Mais'])[0];
     const ordem = [...GRUPOS.map((g) => g[0]), 'Mais'];
-    $('#cfgMenu').innerHTML = ordem.map((g) => { const L = secs.filter((x) => grupoDe(x) === g); return L.length ? `<div class="cfg-gt">${g}</div>` + L.map((x) => `<button data-s="${esc(x.id)}">${tituloSec(x)}</button>`).join('') : ''; }).join('');
+    $('#cfgMenu').innerHTML = ordem.map((g) => { const L = secs.filter((x) => grupoDe(x) === g); return L.length ? `<div class="cfg-gt">${g}</div>` + L.map((x) => `<button data-s="${esc(x.id)}">${tituloSec(x, true)}</button>`).join('') : ''; }).join('');
+    const seletor = document.createElement('select');
+    seletor.id = 'cfgSeletor';
+    seletor.setAttribute('aria-label', 'Seção das configurações');
+    for (const grupo of ordem) {
+      const opcoes = document.createElement('optgroup');
+      opcoes.label = grupo;
+      for (const secao of secs.filter((secao) => grupoDe(secao) === grupo)) {
+        opcoes.append(new Option(nomeCurto(secao), secao.id));
+      }
+      if (opcoes.children.length) seletor.append(opcoes);
+    }
+    $('#cfgMenu').before(seletor);
     $('#cfgCols').classList.add('uma');
     const topo = document.createElement('div'); topo.className = 'cfg-topo'; $('#cfgCols').prepend(topo);
     const mostra = (id, som) => {
       const x = secs.find((s) => s.id === id) || secs[0]; if (!x) return;
       M.ui.cfgSec = nomeSec(x);
+      seletor.value = x.id;
       secs.forEach((s) => { s.style.display = s === x ? '' : 'none'; });
       $$('#cfgMenu [data-s]').forEach((b) => {
         const active = b.dataset.s === x.id;
@@ -161,9 +186,15 @@
         else b.removeAttribute('aria-current');
       });
       const n = semEmoji(nomeSec(x));
-      topo.innerHTML = `<h2>${tituloSec(x)}</h2>${DESC[n] ? `<p>${esc(DESC[n])}</p>` : ''}`;
+      const descTxt = document.documentElement.dataset.visual === 'modern' && n === 'Diversão' ? 'Escolha seu mascote e ajuste os sons da interface.' : DESC[n];
+      topo.innerHTML = `<h2>${tituloSec(x)}</h2>${descTxt ? `<p>${esc(descTxt)}</p>` : ''}`;
       if (som) SFX.play('click');
     };
+    seletor.onchange = () => mostra(seletor.value, true);
+    $('#cfgCols').addEventListener('change', (event) => {
+      if (event.target.id !== 'visualStyle') return;
+      for (const opcao of seletor.options) opcao.text = nomeCurto(secs.find((secao) => secao.id === opcao.value));
+    });
     mostra((secs.find((s) => nomeSec(s) === M.ui.cfgSec) || secs[0] || {}).id);
     $('#cfgMenu').onclick = (e) => { const b = e.target.closest('[data-s]'); if (b) mostra(b.dataset.s, true); };
 

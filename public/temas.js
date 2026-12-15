@@ -20,7 +20,7 @@
   const fontes = new Map([
     ['padrao', ['Padrão', '']],
     ['sistema', ['Sistema', 'system-ui, sans-serif']],
-    ['leitura', ['Leitura', 'Georgia, "Times New Roman", serif']],
+    ['leitura', ['Leitura', '"Avenir Next", "Segoe UI", system-ui, sans-serif']],
     ['mono', ['Monoespaçada', '"JBMono", Consolas, monospace']],
   ]);
   const fonte = (v) => fontes.has(v) ? v : 'padrao';
@@ -374,7 +374,7 @@
       ...(!moderno ? cores : {}),
       ...(fonteUI ? { '--f': fonteUI } : {}),
     };
-    htmlVars = escrever(html.style, moderno ? cores : {}, htmlVars);
+    htmlVars = escrever(html.style, moderno ? { ...cores, ...(fonteUI ? { '--fonte': fonteUI } : {}) } : {}, htmlVars);
     bodyVars = escrever(document.body.style, body, bodyVars);
     html.toggleAttribute('data-contraste', nivel(s.contraste) !== 100);
     return true;
@@ -420,12 +420,12 @@
       seletor('visualTheme', 'Esquema de cores', [['system', 'Sistema'], ['light', 'Claro'], ['dark', 'Escuro']]) + `
       <div class="tema-grupo" role="group" aria-labelledby="temaRotulo">
         <h3 id="temaRotulo">Cor do tema</h3>
-        <p>A primeira cor vale no modo claro. A segunda, no escuro.</p>
+        <p>Esquerda para o claro, direita para o escuro.</p>
         <div id="temaGrade" class="tema-grade"></div>
         <button type="button" class="tema-acao" id="temaCriar" aria-expanded="false" aria-controls="temaEditor">＋ Criar tema</button>
         <p id="temaLimite" hidden>Limite de 12 temas próprios atingido.</p>
         <form id="temaEditor" class="tema-editor" hidden>
-          <label>Nome do tema <input name="nome" type="text" maxlength="40" required></label>
+          <label>Nome do tema <input name="nome" type="text" placeholder="Ex. Horizonte" maxlength="40" required></label>
           <div class="tema-amostras">
             ${modos.map(([modo, chave, nome]) => `<div class="tema-amostra" data-amostra="${modo}">
               <label>${nome} <input type="color" name="${chave}"></label>
@@ -556,7 +556,7 @@
         const select = campo(b.dataset.controle);
         if (select.value === b.dataset.valor) return;
         select.value = b.dataset.valor;
-        select.dispatchEvent(new Event('change'));
+        select.dispatchEvent(new Event('change', { bubbles: true }));
       };
     }
     campo('visualStyle').onchange = (e) => {

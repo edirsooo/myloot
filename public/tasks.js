@@ -2,6 +2,7 @@
 (function () {
   const { esc, $, $$ } = M;
   M.pages = M.pages || {};
+  const ehMod = () => document.documentElement.dataset.visual === 'modern';
 
   const PRIO_DICA = 'Alta: urgente, aparece primeiro e em vermelho. Média: o normal. Baixa: pode esperar. Dá para mudar depois clicando na etiqueta da tarefa.';
   const TIPO_DICA = 'Tarefa: algo para fazer e marcar como feito. Compromisso: tem dia e hora para acontecer (reunião, consulta, aula). Quando o horário passa, ele sai das pendentes sem virar atrasado e continua no calendário.';
@@ -203,8 +204,8 @@
     const prox = t.rep && !t.done && !t.ev ? proxDe(t) : '';
     const hora = !t.hora ? '' : t.ev ? `<span class="tdate tfaixa" title="Horário do compromisso${foi ? ' (já passou)' : ''}">${M.uiIc('historico', '🕘', { size: 15 })} ${esc(M.faixaHora(t))}</span>` : `<span class="tdate" title="Lembrete">${M.uiIc('historico', '⏰', { size: 15 })} ${esc(t.hora)}</span>`;
     const rep = t.rep && !t.ev ? `<span class="tdate trep" title="Repete: ${esc(M.repNome(t))}.${prox ? ' Quando você concluir, a próxima nasce em ' + M.fmtDate(prox) + '.' : ''}">${M.uiIc('repetir', '🔁', { size: 15 })} ${esc(t.rep === 'dias' ? diasTx(t, ' ') : t.rep === 'mes' && diaMes(t) ? 'todo dia ' + diaMes(t) : REP_CURTO[t.rep] || '')}${prox ? ' · próxima ' + dm(prox) : ''}</span>` : '';
-    const wait = t.aguardando && !t.ev ? `<button type="button" class="tag twait" data-a="wait" title="Aguardando retorno. Clique para tirar.">⏳ aguardando</button>` : '';
-    const ia = t.iaSessao ? `<button type="button" class="tag tia" data-a="ia" title="Abrir sessão de IA vinculada">🤖 ${esc(t.iaTitulo || 'Sessão de IA')}</button>` : '';
+    const wait = t.aguardando && !t.ev ? `<button type="button" class="tag twait" data-a="wait" title="Aguardando retorno. Clique para tirar.">${M.uiIc('relogio', '⏳', { size: 13 })} aguardando</button>` : '';
+    const ia = t.iaSessao ? `<button type="button" class="tag tia" data-a="ia" title="Abrir sessão de IA vinculada">${M.uiIc('ia', '🤖', { size: 13 })} ${esc(t.iaTitulo || 'Sessão de IA')}</button>` : '';
     const data = t.date ? `<span class="tdate" data-a="date" style="${late ? 'color:var(--red)' : ''};cursor:pointer" title="Mudar data">${M.uiIc("cal", "📅")} ${esc(M.fmtDate(t.date))}</span>` : `<span class="tdate" data-a="date" style="cursor:pointer;opacity:.6" title="Definir data">${M.uiIc('cal', '📅', { size: 15 })} —</span>`;
     const prio = t.ev ? '' : M.prioHTML(t);
     const pular = prox ? `<button type="button" class="tpula" data-a="pular" title="A tarefa vai para ${M.fmtDate(proxPulo(t))}, sem contar como concluída e sem dar XP" aria-label="Pular esta vez">${M.uiIc('proxima', '⏭', { size: 15 })} Pular esta vez</button>` : '';
@@ -225,43 +226,50 @@
     const abertas = M.db.tasks.filter(M.tarefaPendente), open = abertas.filter(naLista), nWait = abertas.filter((t) => !!t.aguardando).length;
     const porLista = u.tAgrupa === 'lista' && LS.length;
     const srt = (a, b) => (dt(a) || '9').localeCompare(dt(b) || '9') || M.prioOrdem(a.prio) - M.prioOrdem(b.prio) || (ht(a) || '99').localeCompare(ht(b) || '99');
-    const G = porLista ? LS.map((l) => [`ls" style="--hc:${esc(l.color)}`, `${esc(l.em)} ${esc(l.name)}`, open.filter((t) => t.lista === l.id).sort(srt)]).concat([['none', `${M.uiIc('baixar', '📥', { size: 16 })} Sem lista`, open.filter((t) => !lsDe(t)).sort(srt)]]) : [
+    const mod = ehMod();
+    const G = porLista ? LS.map((l) => [`ls" style="--hc:${esc(l.color)}`, `${mod ? '' : esc(l.em) + ' '}${esc(l.name)}`, open.filter((t) => t.lista === l.id).sort(srt)]).concat([['none', `${M.uiIc('baixar', '📥', { size: 16 })} Sem lista`, open.filter((t) => !lsDe(t)).sort(srt)]]) : [
       ['late', `${M.uiIc('alerta', '🔥', { size: 16 })} Atrasadas`, open.filter((t) => dt(t) && dt(t) < today).sort(srt)],
       ['today', `${M.uiIc('hoje', '🌞', { size: 16 })} Hoje`, open.filter((t) => dt(t) === today).sort(srt)],
-      ['next', '🗓️ Próximas', open.filter((t) => dt(t) > today).sort(srt)],
+      ['next', `${M.uiIc('cal', '🗓️', { size: 16 })} Próximas`, open.filter((t) => dt(t) > today).sort(srt)],
       ['none', `${M.uiIc('baixar', '📥', { size: 16 })} Sem data`, open.filter((t) => !t.date).sort(srt)],
     ];
     const feitas = u.tAguardando ? [] : feitasOrd().filter(naLista), nF = Math.max(FEITAS_1, u.tasksFeitas || 0), done = feitas.slice(0, nF), resto = feitas.length - done.length;
     v.innerHTML = `
       <div class="tnova">
-        <div class="tn-t">${tipoHTML('tTipo')}${M.hint(TIPO_DICA + ' Para criar: 1) escreva (ou fale no 🎙️). 2) Se quiser, escolha data, hora, prioridade e repetição. 3) Aperte Enter ou clique em Adicionar. Dica: “Pagar conta amanhã” já entra com a data de amanhã.')}</div>
+        <div class="tn-t">${tipoHTML('tTipo')}${M.hint(TIPO_DICA + ' Para criar: 1) escreva (ou fale no microfone). 2) Se quiser, escolha data, hora, prioridade e repetição. 3) Aperte Enter ou clique em Adicionar. Dica: “Pagar conta amanhã” já entra com a data de amanhã.')}</div>
         <div class="tn-l1">
-          <input type="text" id="tIn" placeholder="Escreva aqui o que você precisa fazer…" autocomplete="off">${M.micBtn('#tIn')}
+          <input type="text" id="tIn" aria-label="Título da tarefa ou do compromisso" placeholder="Ex. Pagar conta amanhã" autocomplete="off">${M.micBtn('#tIn')}
           <button class="btn" id="tAdd">${M.uiIc("novo", "＋")} Adicionar</button>
         </div>
-        <div class="tn-l2">
+        ${mod ? `<button type="button" id="tDetalhes" aria-controls="tOpcoes" aria-expanded="false">${M.uiIc('ajustes')} <span>Data, hora e opções</span>${M.uiIc('descer')}</button>` : ''}
+        <div class="tn-l2" id="tOpcoes">
           <div class="tn-op"><span class="lbl">${M.uiIc("cal", "📅")} Quando <span id="tQdo">${M.hint('Opcional. Clique em Hoje, em Amanhã ou no calendário para escolher outro dia.')}</span></span>
             <span class="tn-data" id="tDias"><button type="button" class="chip-b" data-d="0">Hoje</button><button type="button" class="chip-b" data-d="1">Amanhã</button><input type="date" id="tDt" title="Escolher outro dia"></span></div>
           <div class="tn-op" id="tOpHr"><span class="lbl">${M.uiIc("relogio", "⏰")} Hora ${M.hint('Opcional. No horário marcado o computador mostra um aviso, mesmo com a aba fechada. Sem data, vale para hoje.')}</span><input type="time" id="tHr" title="Escolher o horário do lembrete"></div>
           <div class="tn-op" id="tOpIni" hidden><span class="lbl">${M.uiIc('historico', '🕘', { size: 15 })} Início ${M.hint('A que horas o compromisso começa. Nesse horário o computador mostra um aviso, mesmo com a aba fechada.')}</span><input type="time" id="tIni" title="Hora em que começa"></div>
-          <div class="tn-op" id="tOpFim" hidden><span class="lbl">🏁 Fim ${M.hint(FIM_DICA)}</span><input type="time" id="tFim" title="Hora em que termina (opcional)"></div>
-          <div class="tn-op" id="tOpPr"><span class="lbl">${M.uiIc('filtro', '🚦', { size: 15 })} Prioridade ${M.hint(PRIO_DICA)}</span><select id="tPr">${M.opc('taskPrios').map((p) => `<option value="${esc(p.id)}" ${p.id === M.prio('media').id ? 'selected' : ''}>${esc(p.em)} ${esc(p.name)}</option>`).join('')}</select>${M.opcBtn('taskPrios')}</div>
-          ${LS.length ? `<div class="tn-op" id="tOpLs"><span class="lbl">${M.uiIc("pasta", "🗂️")} Lista</span><select id="tLsN"><option value="">📥 Sem lista</option>${LS.map((l) => `<option value="${esc(l.id)}" ${u.tLista === l.id ? 'selected' : ''}>${esc(l.em)} ${esc(l.name)}</option>`).join('')}</select></div>` : ''}
+          <div class="tn-op" id="tOpFim" hidden><span class="lbl">${M.uiIc('relogio', '🏁', { size: 15 })} Fim ${M.hint(FIM_DICA)}</span><input type="time" id="tFim" title="Hora em que termina (opcional)"></div>
+          <div class="tn-op" id="tOpPr"><span class="lbl">${M.uiIc('filtro', '🚦', { size: 15 })} Prioridade ${M.hint(PRIO_DICA)}</span><select id="tPr">${M.opc('taskPrios').map((p) => `<option value="${esc(p.id)}" ${p.id === M.prio('media').id ? 'selected' : ''}>${mod ? '' : esc(p.em) + ' '}${esc(p.name)}</option>`).join('')}</select>${M.opcBtn('taskPrios')}</div>
+          ${LS.length ? `<div class="tn-op" id="tOpLs"><span class="lbl">${M.uiIc("pasta", "🗂️")} Lista</span><select id="tLsN"><option value="">${mod ? 'Sem lista' : '📥 Sem lista'}</option>${LS.map((l) => `<option value="${esc(l.id)}" ${u.tLista === l.id ? 'selected' : ''}>${mod ? '' : esc(l.em) + ' '}${esc(l.name)}</option>`).join('')}</select></div>` : ''}
           <div class="tn-op" id="tOpRp"><span class="lbl">${M.uiIc("repetir", "🔁")} Repetir ${M.hint('Para o que volta sempre (ex.: postar todo dia, pagar o aluguel todo mês). Quando você conclui, a próxima já nasce na data certa. Se não der para fazer num dia, use “Pular esta vez” na linha da tarefa. Todo mês: volta sempre no mesmo dia; em mês mais curto, cai no último dia.')}</span><select id="tRp">${M.REP.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>
         </div>
         ${diasHTML('tRpD', [], true)}
       </div>
-      <div class="tl-barra"><div class="hotbar" id="tLs" data-lab="Lista"><div class="slot ${!u.tLista && !u.tAguardando ? 'on' : ''}" data-l="">${M.uiIc('lista', '🗂️', { size: 15 })} Todas <span class="n">${abertas.length}</span></div>${LS.map((l) => `<div class="slot ${u.tLista === l.id ? 'on' : ''}" data-l="${esc(l.id)}" style="--c:${esc(l.color)}">${esc(l.em)} ${esc(l.name)} <span class="n">${abertas.filter((t) => t.lista === l.id).length}</span></div>`).join('')}${LS.length ? `<div class="slot ${u.tLista === '_sem' ? 'on' : ''}" data-l="_sem">${M.uiIc('baixar', '📥', { size: 15 })} Sem lista <span class="n">${abertas.filter((t) => !lsDe(t)).length}</span></div>` : ''}<div class="slot ${u.tAguardando ? 'on' : ''}" data-wait="1" tabindex="0" role="button" aria-pressed="${!!u.tAguardando}" title="Mostrar só tarefas marcadas como aguardando retorno">⏳ Aguardando <span class="n">${nWait}</span></div><div class="slot col-mais" data-lnova="1" title="Criar uma lista (projeto ou área)">＋ Lista</div></div>
+      <div class="tl-barra"><div class="hotbar" id="tLs" data-lab="Lista"><div class="slot ${!u.tLista && !u.tAguardando ? 'on' : ''}" data-l="">${M.uiIc('lista', '🗂️', { size: 15 })} Todas <span class="n">${abertas.length}</span></div>${LS.map((l) => `<div class="slot ${u.tLista === l.id ? 'on' : ''}" data-l="${esc(l.id)}" style="--c:${esc(l.color)}">${mod ? '' : esc(l.em) + ' '}${esc(l.name)} <span class="n">${abertas.filter((t) => t.lista === l.id).length}</span></div>`).join('')}${LS.length ? `<div class="slot ${u.tLista === '_sem' ? 'on' : ''}" data-l="_sem">${M.uiIc('baixar', '📥', { size: 15 })} Sem lista <span class="n">${abertas.filter((t) => !lsDe(t)).length}</span></div>` : ''}<div class="slot ${u.tAguardando ? 'on' : ''}" data-wait="1" tabindex="0" role="button" aria-pressed="${!!u.tAguardando}" title="Mostrar só tarefas marcadas como aguardando retorno">${M.uiIc('relogio', '⏳', { size: 15 })} Aguardando <span class="n">${nWait}</span></div><div class="slot col-mais" data-lnova="1" title="Criar uma lista (projeto ou área)">${M.uiIc('novo', '＋', { size: 14 })} Lista</div></div>
         ${LS.length ? `<div class="task-group-tools"><div class="seg" id="tAg" title="Como agrupar as tarefas"><button data-g="data" class="${porLista ? '' : 'on'}">${M.uiIc("cal", "📅")} Por data</button><button data-g="lista" class="${porLista ? 'on' : ''}">${M.uiIc("lista", "🗂️")} Por lista</button></div>${M.opcBtn('taskLists')}</div>` : ''}</div>
-      ${!open.length ? `<div class="empty" style="padding:26px 20px"><div class="big">${u.tAguardando ? '⏳' : '🎉'}</div><h3>${u.tAguardando ? 'Nenhuma tarefa aguardando retorno' : 'Nenhuma tarefa pendente'}</h3></div>` : ''}
+      ${!open.length ? `<div class="empty" style="padding:26px 20px"><div class="big">${u.tAguardando ? M.uiIc('relogio', '⏳', { size: 28 }) : M.uiIc('check', '🎉', { size: 28 })}</div><h3>${u.tAguardando ? 'Nenhuma tarefa aguardando retorno' : 'Nenhuma tarefa pendente'}</h3></div>` : ''}
       <div class="tcols">${G.map(([k, n, L]) => L.length ? `<div class="tgroup ${k}"><h4>${n} <span class="cnt">${L.length}</span>${k === 'late' && L.length > 1 ? '<button type="button" class="btn ghost sm tg-hoje" data-todas-hoje title="Muda a data de todas as atrasadas para hoje, de uma vez (dá para desfazer)">→ Todas para hoje</button>' : ''}</h4>${L.map(taskHTML).join('')}</div>` : '').join('')}
       ${feitas.length ? `<div class="tgroup feitas"><h4>${M.uiIc('tasks', '✅', { size: 15 })} Concluídas <span class="cnt">${feitas.length}</span></h4>${done.map(taskHTML).join('')}
-        ${feitas.length > FEITAS_1 ? `<div class="tmais"><small>Mostrando ${done.length} de ${feitas.length}</small>${resto > 0 ? `<button type="button" class="btn ghost sm" id="tMais" title="Traz as ${Math.min(FEITAS_MAIS, resto)} concluídas seguintes">⬇ Mostrar mais</button>` : ''}${nF > FEITAS_1 ? `<button type="button" class="btn ghost sm" id="tMenos" title="Volta a mostrar só as ${FEITAS_1} mais recentes">⬆ Mostrar menos</button>` : ''}</div>` : ''}</div>` : ''}</div>`;
+        ${feitas.length > FEITAS_1 ? `<div class="tmais"><small>Mostrando ${done.length} de ${feitas.length}</small>${resto > 0 ? `<button type="button" class="btn ghost sm" id="tMais" title="Traz as ${Math.min(FEITAS_MAIS, resto)} concluídas seguintes">${M.uiIc('descer', '⬇', { size: 14 })} Mostrar mais</button>` : ''}${nF > FEITAS_1 ? `<button type="button" class="btn ghost sm" id="tMenos" title="Volta a mostrar só as ${FEITAS_1} mais recentes">${M.uiIc('subir', '⬆', { size: 14 })} Mostrar menos</button>` : ''}</div>` : ''}</div>` : ''}</div>`;
     const ehEv = () => u.novoTipo === 'e';
     const pintaTipo = () => {
       const e = ehEv();
+      const detalhes = $('#tDetalhes');
+      if (detalhes) {
+        detalhes.hidden = e;
+        detalhes.setAttribute('aria-expanded', String(e || !!u.tOpcoes));
+      }
       $$('#tTipo button').forEach((b) => b.classList.toggle('on', (b.dataset.k === 'e') === e));
-      $('#tIn').placeholder = e ? 'Escreva o compromisso (ex.: Reunião com a Ana)…' : 'Escreva aqui o que você precisa fazer…';
+      $('#tIn').placeholder = e ? 'Ex. Reunião com a Ana' : 'Ex. Pagar conta amanhã';
       $('#tOpHr').hidden = $('#tOpPr').hidden = $('#tOpRp').hidden = $('#tQdo').hidden = e;
       $('#tOpIni').hidden = $('#tOpFim').hidden = !e;
       $('#tRpD').hidden = e || $('#tRp').value !== 'dias';
@@ -290,20 +298,50 @@
     const comMouse = matchMedia('(hover: hover) and (pointer: fine)').matches;
     $('#tTipo').onclick = (e) => { const b = e.target.closest('[data-k]'); if (!b) return; u.novoTipo = b.dataset.k; SFX.play('click'); pintaTipo(); if (comMouse) $('#tIn').focus(); };
     pintaTipo();
+    const detalhes = $('#tDetalhes');
+    if (detalhes) {
+      detalhes.onclick = () => {
+        u.tOpcoes = !u.tOpcoes;
+        detalhes.setAttribute('aria-expanded', String(u.tOpcoes));
+      };
+      const resumo = () => {
+        const campo = (id) => $(id)?.selectedOptions[0]?.textContent;
+        const data = $('#tDt').value, hora = $('#tHr').value;
+        const extras = [data && M.fmtDate(data), hora, $('#tPr').value !== M.prio('media').id && campo('#tPr'),
+          $('#tLsN')?.value && campo('#tLsN'), $('#tRp').value && campo('#tRp')];
+        detalhes.querySelector('span:not(.mc-icon,.mc-voxel)').textContent = extras.filter(Boolean).join(' · ') || 'Data, hora e opções';
+      };
+      $('#tOpcoes').addEventListener('change', resumo);
+      resumo();
+    }
     $('#tAdd').onclick = add;
-    $('#tIn').onkeydown = (e) => { if (e.key === 'Enter') add(); };
+    $('#tIn').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) add(); };
     // o botão fica apagado enquanto o campo está vazio: deixa claro que primeiro se escreve
     const pintaBtn = () => $('#tAdd').classList.toggle('apagado', !$('#tIn').value.trim());
     $('#tIn').oninput = pintaBtn; pintaBtn();
     const pintaDias = () => { const d = $('#tDt').value; $$('#tDias .chip-b').forEach((b) => b.classList.toggle('on', d === M.addDays(M.today(), +b.dataset.d))); };
-    $('#tDias').onclick = (e) => { const b = e.target.closest('.chip-b'); if (!b) return; const d = M.addDays(M.today(), +b.dataset.d); $('#tDt').value = $('#tDt').value === d ? '' : d; SFX.play('click'); pintaDias(); };
+    $('#tDias').onclick = (e) => { const b = e.target.closest('.chip-b'); if (!b) return; const d = M.addDays(M.today(), +b.dataset.d); $('#tDt').value = $('#tDt').value === d ? '' : d; SFX.play('click'); $('#tDt').dispatchEvent(new Event('change', { bubbles: true })); };
     $('#tDt').onchange = pintaDias;
     if ($('#tMais')) $('#tMais').onclick = () => { u.tasksFeitas = nF + FEITAS_MAIS; SFX.play('click'); M.render(); };
     if ($('#tMenos')) $('#tMenos').onclick = () => { u.tasksFeitas = 0; SFX.play('click'); M.render(); };
     if (comMouse) $('#tIn').focus();
     $('#tLs').onclick = (e) => { const x = e.target.closest('[data-l],[data-lnova],[data-wait]'); if (!x) return; if (x.dataset.lnova) return M.opcEditar('taskLists', null, { criou: (l) => { u.tLista = l.id; } }); if (x.dataset.wait) { u.tAguardando = !u.tAguardando; SFX.play('click'); M.render(); return; } u.tLista = x.dataset.l; if (!u.tLista) u.tAguardando = false; SFX.play('click'); M.render(); };
-    const espera = $('#tLs [data-wait]');
-    espera.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); espera.click(); $('#tLs [data-wait]')?.focus(); } };
+    const listas = $('#tLs');
+    for (const opcao of listas.querySelectorAll('.slot')) {
+      opcao.tabIndex = 0;
+      opcao.setAttribute('role', 'button');
+      if (opcao.hasAttribute('data-lnova')) opcao.setAttribute('aria-label', 'Criar lista');
+      else opcao.setAttribute('aria-pressed', String(opcao.classList.contains('on')));
+    }
+    listas.onkeydown = (evento) => {
+      if (evento.key !== 'Enter' && evento.key !== ' ') return;
+      const opcao = evento.target.closest('.slot');
+      if (!opcao) return;
+      evento.preventDefault();
+      const indice = [...listas.children].indexOf(opcao);
+      opcao.click();
+      if (!M.modalOpen()) $('#tLs')?.children[indice]?.focus();
+    };
     if ($('#tAg')) $('#tAg').onclick = (e) => { const b = e.target.closest('[data-g]'); if (!b) return; u.tAgrupa = b.dataset.g; SFX.play('click'); M.render(); };
     v.onclick = (e) => {
       if (e.target.closest('[data-todas-hoje]')) { // remarcar as atrasadas numa gravação só (um Desfazer volta todas)
@@ -469,6 +507,7 @@
     u.calDias = [7, 14, 30].includes(u.calDias) ? u.calDias : 14;
     const [Y, Mo] = u.calMonth, first = new Date(Y, Mo, 1), start = new Date(Y, Mo, 1 - first.getDay());
     const title = first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    const dataCompleta = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' });
     const days = [];
     for (let i = 0; i < 42; i++) { const d = new Date(start); d.setDate(start.getDate() + i); days.push(d); }
     const today = M.today();
@@ -480,12 +519,12 @@
     const diaItens = (k) => {
       const ts = M.db.tasks.filter((t) => dt(t) === k && (t.ev ? cv.comp : cv.tarefas) && (cv.feitas || !t.done)).sort((a, b) => (ht(a) || '99').localeCompare(ht(b) || '99'));
       const its = cv.itens ? M.db.items.filter((i) => M.dia(i.date) === k) : [];
-      const fs = cv.contas ? (M.db.fin || []).filter((f) => !f.pago && f.data === k && contasValidas.has(f.id)) : [];
+      const fs = cv.contas ? (M.db.fin || []).filter((f) => FIN_CALC.emAberto(f) && f.data === k && contasValidas.has(f.id)) : [];
       const rot = cv.habitos ? rotDia(k, today) : '';
       return { ts, its, fs, rot };
     };
-    const finChip = (f) => `<div class="chip fin ${esc(f.tipo)}" data-f="${esc(f.id)}" tabindex="0" role="button" title="${f.tipo === 'saida' ? 'A pagar' : 'A receber'}: ${esc(f.desc || 'lançamento')} · ${M.reais ? M.reais(f.valor) : f.valor}">${M.uiIc(f.tipo === 'saida' ? 'saida' : 'fin', f.tipo === 'saida' ? '🔻' : '💰', { size: 14 })} ${esc(f.desc || (f.tipo === 'saida' ? 'Conta' : 'Receber'))}${u.calModo === 'agenda' && M.reais ? ` <small style="color:var(--dim)">· ${esc(M.reais(f.valor))}</small>` : ''}</div>`;
-    const itChip = (i) => `<div class="chip it" style="--c:${M.type(i.type).color}" data-i="${i.id}" tabindex="0" role="button" title="${esc(i.title)}">${M.type(i.type).em} ${esc(i.title || 'Sem título')}</div>`;
+    const finChip = (f) => { const falta = FIN_CALC.faltaCentavos(f) / 100; return `<div class="chip fin ${esc(f.tipo)}" data-f="${esc(f.id)}" tabindex="0" role="button" title="${f.tipo === 'saida' ? 'A pagar' : 'A receber'}: ${esc(f.desc || 'lançamento')} · ${M.reais ? M.reais(falta) : falta}">${M.uiIc(f.tipo === 'saida' ? 'saida' : 'fin', f.tipo === 'saida' ? '🔻' : '💰', { size: 14 })} ${esc(f.desc || (f.tipo === 'saida' ? 'Conta' : 'Receber'))}${u.calModo === 'agenda' && M.reais ? ` <small style="color:var(--dim)">· ${esc(M.reais(falta))}</small>` : ''}</div>`; };
+    const itChip = (i) => `<div class="chip it" style="--c:${M.type(i.type).color}" data-i="${i.id}" tabindex="0" role="button" title="${esc(i.title)}">${ehMod() ? M.uiIc(({ '📚': 'livro', '✨': 'ia', '🔗': 'link' })[M.type(i.type).em] || 'arquivo', M.type(i.type).em, { size: 13 }) : M.type(i.type).em} ${esc(i.title || 'Sem título')}</div>`;
     const agendaHTML = () => {
       const blocos = [];
       let extras = 0;
@@ -505,12 +544,12 @@
     };
     const mesHTML = () => `<div class="cal-scroll" tabindex="0" role="region" aria-label="Grade mensal do calendário"><div class="cal">${['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d) => `<div class="dow">${d}</div>`).join('')}${days.map((d) => {
       const k = M.ymd(d), { ts, its, fs, rot } = diaItens(k);
-      return `<div class="day ${d.getMonth() !== Mo ? 'out' : ''} ${k === today ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'we' : ''}" data-d="${k}"><span class="dn">${d.getDate()}</span>${rot}${ts.map(chipHTML).join('')}${fs.map(finChip).join('')}${its.map(itChip).join('')}</div>`;
+      return `<div class="day ${d.getMonth() !== Mo ? 'out' : ''} ${k === today ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'we' : ''}" data-d="${k}" ${k === today ? 'aria-current="date"' : ''}><time class="dn" datetime="${k}" aria-label="${esc(dataCompleta.format(d))}">${d.getDate()}</time>${rot}${ts.map(chipHTML).join('')}${fs.map(finChip).join('')}${its.map(itChip).join('')}</div>`;
     }).join('')}</div></div>`;
     const topoEsq = u.calModo === 'agenda'
-      ? `<h3>Agenda · próximos ${u.calDias} dias</h3><div class="seg" id="calJanela" title="Janela da agenda">${[7, 14, 30].map((d) => `<button type="button" data-d="${d}" class="${u.calDias === d ? 'on' : ''}">${d} dias</button>`).join('')}</div>`
+      ? `<h3>Agenda · próximos ${u.calDias} dias</h3><div class="seg" id="calJanela" role="group" aria-label="Período da agenda" title="Janela da agenda">${[7, 14, 30].map((d) => `<button type="button" data-d="${d}" aria-pressed="${u.calDias === d}" class="${u.calDias === d ? 'on' : ''}">${d} dias</button>`).join('')}</div>`
       : `<button class="icon-btn" id="cp" aria-label="Mês anterior">${M.uiIc("voltar", "‹")}</button><h3>${title}</h3><button class="icon-btn" id="cn" aria-label="Próximo mês">${M.uiIc("avancar", "›")}</button><button class="btn ghost sm" id="ct">Hoje</button>`;
-    v.innerHTML = `<div class="cal-h">${topoEsq}<div class="cal-h-dir">${M.hint('Clique em um dia para adicionar uma tarefa ou um compromisso (com hora de início e fim). Arraste para outro dia para remarcar. O compromisso que já passou continua no dia, mais apagado.')}<div class="seg" id="calModo" title="Modo do calendário"><button type="button" data-m="mes" class="${u.calModo === 'mes' ? 'on' : ''}">${M.uiIc('cal', '🗓️', { size: 16 })} Mês</button><button type="button" data-m="agenda" class="${u.calModo === 'agenda' ? 'on' : ''}">${M.uiIc('lista', '📋', { size: 16 })} Agenda</button></div><button type="button" class="btn ghost sm" id="calIcs" title="Baixar tarefas e compromissos com data em arquivo .ics para Google Calendar, Apple ou Outlook">${M.uiIc('baixar', '📅', { size: 16 })} Exportar .ics</button></div></div>
+    v.innerHTML = `<div class="cal-h">${topoEsq}<div class="cal-h-dir">${M.hint('Clique em um dia para adicionar uma tarefa ou um compromisso (com hora de início e fim). Arraste para outro dia para remarcar. O compromisso que já passou continua no dia, mais apagado.')}<div class="seg" id="calModo" role="group" aria-label="Modo do calendário" title="Modo do calendário"><button type="button" data-m="mes" aria-pressed="${u.calModo === 'mes'}" class="${u.calModo === 'mes' ? 'on' : ''}">${M.uiIc('cal', '🗓️', { size: 16 })} Mês</button><button type="button" data-m="agenda" aria-pressed="${u.calModo === 'agenda'}" class="${u.calModo === 'agenda' ? 'on' : ''}">${M.uiIc('lista', '📋', { size: 16 })} Agenda</button></div><button type="button" class="btn ghost sm" id="calIcs" aria-label="Exportar calendário em .ics" title="Baixar tarefas e compromissos com data em arquivo .ics para Google Calendar, Apple ou Outlook">${M.uiIc('baixar', '📅', { size: 16 })} <span>Exportar<span class="cal-ext"> .ics</span></span></button></div></div>
       <div class="cal-ver" id="calVer" role="group" aria-label="O que mostrar no calendário"><span class="lbl">Mostrar:</span>${CV.map(([k, n]) => `<button type="button" class="chip-b ${cv[k] ? 'on' : ''}" data-cv="${k}" aria-pressed="${!!cv[k]}">${n}</button>`).join('')}</div>
       ${u.calModo === 'agenda' ? agendaHTML() : mesHTML()}`;
     const go = (n) => { const d = new Date(Y, Mo + n, 1); u.calMonth = [d.getFullYear(), d.getMonth()]; M.render(); };

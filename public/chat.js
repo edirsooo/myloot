@@ -229,8 +229,8 @@
     if (!lista.firstChild) lista.append(h('p', { class: 'ia-nada' }, S.filtro === 'active' ? 'Nenhuma conversa ainda.' : S.filtro === 'archived' ? 'Nada arquivado.' : 'A lixeira está vazia.'));
     if (S.prox) lista.append(bt('Mostrar mais', () => listar(true)));
     const rola = lado.querySelector('.ia-lista'), y = rola ? rola.scrollTop : 0;
-    lado.replaceChildren(h('div', { class: 'ia-lado-h' }, bt(rotuloIcone('novo', '➕', 'Nova conversa'), novaConversa, '', { disabled: !pronto() }), botaoIc('mais', '⋯', 'Retomar sessão e backup do chat', menuGeral)),
-      h('div', { class: 'ia-filtro', role: 'group', 'aria-label': 'Quais conversas mostrar' }, Object.entries(ativos).map(([k, n]) => h('button', { type: 'button', class: S.filtro === k ? 'on' : '', 'aria-pressed': String(S.filtro === k), onclick: () => { S.filtro = k; listar(); } }, n))), lista);
+    lado.replaceChildren(h('div', { class: 'ia-lado-h' }, bt(rotuloIcone('novo', '➕', 'Nova conversa'), novaConversa, '', { 'aria-label': 'Nova conversa', disabled: !pronto() }), botaoIc('mais', '⋯', 'Retomar sessão e backup do chat', menuGeral)),
+      h('div', { class: 'ia-filtro', role: 'group', 'aria-label': 'Quais conversas mostrar' }, Object.entries(ativos).map(([k, n]) => h('button', { type: 'button', class: S.filtro === k ? 'on' : '', 'aria-label': n, 'aria-pressed': String(S.filtro === k), onclick: () => { S.filtro = k; listar(); } }, n))), lista);
     lista.scrollTop = y;
   }
   async function listar(mais, quieto) {

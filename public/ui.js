@@ -17,21 +17,34 @@
     return svg ? '<span class="mc-voxel" style="display:contents" aria-hidden="true">' + esc(fallback) +
       '</span><span class="mc-icon" hidden>' + svg + '</span>' : esc(fallback);
   };
+  const porTipo = { estudo: 'livro', prompt: 'ia', instrucao: 'lista', comando: 'ajustes', link: 'link', nota: 'arquivo' };
+  M.iconeTipo = (tipo) => M.uiIc(porTipo[tipo.id] || 'arquivo', tipo.em);
   M.ic = (n, t) => {
     const svg = window.Icone?.(n, { size: t || 16 });
     return svg ? '<span class="mc-voxel" style="display:contents">' + icVoxel(n, t) +
       '</span><span class="mc-icon" hidden>' + svg + '</span>' : icVoxel(n, t);
   };
-  M.hint = (t) => `<span class="hint" data-tip="${esc(t)}">?</span>`;
+  M.hint = (t) => `<span class="hint" role="button" tabindex="0" aria-label="Ajuda" data-tip="${esc(t)}">?</span>`;
   M.sw = (id, on, label, tip) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span class="t"></span>${label ? `<span>${label}</span>` : ''}${tip ? M.hint(tip) : ''}</label>`;
+
+  const iconesAcao = {
+    '✅': 'check', '⚠️': 'alerta', '📅': 'cal', '📋': 'copiar', '📦': 'arquivar', '📤': 'enviar',
+    '🎯': 'rot', '🏆': 'ach', '🔁': 'repetir', '⏭': 'proxima', '🗑️': 'trash', '💾': 'backup',
+    '✏️': 'editar', '✍️': 'editar', '⭐': 'estrela', '📑': 'duplicar', '📁': 'pasta', '🔗': 'link',
+    '💰': 'fin', '📎': 'anexo', '🔍': 'buscar', '⬇️': 'baixar', '📌': 'fixar', '❌': 'alerta',
+    '↗': 'abrir', '🧰': 'tools', '📄': 'arquivo', '✔': 'check', '➕': 'novo', '👁️': 'ver',
+  };
+  const avisoVisual = (mensagem) => {
+    const texto = String(mensagem ?? '');
+    const simbolo = texto.split(' ', 1)[0];
+    if (texto.length === simbolo.length || !/^\p{Extended_Pictographic}/u.test(simbolo) || simbolo.length > 6) return esc(texto);
+    return M.uiIc(iconesAcao[simbolo] || 'info', simbolo, { size: 16 }) + ' ' + esc(texto.slice(simbolo.length + 1));
+  };
 
   M.toast = (msg, undo) => {
     const el = document.createElement('div');
     el.className = 'toast';
-    const texto = String(msg ?? '');
-    const prefixo = /^(✅|⚠️|📅|📋|📦|📤|🎯|🏆|🔁|⏭|🗑️) /.exec(texto);
-    const icones = { '✅': 'check', '⚠️': 'alerta', '📅': 'cal', '📋': 'copiar', '📦': 'arquivar', '📤': 'enviar', '🎯': 'rot', '🏆': 'ach', '🔁': 'repetir', '⏭': 'proxima', '🗑️': 'trash' };
-    el.innerHTML = `<span>${prefixo ? M.uiIc(icones[prefixo[1]], prefixo[1], { size: 16 }) + ' ' + esc(texto.slice(prefixo[0].length)) : esc(texto)}</span>`;
+    el.innerHTML = '<span>' + avisoVisual(msg) + '</span>';
     $('#toasts').appendChild(el);
     if (!undo) { setTimeout(() => el.remove(), 2800); return; }
     // aviso com Desfazer: fica 5 segundos, com uma barrinha mostrando o tempo; o mouse em cima segura o aviso
@@ -48,17 +61,51 @@
   };
 
   // campo obrigatório vazio: avisa, balança o campo e põe o cursor nele (o botão nunca fica "mudo")
-  M.falta = (el, msg) => { if (!el) return; M.toast(msg); el.classList.remove('falta'); void el.offsetWidth; el.classList.add('falta'); el.focus(); SFX.play('error'); setTimeout(() => el.classList.remove('falta'), 900); };
+  let proximoErro = 0;
+  const erros = new WeakMap();
+  M.falta = (el, msg) => {
+    if (!el) return;
+    if (el.matches('input, textarea, select') && el.closest('.fld')) {
+      let aviso = erros.get(el);
+      if (!aviso) {
+        aviso = document.createElement('small');
+        aviso.id = 'erroCampo' + ++proximoErro;
+        aviso.className = 'aviso-campo';
+        aviso.setAttribute('role', 'alert');
+        el.closest('.fld').append(aviso);
+        erros.set(el, aviso);
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-errormessage', aviso.id);
+        const limpar = () => {
+          el.removeAttribute('aria-invalid');
+          el.removeAttribute('aria-errormessage');
+          aviso.remove();
+          erros.delete(el);
+          el.removeEventListener('input', limpar);
+          el.removeEventListener('change', limpar);
+        };
+        el.addEventListener('input', limpar);
+        el.addEventListener('change', limpar);
+      }
+      aviso.innerHTML = avisoVisual(msg);
+    } else M.toast(msg);
+    el.classList.remove('falta');
+    void el.offsetWidth;
+    el.classList.add('falta');
+    el.focus();
+    SFX.play('error');
+    setTimeout(() => el.classList.remove('falta'), 900);
+  };
 
   // clicar em qualquer parte de um campo de data ou hora abre o calendário / relógio (não só no ícone pequeno)
   document.addEventListener('click', (e) => { const el = e.target; if (el && el.tagName === 'INPUT' && (el.type === 'date' || el.type === 'time') && el.showPicker) { try { el.showPicker(); } catch (_) {} } });
 
   // rodapé das fichas que salvam sozinhas (item e cliente): mostra que está salvo e dá um botão claro para concluir
-  M.rodapeSalvar = (novo) => `<div class="salvar-bar"><span class="sv-st" id="svSt"></span><span style="flex:1"></span>${novo ? '<button class="btn ghost" id="svNo" style="flex:none">Descartar</button>' : '<button class="btn ghost" id="svRev" style="flex:none" hidden>↩ Descartar alterações</button>'}<button class="btn" id="svOk" style="flex:none">${M.uiIc('check', '✔')} Salvar e fechar</button></div>`;
+  M.rodapeSalvar = (novo) => `<div class="salvar-bar"><span class="sv-st" id="svSt"></span><span style="flex:1"></span>${novo ? '<button class="btn ghost" id="svNo" style="flex:none">Descartar</button>' : '<button class="btn ghost" id="svRev" style="flex:none" hidden>' + M.uiIc('desfazer', '↩') + ' Descartar alterações</button>'}<button class="btn" id="svOk" style="flex:none">${M.uiIc('check', '✔')} Salvar e fechar</button></div>`;
   M.rodapePinta = (m, o, novo) => {
     const st = m && $('#svSt', m); if (!st) return;
     const p = !novo && M.rasc.pendente(o);
-    st.textContent = novo ? '🆕 Ficha nova: clique em Salvar para concluir' : p ? '📝 Alterações ainda não salvas (ficam guardadas como rascunho)' : '✔ Tudo salvo';
+    st.innerHTML = novo ? M.uiIc('novo', '🆕') + ' Ficha nova. Clique em Salvar para concluir.' : p ? M.uiIc('editar', '📝') + ' Alterações guardadas como rascunho' : M.uiIc('check', '✔') + ' Tudo salvo';
     st.parentElement.classList.toggle('pend', !!p);
     const r = $('#svRev', m); if (r) r.hidden = !p;
   };
@@ -150,14 +197,16 @@
     const L = [...fichas.values()];
     dock.hidden = !L.some((f) => f.el); // sem ficha guardada, não tem barra
     if (dock.hidden) { dock.innerHTML = ''; return; }
-    dock.innerHTML = L.map((f) => { const t = M.type(f.it.type), nome = f.it.title || 'Sem título', on = !f.el && atualId === f.it.id; return `<div class="dock-i ${on ? 'on' : ''}" data-d="${esc(f.it.id)}" style="--c:${esc(t.color)}" tabindex="0" role="button" aria-label="${on ? 'Ficha aberta' : 'Voltar para a ficha'}: ${esc(nome)}" title="${esc(nome)}"><span aria-hidden="true">${t.em}</span><b>${esc(nome.slice(0, 28))}</b><button type="button" class="xbtn" data-dx="${esc(f.it.id)}" title="Fechar esta ficha" aria-label="Fechar a ficha ${esc(nome)}">${M.uiIc('fechar', '✕')}</button></div>`; }).join('');
+    dock.innerHTML = L.map((f) => { const t = M.type(f.it.type), nome = f.it.title || 'Sem título', on = !f.el && atualId === f.it.id; return `<div class="dock-i ${on ? 'on' : ''}" data-d="${esc(f.it.id)}" style="--c:${esc(t.color)}" tabindex="0" role="button" aria-label="${on ? 'Ficha aberta' : 'Voltar para a ficha'}: ${esc(nome)}" title="${esc(nome)}"><span aria-hidden="true">${M.iconeTipo(t)}</span><b>${esc(nome.slice(0, 28))}</b><button type="button" class="xbtn" data-dx="${esc(f.it.id)}" title="Fechar esta ficha" aria-label="Fechar a ficha ${esc(nome)}">${M.uiIc('fechar', '✕')}</button></div>`; }).join('');
   };
   M.fichaMinimizar = () => {
     const ov = $('#overlay'), e = atualId && fichas.get(atualId), m = ov.querySelector('.modal');
     if (!e || !m || !ov.classList.contains('on')) return false;
-    e.el = m; e.onClose = onClose; onClose = null;
+    e.el = m; e.onClose = onClose; e.abridor = abridor; onClose = null;
     ov.removeChild(m); ov.classList.remove('on'); ov.innerHTML = ''; sujo = false; foto0 = null; atualId = null; abridor = null; M.cur = null;
-    M.fichasPinta(); return true;
+    M.fichasPinta();
+    dock.querySelector(`[data-d="${CSS.escape(e.it.id)}"]`)?.focus({ preventScroll: true });
+    return true;
   };
   M.fichaRestaurar = (id) => {
     const e = fichas.get(id); if (!e || !e.el) return false;
@@ -165,9 +214,12 @@
     if (ov.classList.contains('on')) { if (atualId) M.fichaMinimizar(); else return false; } // há outra janela (não ficha) na frente: não mexe
     document.body.classList.remove('menu');
     ov.innerHTML = ''; ov.appendChild(e.el); ov.classList.add('on'); ov.onmousedown = (ev) => { if (ev.target === ov) M.fecharPeloUsuario(); };
+    abridor = e.abridor || document.getElementById('btnNew');
+    e.abridor = null;
     onClose = e.onClose; e.el = null; e.onClose = null; atualId = id; M.cur = e.it; sujo = false; foto0 = null;
     M.fichasPinta(); SFX.play('open');
     { const el = ov.firstElementChild; if (el.onfichavolta) el.onfichavolta(); } // a tela da ficha acerta o que mudou enquanto estava minimizada
+    ov.querySelector('#eMin')?.focus({ preventScroll: true });
     return true;
   };
   dock.onclick = (ev) => {
@@ -191,7 +243,7 @@
   });
   // teclado e leitor de tela: botão só com símbolo ganha nome; coisas clicáveis que não são botão entram no Tab
   const NOMES = { '✕': 'Fechar', '×': 'Fechar', '‹': 'Anterior', '›': 'Próximo', '◀': 'Anterior', '▶': 'Próximo', '🗑️': 'Apagar', '✏️': 'Editar', '⋯': 'Mais ações', '↑': 'Subir', '↓': 'Descer', '＋': 'Adicionar', '+': 'Adicionar', '−': 'Diminuir' };
-  const CLICAVEIS = '.slot, .fin-row, .cal .day, .tdate[data-a], .prio[data-a], .tev, th[data-sort], .card.cli, #focus, .rowi, .catrow .ico';
+  const CLICAVEIS = '.slot, .cal .day, .tdate[data-a], .prio[data-a], .tev, th[data-sort], .card.cli, #focus, .rowi, .catrow .ico, a[data-bk], a[data-go], #gFull';
   M.acessivel = (root) => {
     if (!root || !root.querySelectorAll) return;
     root.querySelectorAll('button:not([aria-label])').forEach((b) => {
@@ -200,20 +252,46 @@
       const n = b.getAttribute('title') || NOMES[t]; if (n) b.setAttribute('aria-label', n);
     });
     root.querySelectorAll(CLICAVEIS).forEach((e) => {
-      if (/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(e.tagName) || e.hasAttribute('tabindex')) return;
+      if (e.matches('button,a[href],input,select,textarea') || e.hasAttribute('tabindex')) return;
       e.tabIndex = 0; if (!e.getAttribute('role')) e.setAttribute('role', 'button');
       if (!e.getAttribute('aria-label') && e.getAttribute('title')) e.setAttribute('aria-label', e.getAttribute('title'));
     });
   };
   // roda depois de cada redesenho de tela e de janela (uma vez por quadro, por mais que a tela mude)
   let acPend = 0;
-  const acObs = new MutationObserver(() => { if (acPend) return; acPend = requestAnimationFrame(() => { acPend = 0; ['#view', '#overlay', '#hud', '#side'].forEach((q) => M.acessivel(document.querySelector(q))); }); });
-  addEventListener('DOMContentLoaded', () => ['#view', '#overlay', '#hud', '#side'].forEach((q) => { const e = document.querySelector(q); if (e) acObs.observe(e, { childList: true, subtree: true }); }));
-  if (document.readyState !== 'loading') ['#view', '#overlay', '#hud', '#side'].forEach((q) => { const e = document.querySelector(q); if (e) acObs.observe(e, { childList: true, subtree: true }); });
+  const alterados = new Set();
+  const acObs = new MutationObserver((mudancas) => {
+    for (const mudanca of mudancas) {
+      if (!mudanca.addedNodes.length) continue;
+      const alvo = mudanca.target;
+      if (alvo.nodeType !== 1) continue;
+      if (alvo.matches('button')) alterados.add(alvo.parentElement);
+      else if (Array.from(mudanca.addedNodes).some((novo) => novo.nodeType === 1)) alterados.add(alvo);
+    }
+    if (acPend || !alterados.size) return;
+    acPend = requestAnimationFrame(() => {
+      acPend = 0;
+      for (const raiz of alterados) {
+        if (!raiz?.isConnected) continue;
+        let acima = raiz.parentElement;
+        while (acima && !alterados.has(acima)) acima = acima.parentElement;
+        if (!acima) M.acessivel(raiz);
+      }
+      alterados.clear();
+    });
+  });
+  const observar = () => {
+    for (const raiz of $$('#view, #overlay, #hud, #side, #bnav')) {
+      M.acessivel(raiz);
+      acObs.observe(raiz, { childList: true, subtree: true });
+    }
+  };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', observar);
+  else observar();
   // Enter ou Espaço num cartão ou linha que funciona como botão (role="button") faz o mesmo que clicar
   document.addEventListener('keydown', (e) => {
     if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== document.activeElement || e.defaultPrevented) return; // a tela já tratou: não abre duas vezes
-    const t = e.target; if (!t.matches || !t.matches('[role="button"][tabindex]') || /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+    const t = e.target; if (!t.matches || !t.matches('[role="button"][tabindex]') || t.matches('button,a[href],input,textarea,select')) return;
     e.preventDefault(); t.click();
   });
   // ----- versões das fichas (item e cliente) -----
@@ -266,22 +344,63 @@
   const avisaSujo = (m) => {
     if (m.querySelector('.sair-aviso')) return M.falta(m.querySelector('.sair-aviso'), '✍️ Salve ou escolha “Sair sem salvar”');
     const d = document.createElement('div'); d.className = 'sair-aviso';
-    d.innerHTML = `<span>✍️ Você mudou algo aqui e ainda não salvou.</span><span class="sa-b"><button type="button" class="btn ghost sm" data-sa="fica">Continuar editando</button>${chaveJ(m) ? '<button type="button" class="btn sm" data-sa="rasc" title="Fecha e guarda o que você escreveu: ao abrir esta janela de novo, dá para recuperar">📝 Sair e guardar rascunho</button>' : ''}<button type="button" class="btn danger sm" data-sa="sai">Descartar</button></span>`;
+    d.innerHTML = `<span>${M.uiIc('editar', '✍️')} Há alterações sem salvar.</span><span class="sa-b"><button type="button" class="btn ghost sm" data-sa="fica">Continuar editando</button>${chaveJ(m) ? '<button type="button" class="btn sm" data-sa="rasc" title="Fecha e guarda o que você escreveu: ao abrir esta janela de novo, dá para recuperar">' + M.uiIc('arquivo', '📝') + ' Sair e guardar rascunho</button>' : ''}<button type="button" class="btn danger sm" data-sa="sai">Descartar</button></span>`;
+    const campoAnterior = document.activeElement;
+    d.setAttribute('role', 'group');
+    d.setAttribute('aria-labelledby', 'tituloSair');
+    d.firstElementChild.id = 'tituloSair';
     m.prepend(d); d.scrollIntoView({ block: 'nearest' });
-    d.onclick = (e) => { const a = e.target.dataset.sa; if (a === 'fica') d.remove(); if (a === 'sai' || a === 'rasc') { if (a === 'rasc') rascGuarda(m); else rascTira(m); sujo = false; foto0 = fotoJanela(m); const x = m.querySelector('.modal-h #x'); if (x) x.click(); else M.closeModal(); } };
+    d.querySelector('[data-sa="fica"]').focus({ preventScroll: true });
+    d.onclick = (e) => {
+      const acao = e.target.closest('[data-sa]')?.dataset.sa;
+      if (acao === 'fica') {
+        d.remove();
+        if (m.contains(campoAnterior)) campoAnterior.focus();
+        return;
+      }
+      if (acao === 'rasc') {
+        if (!rascGuarda(m)) {
+          M.toast('O navegador não conseguiu guardar o rascunho. Salve antes de sair.');
+          return;
+        }
+      } else if (acao === 'sai') rascTira(m);
+      else return;
+      sujo = false;
+      foto0 = fotoJanela(m);
+      const fechar = m.querySelector('.modal-h #x');
+      if (fechar) fechar.click();
+      else M.closeModal();
+    };
   };
   // rascunho das janelas pequenas (tarefa, lançamento, hábito, meta, ferramenta…): a chave é o título da janela + como ela abriu,
   // então a mesma janela do mesmo objeto acha o rascunho de volta. Fica no navegador por 14 dias (até 30 rascunhos).
   const RK = 'myloot-rasc-janelas';
   const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
   const rascLe = () => { try { const o = JSON.parse(localStorage.getItem(RK) || '{}') || {}, lim = Date.now() - 14 * 864e5; for (const k of Object.keys(o)) if (!(o[k].at > lim)) delete o[k]; return o; } catch (_) { return {}; } };
-  const rascGrava = (o) => { const ks = Object.keys(o).sort((a, b) => o[b].at - o[a].at); ks.slice(30).forEach((k) => delete o[k]); try { localStorage.setItem(RK, JSON.stringify(o)); } catch (_) {} };
+  const rascGrava = (o) => {
+    const ks = Object.keys(o).sort((a, b) => o[b].at - o[a].at);
+    ks.slice(30).forEach((k) => delete o[k]);
+    try {
+      localStorage.setItem(RK, JSON.stringify(o));
+      return true;
+    } catch (_) { return false; }
+  };
   // campos que já gravam na hora (checklist e blocos do Trello/Notion) não entram no rascunho: recuperar não pode disparar gravação
   const campos = (m) => [...m.querySelectorAll('input,textarea,select')].filter((e) => e.type !== 'search' && e.type !== 'file' && !e.closest('.tr-ckl,.nt-blocos,.nt-novo') && !e.matches('[data-cknovo]'));
   const chaveJ = (m) => m.dataset.rk || '';
   const valCampos = (m) => campos(m).map((e) => (e.type === 'checkbox' || e.type === 'radio' ? !!e.checked : e.value));
   // b: como os campos estavam ao abrir; na recuperação só volta o que a pessoa mudou (o resto fica com o valor novo)
-  const rascGuarda = (m) => { const k = chaveJ(m); if (!k) return; const o = rascLe(); o[k] = { at: Date.now(), tit: (m.querySelector('.modal-h h2') || {}).textContent || '', v: valCampos(m), b: m._base || null }; rascGrava(o); };
+  const rascGuarda = (m) => {
+    const k = chaveJ(m); if (!k) return;
+    const o = rascLe();
+    const valores = valCampos(m);
+    o[k] = {
+      at: Date.now(), tit: (m.querySelector('.modal-h h2') || {}).textContent || '',
+      v: valores, b: m._base || null,
+      contexto: m.rascunho?.guardar(Object.fromEntries(campos(m).map((campo, indice) => [campo.id, valores[indice]]))),
+    };
+    return rascGrava(o);
+  };
   const rascTira = (m) => { const k = chaveJ(m); if (!k) return; const o = rascLe(); if (o[k]) { delete o[k]; rascGrava(o); } };
   // janela nova com botão de salvar: marca a chave e, se tem rascunho dela, oferece recuperar
   // fichas que montam o formulário depois de buscar na internet (Trello, Notion) chamam M.rascVer() quando ele fica pronto
@@ -290,13 +409,22 @@
     m.dataset.rkOk = '1'; m._base = valCampos(m);
     // a ficha pode trazer a própria chave (ex.: trello:<id>); as outras janelas usam o título + como abriram
     const h = m.querySelector('.modal-h h2'); if (!m.dataset.rk) m.dataset.rk = hash(((h && h.textContent) || '') + SEP + fotoJanela(m));
-    const r = rascLe()[m.dataset.rk]; if (!r || r.v.length !== campos(m).length) return;
+    const gravados = rascLe();
+    if (m.rascunho?.origem && !gravados[m.dataset.rk]) m.dataset.rk += '-' + hash(m.rascunho.origem);
+    const r = gravados[m.dataset.rk];
+    if (!r || !Array.isArray(r.v) || (r.contexto ? !m.rascunho : r.v.length !== campos(m).length)) return;
     const d = document.createElement('div'); d.className = 'rasc-aviso';
-    d.innerHTML = `<span>📝 Você saiu daqui sem salvar em ${new Date(r.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${new Date(r.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</span><span class="sa-b"><button type="button" class="btn sm" data-ra="sim">Recuperar o que escrevi</button><button type="button" class="btn ghost sm" data-ra="nao">Descartar</button></span>`;
+    d.innerHTML = `<span>${M.uiIc('arquivo', '📝')} Você saiu daqui sem salvar em ${new Date(r.at).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${new Date(r.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</span><span class="sa-b"><button type="button" class="btn sm" data-ra="sim">Recuperar o que escrevi</button><button type="button" class="btn ghost sm" data-ra="nao">Descartar</button></span>`;
     m.querySelector('.modal-b') ? m.querySelector('.modal-b').prepend(d) : m.prepend(d);
     d.onclick = (e) => {
       const a = e.target.dataset.ra; if (!a) return;
-      if (a === 'sim') campos(m).forEach((el, i) => { const v = r.v[i]; if (Array.isArray(r.b) && r.b.length === r.v.length && r.b[i] === v) return; if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== !!v) { el.checked = !!v; el.dispatchEvent(new Event('change', { bubbles: true })); } } else if (el.value !== v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } });
+      if (a === 'sim' && r.contexto) {
+        if (!m.rascunho.recuperar(r.contexto)) {
+          M.toast('Confira os dados do lançamento. O rascunho continua guardado.');
+          return;
+        }
+      }
+      else if (a === 'sim') campos(m).forEach((el, i) => { const v = r.v[i]; if (Array.isArray(r.b) && r.b.length === r.v.length && r.b[i] === v) return; if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked !== !!v) { el.checked = !!v; el.dispatchEvent(new Event('change', { bubbles: true })); } } else if (el.value !== v) { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } });
       const o = rascLe(); delete o[m.dataset.rk]; rascGrava(o); d.remove(); if (a === 'sim') M.toast('📝 Rascunho recuperado. Confira e salve.');
     };
   };
@@ -310,7 +438,12 @@
     ov.classList.remove('on'); ov.innerHTML = ''; sujo = false; foto0 = null;
     if (atualId) { fichas.delete(atualId); atualId = null; M.fichasPinta(); }
     const ab = abridor; abridor = null;
-    if (ab && ab.isConnected && ab.focus) setTimeout(() => { if (!M.modalOpen()) ab.focus({ preventScroll: true }); }, 0);
+    if (ab && ab !== document.body) setTimeout(() => {
+      if (M.modalOpen() || document.activeElement !== document.body) return;
+      const reposicao = ab.id ? document.getElementById(ab.id) : ab.dataset.id && document.querySelector(`#view [data-id="${CSS.escape(ab.dataset.id)}"]`);
+      const destino = ab.isConnected ? ab : reposicao;
+      if (destino?.getClientRects().length) destino.focus({ preventScroll: true });
+    }, 0);
     const f = onClose; onClose = null;
     if (f) f();
     // janela aberta de dentro da ficha de um cliente (tarefa, lançamento, modelos, confirmação): ao fechar de qualquer jeito
@@ -348,7 +481,7 @@
       if (en.sub) { const s = document.createElement('div'); s.className = 'sub'; s.textContent = en.sub; lista.appendChild(s); return; }
       const b = document.createElement('button');
       if (en.fixo) b.className = 'ctx-end';
-      b.innerHTML = `<span>${en.icone ? M.uiIc(en.icone, en.em) : esc(en.em || '')}</span><span>${esc(en.t)}</span>`;
+      b.innerHTML = `<span>${en.em || en.icone ? M.uiIc(en.icone || iconesAcao[en.em] || 'mais', en.em) : ''}</span><span>${esc(en.t)}</span>`;
       b.onclick = () => { c.hidden = true; en.fn(); };
       (en.fixo ? c : lista).appendChild(b);
     });
@@ -447,15 +580,15 @@
       res.innerHTML = (q ? '' : '<div class="sub">Comandos · digite para buscar em tudo</div>') + list.map((r, i) => r.kind === 'cmd'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc(cmdIcons[r.c[0]], r.c[0])}</span><span>${hi(r.c[1], q)}</span>${r.c[2] ? `<kbd>${r.c[2]}</kbd>` : '<small>comando</small>'}</div>`
         : r.kind === 'item'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.type(r.it.type).em}</span><span>${hi(r.it.title || 'Sem título', q)}</span><small>${r.where}</small></div>`
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.iconeTipo(M.type(r.it.type))}</span><span>${hi(r.it.title || 'Sem título', q)}</span><small>${r.where}</small></div>`
         : r.kind === 'cli'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('cliente', '👤')}</span><span>${hi(r.c.nome || 'Sem nome', q)}${r.c.empresa ? ' · ' + esc(r.c.empresa) : ''}</span><small>cliente</small></div>`
         : r.kind === 'opp'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>💼</span><span>${hi(r.o.titulo || 'Oportunidade', q)}${r.cliente ? ' · ' + esc(r.cliente) : ''}</span><small>${esc(r.estagio)}</small></div>`
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('empresa', '💼')}</span><span>${hi(r.o.titulo || 'Oportunidade', q)}${r.cliente ? ' · ' + esc(r.cliente) : ''}</span><small>${esc(r.estagio)}</small></div>`
         : r.kind === 'fin'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${r.f.tipo === 'saida' ? '🔻' : '💰'}</span><span>${hi(r.f.desc || 'Lançamento', q)} · ${esc(M.reais(r.f.valor))}</span><small>${r.f.pago ? (r.f.tipo === 'saida' ? 'pago' : 'recebido') : 'em aberto'} · ${esc(M.fmtDate ? M.fmtDate(r.f.data) : r.f.data)}</small></div>`
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${r.f.tipo === 'saida' ? M.uiIc('saida', '🔻') : M.uiIc('entrada', '💰')}</span><span>${hi(r.f.desc || 'Lançamento', q)} · ${esc(M.reais(r.f.valor))}</span><small>${esc(FIN_CALC.estadoDe(r.f, M.today(), FIN_CALC.escopoDe(r.f)).rotulo)} · ${esc(M.fmtDate ? M.fmtDate(r.f.data) : r.f.data)}</small></div>`
         : r.kind === 'hab' || r.kind === 'meta'
-        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${esc((r.h || r.g).em || '🎯')}</span><span>${hi((r.h || r.g).nome || '', q)}</span><small>${r.kind === 'hab' ? 'hábito' : 'meta'}</small></div>`
+        ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('rot', (r.h || r.g).em || '🎯')}</span><span>${hi((r.h || r.g).nome || '', q)}</span><small>${r.kind === 'hab' ? 'hábito' : 'meta'}</small></div>`
         : r.kind === 'tool'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc('tools', '🧰')}</span><span>${hi(r.t.n || '', q)}</span><small>ferramenta</small></div>`
         : `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc(r.t.ev ? 'cal' : 'tasks', r.t.ev ? '📅' : r.t.done ? '✅' : '☐')}</span><span>${hi(r.t.text, q)}</span><small>${r.t.ev ? 'compromisso' : r.t.done ? 'tarefa concluída' : 'tarefa'}</small></div>`).join('');

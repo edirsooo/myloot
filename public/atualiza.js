@@ -114,7 +114,7 @@
   };
 
   M.versaoSection = () => `<section class="stat"><div class="cfg-h">🎁 Versão</div>
-    <div class="cfg-row"><span class="l">MyLoot <span id="verAtual" style="font:700 12px var(--mono)">…</span> ${M.hint('O MyLoot guarda a versão anterior para você poder voltar. Seus dados ficam na pasta da instalação original.')}</span><button class="btn ghost sm" id="verChk" style="flex:none;min-height:44px">🔎 Procurar atualização</button></div>
+    <div class="cfg-row"><span class="l">MyLoot <span id="verAtual" style="font:700 12px var(--mono)">…</span> ${M.hint('O MyLoot guarda a versão anterior para você poder voltar. Seus dados ficam na pasta da instalação original.')}</span><button class="btn ghost sm" id="verChk" style="flex:none;min-height:44px">${M.uiIc('buscar', '🔎')} Procurar atualização</button></div>
     <div class="cfg-row" id="verVoltarLinha" hidden><span class="l">Versão guardada</span><button class="btn ghost sm" id="verVoltar" style="flex:none;min-height:44px">Voltar à outra versão</button></div>
     <div class="cfg-row" id="verPastas" hidden><span class="l"></span></div></section>`;
   M.versaoBind = () => {

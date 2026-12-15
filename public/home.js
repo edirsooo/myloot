@@ -45,7 +45,7 @@
   const vazio = (t) => `<small style="color:var(--faint)">${t}</small>`;
   const num = (v, pad, min, max) => { const n = Math.round(+v); return Number.isFinite(n) && n >= min && n <= max ? n : pad; };
   const tit = (w, pad) => esc(w.titulo || pad);
-  const titIcone = (w, ic, em, titulo) => w.titulo ? esc(w.titulo) : M.uiIc(ic, em) + ' ' + esc(titulo);
+  const titIcone = (w, ic, em, titulo) => w.titulo && !moderno() ? esc(w.titulo) : M.uiIc(ic, em) + ' ' + esc(w.titulo || titulo);
   const PAGINAS = [['lib', '📦', 'Biblioteca'], ['tasks', '✅', 'Tarefas'], ['rot', '🎯', 'Rotina'], ['cal', '🗓️', 'Calendário'], ['clients', '👥', 'Clientes'], ['fin', '💰', 'Financeiro'], ['tools', '🧰', 'Ferramentas'], ['ach', '🏆', 'Conquistas'], ['trash', '🗑️', 'Lixeira'], ['cfg', '⚙️', 'Configurações']];
   const MODOS = [
     ['tarefa', 'Tarefa', 'algo para fazer', 'tasks', '✅'],
@@ -59,12 +59,24 @@
   const W = {
     saudacao: { em: '👋', nome: 'Saudação e resumo', desc: 'Bom dia, a data, o resumo do dia, nível e meta de XP.', un: 1, tam: 'g', topo: 1,
       html(w, c) {
-        const g = M.db.game, s = M.db.settings;
+        const g = M.db.game, s = M.db.settings, isMod = moderno();
+        if (isMod) return `<div class="dia">
+          <div class="dia-paisagem" aria-hidden="true"></div>
+          <div class="dia-texto">
+            <p class="dia-data">${esc(c.date)}</p>
+            <h1>${esc(w.titulo || c.hi)}</h1>
+            <p class="dia-agenda"><span>${c.sum}</span>${c.sumFin}${c.sumBk}</p>
+            <div class="dia-atalhos">
+              <button type="button" data-go="lib">${M.uiIc('lib')} <b>${M.db.items.length}</b> ${M.db.items.length === 1 ? 'item salvo' : 'itens salvos'}</button>
+              <button type="button" data-go="tasks">${M.uiIc('tasks')} <b>${c.open.length}</b> ${c.open.length === 1 ? 'tarefa aberta' : 'tarefas abertas'}</button>
+            </div>
+          </div>
+        </div>`;
         return `<div class="hero"><img class="pix" src="/bau.png" alt="">
-          <div class="grow"><h1>${esc(c.hi.slice(0, c.hi.lastIndexOf(" ") + 1))}<span class="hero-sauda-fim">${esc(c.hi.slice(c.hi.lastIndexOf(" ") + 1))}${moderno() ? '' : '! <span class="hero-aceno" aria-hidden="true">👋</span>'}</span></h1><p class="hero-data">${c.date}</p><p>${c.sum}${c.sumFin}${c.sumBk}</p>
+          <div class="grow"><h1>${esc(c.hi.slice(0, c.hi.lastIndexOf(" ") + 1))}<span class="hero-sauda-fim">${esc(c.hi.slice(c.hi.lastIndexOf(" ") + 1))}! <span class="hero-aceno" aria-hidden="true">👋</span></span></h1><p class="hero-data">${c.date}</p><p>${c.sum}${c.sumFin}${c.sumBk}</p>
             <div class="mini" style="margin-top:12px">${s.gamify ? `<div>Nv ${M.levelOf(g.xp)}<small>${esc(M.levelName(M.levelOf(g.xp)))}</small></div><div>${M.uiIc('streak', '🔥')} ${$('#hudStreak b') ? $('#hudStreak b').textContent : 0}<small>dias seguidos</small></div>` : ''}<div>${M.db.items.length}<small>itens no loot</small></div><div>${c.open.length}<small>tarefas abertas</small></div></div>
           </div>
-          ${s.gamify ? `<div class="ring" style="--p:${c.pct}" title="Meta de hoje: ${c.dayXp} / ${Number(s.dailyGoal) || 50} XP"><span>${c.pct}%<small>${moderno() ? 'Meta' : 'META'}</small></span></div>` : ''}
+          ${s.gamify ? `<div class="ring" style="--p:${c.pct}" title="Meta de hoje: ${c.dayXp} / ${Number(s.dailyGoal) || 50} XP"><span>${c.pct}%<small>META</small></span></div>` : ''}
         </div>`;
       } },
     // v2.23.1: quem testou no celular não entendeu para que serve cada tela; este quadro explica e some com "Entendi"
@@ -75,10 +87,13 @@
           ['rot', '🎯', 'Rotina', 'Hábitos que você marca todo dia (beber água, ler) e metas com número (ex.: 12 livros no ano).'],
           ['cal', '🗓️', 'Calendário', 'Tudo o que tem data, junto num mês só.'],
           ['clients', '👥', 'Clientes e Financeiro', 'Para quem atende clientes: a ficha, as tarefas e o dinheiro de cada um.']];
-        return `<div class="panel w-guia"><h4>${titIcone(w, 'info', '🧭', 'Para que serve cada tela')}</h4>
-          <div class="w-guia-l">${L.map(([id, em, n, d]) => `<button type="button" class="w-guia-i" data-go="${id}"><span class="em" aria-hidden="true">${M.uiIc(id, em)}</span><span class="tx"><b>${n}</b><small>${d}</small></span><span class="vai" aria-hidden="true">→</span></button>`).join('')}</div>
+        const topo = moderno()
+          ? `<details class="panel w-guia"><summary>${titIcone(w, 'livro', '🧭', 'Guia do MyLoot')}<small>Conheça as seções</small>${M.uiIc('seta-baixo')}</summary>`
+          : `<div class="panel w-guia"><h4>${titIcone(w, 'info', '🧭', 'Para que serve cada tela')}</h4>`;
+        return `${topo}
+          <div class="w-guia-l">${L.map(([id, em, n, d]) => `<button type="button" class="w-guia-i" aria-label="${esc(n)}" data-go="${id}"><span class="em" aria-hidden="true">${M.uiIc(id, em)}</span><span class="tx"><b>${n}</b><small>${d}</small></span><span class="vai" aria-hidden="true">→</span></button>`).join('')}</div>
           <p class="w-guia-p">Para criar qualquer coisa, use o <b>＋ Novo</b>. O <b>?</b> ao lado do nome de cada tela mostra o passo a passo dela.</p>
-          <button type="button" class="btn ghost sm" data-guia-ok>${M.uiIc('check', '✔')} Entendi, pode esconder</button></div>`;
+          <button type="button" class="btn ghost sm" aria-label="Entendi, pode esconder" data-guia-ok>${M.uiIc('check', '✔')} Entendi, pode esconder</button></${moderno() ? 'details' : 'div'}>`;
       } },
     captura: { em: '📥', nome: 'Guardar rápido', desc: 'O que você quer guardar? Tarefa, nota, prompt ou link, escrevendo ou falando.', un: 1, tam: 'g', topo: 1,
       aj: [['modos', 'modos', 'Tipos que aparecem']],
@@ -89,13 +104,13 @@
         const ph = { tarefa: 'Escreva a tarefa e aperte Enter…', nota: 'Anote uma ideia rápida…', prompt: 'Cole um prompt para guardar…', link: 'Cole um link…' };
         return `<div class="qc">
           <div class="qc-esq">
-            <div class="qc-topo"><div class="qc-copy"><h2 id="qcTit"><span class="qc-l1"><span class="qc-3d" aria-hidden="true"><span class="qc-cubo"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="qc-f f1">📝</span><span class="qc-f f2">✨</span><span class="qc-f f3">🔗</span><span class="qc-f f4">✅</span></span><span>O que você quer</span></span> <b>guardar?</b></h2><p>Escolha o tipo, escreva ou fale. O MyLoot guarda no lugar certo.</p></div></div>
+            <div class="qc-topo"><div class="qc-copy">${moderno() ? `<h2 id="qcTit">${M.uiIc('captura')} Captura rápida</h2>` : `<h2 id="qcTit"><span class="qc-l1"><span class="qc-3d" aria-hidden="true"><span class="qc-cubo"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="qc-f f1">📝</span><span class="qc-f f2">✨</span><span class="qc-f f3">🔗</span><span class="qc-f f4">✅</span></span><span>O que você quer</span></span> <b>guardar?</b></h2>`}<p>Escolha o tipo, escreva ou fale. O MyLoot guarda no lugar certo.</p></div></div>
             ${modes.length > 1 ? `<div class="qc-tipos" id="qcM" role="group" aria-labelledby="qcTit">${modes.map(([k, n, d, ic, em]) => `<button type="button" data-m="${k}" class="${qcMode === k ? 'on' : ''}" aria-pressed="${qcMode === k}"><b>${M.uiIc(ic, em)} ${n}</b><small>${d}</small></button>`).join('')}</div>` : ''}
           </div>
           <div class="qc-dir">
             <label class="qc-lab" for="qcIn">${rot[qcMode]}</label>
-            <textarea id="qcIn" rows="4" placeholder="${ph[qcMode]}" autocomplete="off">${esc(qcTxt)}</textarea>
-            <div class="qc-linha">${M.micBtn('#qcIn') || '<button type="button" class="mic-in" id="qcVoz" title="Criar por voz" aria-label="Criar por voz">🎙️</button>'}<span class="qc-dica">Enter guarda · Shift + Enter pula linha</span><button class="btn" id="qcGo">Guardar ↵</button></div>
+            <textarea id="qcIn" rows="4" placeholder="${moderno() && qcMode === 'tarefa' ? 'O que você precisa fazer?' : ph[qcMode]}" autocomplete="off">${esc(qcTxt)}</textarea>
+            <div class="qc-linha">${M.micBtn('#qcIn') || `<button type="button" class="mic-in" id="qcVoz" title="Criar por voz" aria-label="Criar por voz">${M.uiIc('voz', '🎙️', { size: 15 })}</button>`}<span class="qc-dica">Enter guarda · Shift + Enter pula linha</span><button class="btn" id="qcGo">Guardar ${M.uiIc("retorno", "↵")}</button></div>
           </div>
         </div>`;
       } },
@@ -103,11 +118,11 @@
       html: () => '<aside class="panel g-side" id="gSide"></aside>', depois: () => M.graphPanel($('#gSide')) },
     hoje: { em: '🌞', nome: 'Para hoje', desc: 'Tarefas de hoje e atrasadas, e os hábitos do dia.', un: 1, tam: 'm',
       aj: [['habitos', 'sim', 'Mostrar os hábitos de hoje', true]],
-      html(w, c) { return `<div class="panel principal"><h4>${titIcone(w, 'hoje', '🌞', 'Para hoje')} <a data-go="tasks">ver todas →</a></h4>${[...c.late, ...c.now].map(M.taskHTML).join('') || `<div class="empty" style="padding:22px">Tudo em dia ${M.uiIc('check', '✨')}</div>`}${w.cfg.habitos !== false && M.rotinaHojeHTML ? M.rotinaHojeHTML() : ''}</div>`; } },
+      html(w, c) { return `<div class="panel principal"><h4>${titIcone(w, 'hoje', '🌞', 'Para hoje')} <a data-go="tasks">${moderno() ? 'Ver todas ' + M.uiIc('seta-dir') : 'ver todas →'}</a></h4>${[...c.late, ...c.now].map(M.taskHTML).join('') || `<div class="empty" style="padding:22px">Tudo em dia ${moderno() ? '' : M.uiIc('check', '✨')}</div>`}${w.cfg.habitos !== false && M.rotinaHojeHTML ? M.rotinaHojeHTML() : ''}</div>`; } },
     missoes: { em: '🎯', nome: 'Missões do dia', desc: 'Missões que dão bônus de XP quando você completa todas. Zeram todo dia.', un: 1, tam: 'm',
       aj: [['missoes', 'missoes', 'Missões (0 desliga)']],
       html(w) {
-        if (!M.db.settings.gamify) return `<div class="panel"><h4>${titIcone(w, 'rot', '🎯', 'Missões do dia')}</h4>${vazio('Os pontos estão desligados. Ligue em Configurações → Diversão.')}</div>`;
+        if (moderno() || !M.db.settings.gamify) return `<div class="panel"><h4>${titIcone(w, 'rot', '🎯', 'Missões do dia')}</h4>${vazio(moderno() ? 'Disponível apenas no visual Voxel.' : 'Os pontos estão desligados. Ligue em Configurações → Diversão.')}</div>`;
         return `<div class="panel"><h4>${titIcone(w, 'rot', '🎯', 'Missões do dia')} ${M.hint('Complete todas para ganhar um bônus de XP. Zera todo dia. Escolha as missões no ⚙️ (em ✏️ Organizar Início).')}</h4>${M.quests().map((q) => `<div class="quest ${q.v >= q.max ? 'ok' : ''}"><span>${M.uiIc(iconeMissao[q.em], q.em)} ${q.t}</span><div class="bar"><i style="width:${Math.min(100, (q.v / q.max) * 100)}%"></i></div><small>${q.v >= q.max ? '✔' : q.v + '/' + q.max}</small></div>`).join('')}</div>`;
       } },
     andamento: { em: '⛏️', nome: 'Itens por status', desc: 'Os itens de um status (por padrão, “Em andamento”).', tam: 'p',
@@ -115,7 +130,7 @@
       html(w) {
         const st = M.statusDe(w.cfg.status || 'and'), n = num(w.cfg.n, 5, 1, 30);
         const L = M.db.items.filter((i) => !i.arq && M.statusDe(i.status).id === st.id).sort((a, b) => b.updated - a.updated).slice(0, n);
-        return `<div class="panel"><h4>${w.titulo ? esc(w.titulo) : `${st.id === 'and' && st.em === '⛏️' ? M.uiIc('foco', st.em, { size: 16 }) : esc(st.em)} ${esc(st.name)}`}</h4>${L.map(rowItem).join('') || vazio(`Nada em “${esc(st.name)}”.`)}</div>`;
+        return `<div class="panel"><h4>${w.titulo ? esc(w.titulo) : `${st.id === 'and' && st.em === '⛏️' ? M.uiIc('foco', st.em, { size: 16 }) : esc(st.em)} ${esc(st.name)}`}</h4>${L.map(rowItem).join('') || vazio(moderno() ? 'Nenhum item com este status.' : `Nada em “${esc(st.name)}”.`)}</div>`;
       } },
     favoritos: { em: '⭐', nome: 'Favoritos', desc: 'Os itens marcados com a estrela.', un: 1, tam: 'p', aj: [['n', 'n', 'Quantos mostrar', 5]],
       html(w) { const L = M.db.items.filter((i) => i.fav).sort((a, b) => b.updated - a.updated).slice(0, num(w.cfg.n, 5, 1, 30)); return `<div class="panel"><h4>${titIcone(w, 'estrela', '⭐', 'Favoritos')}</h4>${L.map(rowItem).join('') || vazio('Marque um item com a estrela.')}</div>`; } },
@@ -123,7 +138,7 @@
       aj: [['tipo', 'tipo', 'Só deste tipo'], ['n', 'n', 'Quantos mostrar', 6]],
       html(w) {
         const L = M.db.items.filter((i) => !w.cfg.tipo || i.type === w.cfg.tipo).sort((a, b) => b.updated - a.updated).slice(0, num(w.cfg.n, 6, 1, 30));
-        return `<div class="panel"><h4>${w.cfg.tipo ? tit(w, `${M.type(w.cfg.tipo).em} ${M.type(w.cfg.tipo).name}: últimos`) : titIcone(w, 'historico', '🕘', 'Mexidos por último')} <a data-go="lib">biblioteca →</a></h4>${L.map(rowItem).join('') || vazio('Seu loot está vazio.')}</div>`;
+        return `<div class="panel"><h4>${w.cfg.tipo ? tit(w, `${moderno() ? '' : M.type(w.cfg.tipo).em + ' '}${M.type(w.cfg.tipo).name}: últimos`) : titIcone(w, 'historico', '🕘', 'Mexidos por último')} <a data-go="lib">${moderno() ? 'Biblioteca ' + M.uiIc('seta-dir') : 'biblioteca →'}</a></h4>${L.map(rowItem).join('') || vazio(moderno() ? 'Nenhum item salvo ainda.' : 'Seu loot está vazio.')}</div>`;
       } },
     habitos: { em: '🔁', nome: 'Hábitos de hoje', desc: 'Só os hábitos do dia, com o botão de marcar.', un: 1, tam: 'm',
       html(w) { const h = M.rotinaHojeHTML ? M.rotinaHojeHTML() : ''; return `<div class="panel w-hab">${h ? (w.titulo ? `<h4>${esc(w.titulo)}</h4>` : '') + h : `<h4>${titIcone(w, 'repetir', '🔁', 'Hábitos de hoje')}</h4>${vazio('Nenhum hábito para hoje. Crie na Rotina.')} <a data-go="rot">abrir a Rotina →</a>`}</div>`; } },
@@ -131,15 +146,15 @@
       html(w, c) {
         const ate = M.addDays(c.today, num(w.cfg.dias, 7, 1, 60));
         const L = M.db.tasks.filter((t) => !t.done && t.date && M.diaOrd(t.date) >= c.today && M.diaOrd(t.date) <= ate && (t.ev || t.hora) && !M.evPassou(t)).sort((a, b) => a.date.localeCompare(b.date) || (a.hora || '').localeCompare(b.hora || '')).slice(0, 12);
-        return `<div class="panel"><h4>${titIcone(w, 'cal', '📅', 'Próximos compromissos')} <a data-go="cal">calendário →</a></h4>${L.map((t) => `<div class="w-ag" data-tk="${esc(t.id)}"><span class="w-ag-d">${t.date === c.today ? 'Hoje' : M.fmtDate(t.date)}</span><b>${esc(t.text)}</b><small>${esc(t.ev ? M.faixaHora(t) : '⏰ ' + t.hora)}</small></div>`).join('') || vazio('Nada marcado com hora nos próximos dias.')}</div>`;
+        return `<div class="panel"><h4>${titIcone(w, 'cal', '📅', 'Próximos compromissos')} <a data-go="cal">calendário →</a></h4>${L.map((t) => `<div class="w-ag" data-tk="${esc(t.id)}"><span class="w-ag-d">${t.date === c.today ? 'Hoje' : M.fmtDate(t.date)}</span><b>${esc(t.text)}</b><small>${esc(t.ev ? M.faixaHora(t) : t.hora)}</small></div>`).join('') || vazio('Nada marcado com hora nos próximos dias.')}</div>`;
       } },
     contas: { em: '💰', nome: 'Contas', desc: 'Contas atrasadas e dos próximos dias, e o saldo do mês.', un: 1, tam: 'm', aj: [['dias', 'n', 'Mostrar até quantos dias à frente', 7]],
       html(w, c) {
         const valeF = M.valem('fin'), F = (M.db.fin || []).filter((f) => valeF.has(f.id)), ate = M.addDays(c.today, num(w.cfg.dias, 7, 0, 60)), mes = c.today.slice(0, 7);
-        const L = F.filter((f) => !f.pago && f.data <= ate).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 10);
+        const L = F.filter((f) => FIN_CALC.emAberto(f) && f.data <= ate).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 10);
         const R = M.finResumo ? M.finResumo(F.filter((f) => (f.data || '').slice(0, 7) === mes)) : null;
         return `<div class="panel"><h4>${titIcone(w, 'fin', '💰', 'Contas')} <a data-go="fin">financeiro →</a></h4>${R ? `<div class="w-saldo"><span>Saldo do mês</span><b class="${R.saldo >= 0 ? 'pos' : 'neg'}">${M.reais(R.saldo)}</b><small>previsão ${M.reais(R.prev)}</small></div>` : ''}
-          ${L.map((f) => `<div class="w-ct ${f.data < c.today ? 'late' : ''}" data-fin="${esc(f.id)}"><span>${f.data === c.today ? 'Hoje' : f.data.slice(8) + '/' + f.data.slice(5, 7)}</span><b>${esc(f.desc || (f.tipo === 'entrada' ? 'Entrada' : 'Saída'))}</b><em class="${f.tipo === 'entrada' ? 'pos' : 'neg'}">${f.tipo === 'entrada' ? '+' : '−'} ${M.reais(f.valor)}</em></div>`).join('') || vazio('Nenhuma conta em aberto nesses dias. 🎉')}</div>`;
+          ${L.map((f) => { const falta = FIN_CALC.faltaCentavos(f) / 100; return `<div class="w-ct ${f.data < c.today ? 'late' : ''}" data-fin="${esc(f.id)}"><span>${f.data === c.today ? 'Hoje' : f.data.slice(8) + '/' + f.data.slice(5, 7)}</span><b>${esc(f.desc || (f.tipo === 'entrada' ? 'Entrada' : 'Saída'))}</b><em class="${f.tipo === 'entrada' ? 'pos' : 'neg'}">${f.tipo === 'entrada' ? '+' : '−'} ${M.reais(falta)}</em></div>`; }).join('') || vazio(moderno() ? 'Nenhuma conta em aberto nesses dias.' : 'Nenhuma conta em aberto nesses dias. 🎉')}</div>`;
       } },
     metas: { em: '🏆', nome: 'Metas', desc: 'Barras das suas metas em aberto.', un: 1, tam: 'p',
       html(w) {
@@ -171,7 +186,7 @@
   const lista = () => {
     if (!Array.isArray(M.db.homeWidgets)) { M.db.homeWidgets = PADRAO.map((o) => Object.assign({}, o, { cfg: {} })); M.db.settings.guiaPosto = 1; }
     // quem já tinha o Início montado ganha o guia uma vez, logo depois da saudação (se tirar, não volta sozinho)
-    if (!M.db.settings.guiaPosto) {
+    if (!M.db.settings.guiaPosto) M.hist.silencio(() => {
       M.db.settings.guiaPosto = 1;
       if (!M.db.homeWidgets.some((w) => w.tipo === 'guia')) {
         const sd = M.db.homeWidgets.find((w) => w.tipo === 'saudacao');
@@ -179,19 +194,26 @@
         reordena(M.db.homeWidgets.filter((w) => W[w.tipo]).sort((a, b) => (a.ord || 0) - (b.ord || 0)));
       }
       M.save();
-    }
+    });
     return M.db.homeWidgets.filter((w) => W[w.tipo]).sort((a, b) => (a.ord || 0) - (b.ord || 0));
   };
   const reordena = (L) => L.forEach((w, i) => { if (w.ord !== i) { w.ord = i; w.updated = Date.now(); } });
   const mexe = (w, o) => { Object.assign(w, o, { updated: Date.now() }); M.save(); };
   const celular = () => matchMedia('(max-width:700px)').matches;
+  const disponivel = (widget) => !moderno() || widget.tipo !== 'missoes';
   const TAMS = [['p', 'P', 'Pequeno'], ['m', 'M', 'Médio'], ['g', 'G', 'Grande'], ['cheio', '▭', 'Largura toda']];
+
+  const iconeWidget = {
+    saudacao: 'home', guia: 'tutorial', captura: 'novo', mapa: 'mapa', hoje: 'hoje', missoes: 'rot',
+    andamento: 'foco', favoritos: 'estrela', recentes: 'historico', habitos: 'repetir', agenda: 'cal',
+    contas: 'fin', metas: 'ach', funil: 'clients', foco: 'foco', nota: 'arquivo', atalhos: 'link',
+  };
 
   function barra(w, i, n) {
     const d = W[w.tipo];
     return `<div class="wdg-bar" role="toolbar" aria-label="Organizar ${esc(d.nome)}">
       <button type="button" class="wdg-mv" data-wa="mv" title="Arraste para mudar de lugar (ou use as setas do teclado)" aria-label="Mover ${esc(d.nome)}">⠿</button>
-      <span class="wdg-nm">${esc(d.em)} ${esc(w.titulo || d.nome)}</span>
+      <span class="wdg-nm">${M.uiIc(iconeWidget[w.tipo], d.em)} ${esc(w.titulo || d.nome)}</span>
       <button type="button" class="icon-btn sm" data-wa="up" ${i ? '' : 'disabled'} title="Para antes" aria-label="Mover para antes">${M.uiIc("subir", "↑")}</button><button type="button" class="icon-btn sm" data-wa="down" ${i < n - 1 ? '' : 'disabled'} title="Para depois" aria-label="Mover para depois">${M.uiIc("descer", "↓")}</button>
       <span class="wdg-tams">${TAMS.map(([k, l, t]) => `<button type="button" data-wt="${k}" class="${w.tam === k ? 'on' : ''}" title="${t}" aria-label="Tamanho ${t}" aria-pressed="${w.tam === k}">${l}</button>`).join('')}</span>
       <button type="button" class="icon-btn sm" data-wa="aj" title="Ajustes" aria-label="Ajustes de ${esc(d.nome)}">${M.uiIc("cfg", "⚙️")}</button>
@@ -206,12 +228,17 @@
     const open = M.db.tasks.filter(M.tarefaPendente); // compromisso que já passou não conta como pendente
     const late = open.filter((t) => t.date && M.diaOrd(t.date) < today), now = open.filter((t) => M.dia(t.date) === today);
     const dayXp = Number((g.log[today] || { xp: 0 }).xp) || 0, pct = Math.min(100, Math.round((dayXp / (s.dailyGoal || 50)) * 100));
-    const sum = late.length || now.length ? `${now.length} tarefa${now.length === 1 ? '' : 's'} para hoje${late.length ? ` · <b style="color:var(--red)">${late.length} atrasada${late.length === 1 ? '' : 's'}</b>` : ''}` : (moderno() ? M.uiIc('check', '✔') + ' Dia livre, nada marcado para hoje' : 'Nada marcado para hoje. Dia livre! 🎉');
+    const tarefasHoje = `${now.length} tarefa${now.length === 1 ? '' : 's'} para hoje`;
+    const soAtrasadas = moderno() && late.length && !now.length;
+    const atrasadas = `${late.length} ${soAtrasadas ? (late.length === 1 ? 'tarefa ' : 'tarefas ') : ''}atrasada${late.length === 1 ? '' : 's'}`;
+    let sum = soAtrasadas ? '' : tarefasHoje;
+    if (late.length) sum += `${sum ? ' · ' : ''}<b style="color:var(--red)">${atrasadas}</b>`;
+    if (!now.length && !late.length) sum = moderno() ? M.uiIc('check', '✔') + ' Nada marcado para hoje' : 'Nada marcado para hoje. Dia livre! 🎉';
     const contas = M.finHoje ? M.finHoje() : [];
-    const sumFin = contas.length ? ` · <a data-go="fin" style="color:var(--amber);cursor:pointer">${M.uiIc('fin', '💰')} ${contas.length} conta${contas.length > 1 ? 's' : ''} para hoje ou atrasada${contas.length > 1 ? 's' : ''}</a>` : '';
+    const sumFin = contas.length ? `${moderno() ? ' ' : ' · '}<a data-go="fin" style="color:var(--amber);cursor:pointer">${M.uiIc('fin', '💰')} ${contas.length} conta${contas.length > 1 ? 's' : ''} para hoje ou atrasada${contas.length > 1 ? 's' : ''}</a>` : '';
     // lembrete de backup: nunca fez (e já tem bastante coisa) ou o último backup tem mais de 14 dias
     const bk = s.bkUlt || 0, diasBk = bk ? Math.floor((Date.now() - bk) / 864e5) : -1;
-    const sumBk = !M.remoto && ((!bk && M.db.items.length + M.db.tasks.length > 30) || diasBk > 14) ? ` · <a data-bk style="color:var(--amber);cursor:pointer" title="Abre Configurações → Dados e backup">${M.uiIc('backup', '💾')} ${bk ? `último backup há ${diasBk} dias` : 'faça um backup'}</a>` : '';
+    const sumBk = !M.remoto && ((!bk && M.db.items.length + M.db.tasks.length > 30) || diasBk > 14) ? `${moderno() ? ' ' : ' · '}<a data-bk style="color:var(--amber);cursor:pointer" title="Abre Configurações → Dados e backup">${M.uiIc('backup', '💾')} ${bk ? `último backup há ${diasBk} dias` : moderno() ? 'Fazer backup' : 'faça um backup'}</a>` : '';
     const data = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
     const date = data[0].toLocaleUpperCase('pt-BR') + data.slice(1);
     const c = { today, hi, date, sum, sumFin, sumBk, open, late, now, dayXp, pct };
@@ -219,7 +246,14 @@
     const cel = celular(), todos = lista();
     // no Organizar aparecem todos (inclusive os "só no celular" quando se está no PC, e vice-versa), apagadinhos, para dar para voltar atrás
     const foraAqui = (w) => (cel ? w.soPc : w.soCel);
-    const L = todos.filter((w) => org || (!w.oculto && !foraAqui(w)));
+    const L = todos.filter((w) => disponivel(w) && (org || (!w.oculto && !foraAqui(w))));
+    // A ordem visual e a de teclado coincidem. Nunca grava a disposição do Moderno no Voxel.
+    const panoramico = moderno() && !org && todos.length === PADRAO.length &&
+      todos.every((w, i) => w.id === PADRAO[i].id && w.tam === PADRAO[i].tam && w.alto === PADRAO[i].alto && !w.oculto && !w.soPc && !w.soCel);
+    if (panoramico) {
+      const ordem = ['saudacao', 'captura', 'mapa', 'hoje', 'missoes', 'andamento', 'favoritos', 'recentes', 'guia'];
+      L.sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo));
+    }
     const corpo = L.map((w, i) => {
       const d = W[w.tipo];
       let html; try { html = d.html(w, c); } catch (e) { html = `<div class="panel">${vazio('⚠️ Este widget não abriu: ' + esc(e.message))}</div>`; }
@@ -228,7 +262,7 @@
     v.innerHTML = `<div class="home-acoes${org ? ' on' : ''}">${org
       ? `<span class="home-org-t">${M.uiIc("editar", "🧩")} Organizando o Início ${M.hint('Arraste pelo ⠿ (ou use ↑ ↓) para mudar a ordem. P, M, G e ▭ mudam o tamanho. ⚙️ tem os ajustes de cada um, 🙈 oculta sem perder e ✕ tira do Início (dá para pôr de volta em ＋ Adicionar). Tudo tem Desfazer.')}</span><span class="grow"></span><button class="btn ghost sm" id="hPad">${M.uiIc('desfazer', '↺')} Voltar ao padrão</button><button class="btn ghost sm" id="hAdd">${M.uiIc("novo", "＋")} Adicionar widget</button><button class="btn sm" id="hOrg">${M.uiIc("check", "✔")} Pronto</button>`
       : `<span class="grow"></span><button class="btn ghost sm" id="hOrg" title="Escolher, mover, mudar de tamanho e tirar os quadros do Início">${M.uiIc('editar', '✏️')} Organizar Início</button>`}</div>
-      <div class="home-g${org ? ' org' : ''}">${corpo || `<div class="empty wdg tam-cheio"><div class="big">🧩</div><h3>Seu Início está vazio</h3><p>Escolha os quadros que quer ver aqui.</p><button class="btn" id="hAdd2" style="margin-top:12px">${M.uiIc("novo", "＋")} Adicionar widget</button></div>`}</div>`;
+      <div class="home-g${panoramico ? ' panoramico' : ''}${org ? ' org' : ''}">${corpo || `<div class="empty wdg tam-cheio"><div class="big">${M.uiIc('personalizar','🧩')}</div><h3>Seu Início está vazio</h3><p>Escolha os quadros que quer ver aqui.</p><button class="btn" id="hAdd2" style="margin-top:12px">${M.uiIc("novo", "＋")} Adicionar widget</button></div>`}</div>`;
     L.forEach((w) => { const d = W[w.tipo]; if (d.depois && (!w.oculto || org)) try { d.depois(w); } catch (_) {} });
 
     // ----- guardar rápido -----
@@ -238,7 +272,7 @@
         const val = input.value.trim(); if (!val) return M.falta(input, '✍️ Escreva algo primeiro (ou fale no 🎙️)');
         const isUrl = /^(https?:\/\/|www\.)\S+$/i.test(val);
         const mode = isUrl ? 'link' : qcMode;
-        if (mode === 'tarefa') { M.addTask(val); M.toast('✅ Tarefa criada'); }
+        if (mode === 'tarefa') { M.addTask(val); M.toast(moderno() ? 'Tarefa criada' : '✅ Tarefa criada'); }
         else {
           const title = mode === 'link' ? val.replace(/^https?:\/\/(www\.)?/i, '').split(/[/?#]/)[0] : val.split('\n')[0].slice(0, 60);
           const novoIt = M.createItem({ type: mode, title, content: mode === 'nota' && val.length <= 60 ? '' : (isUrl && !/^https?:/i.test(val) ? 'https://' + val : val), cat: '' });
@@ -247,14 +281,14 @@
             const it = M.db.items.find((x) => x.id === novoIt.id);
             if (it && r && r.titulo && it.title === title) { it.title = r.titulo.slice(0, 140); it.updated = Date.now(); M.save(); if (M.ui.page === 'home' || M.ui.page === 'lib') M.render(); }
           }).catch(() => {});
-          M.toast(`${M.type(mode).em} Guardado no loot`);
+          M.toast(moderno() ? 'Item salvo na Biblioteca' : `${M.type(mode).em} Guardado no loot`);
         }
         qcTxt = ''; M.render(); if ($('#qcIn')) $('#qcIn').focus();
       };
       $('#qcGo').onclick = save;
       if ($('#qcVoz')) $('#qcVoz').onclick = () => M.voz(); // no celular o áudio vai para o PC transcrever
       input.oninput = () => { qcTxt = input.value; };
-      input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } }; // Shift + Enter pula linha
+      input.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); } }; // Shift + Enter pula linha
       // trocar Tarefa/Nota/Prompt/Link redesenha a tela: o texto já digitado continua no campo, com o cursor no fim
       if ($('#qcM')) $('#qcM').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; qcTxt = input.value; qcMode = b.dataset.m; SFX.play('click'); M.render(); const i = $('#qcIn'); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (_) {} };
     }
@@ -315,7 +349,7 @@
     if (a === 'rm') return tirar(w);
   }
   function move(w, d) {
-    const cel = celular(), L = lista().filter((x) => org || (!x.oculto && !(cel ? x.soPc : x.soCel))), i = L.indexOf(w), j = i + d; // a mesma lista que aparece na tela
+    const cel = celular(), L = lista().filter((x) => disponivel(x) && (org || (!x.oculto && !(cel ? x.soPc : x.soCel)))), i = L.indexOf(w), j = i + d; // a mesma lista que aparece na tela
     if (i < 0 || j < 0 || j >= L.length) return;
     const T = lista(), a = T.indexOf(L[i]), b = T.indexOf(L[j]); [T[a], T[b]] = [T[b], T[a]]; reordena(T);
     M.save(); SFX.play('drop'); M.render();
@@ -347,10 +381,10 @@
     const L = lista();
     const m = M.modal(`<div class="modal-h"><h2>${M.uiIc("novo", "＋")} Adicionar widget</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
       <div class="modal-b"><p class="opc-dica">Escolha o que quer ver no Início. Depois arraste pelo ⠿ para pôr no lugar e use P, M, G ou ▭ para o tamanho.</p>
-        <div class="w-gal">${Object.entries(W).map(([k, d]) => {
+        <div class="w-gal">${Object.entries(W).filter(([tipo]) => !moderno() || tipo !== 'missoes').map(([k, d]) => {
           const tem = L.filter((w) => w.tipo === k), oc = tem.find((w) => w.oculto);
-          const bt = d.un && tem.length ? (oc ? `<button type="button" class="btn ghost sm" data-mostra="${esc(oc.id)}">👁 Mostrar</button>` : '<span class="w-gal-ja">✔ Já está no Início</span>') : `<button type="button" class="btn sm" data-add="${k}">＋ Adicionar</button>`;
-          return `<div class="w-gal-c"><span class="w-gal-em">${d.em}</span><div><b>${esc(d.nome)}</b><small>${esc(d.desc)}</small></div>${bt}</div>`;
+          const bt = d.un && tem.length ? (oc ? `<button type="button" class="btn ghost sm" data-mostra="${esc(oc.id)}">${M.uiIc('ver', '👁')} Mostrar</button>` : '<span class="w-gal-ja">✔ Já está no Início</span>') : `<button type="button" class="btn sm" data-add="${k}">＋ Adicionar</button>`;
+          return `<div class="w-gal-c"><span class="w-gal-em">${M.uiIc(iconeWidget[k], d.em)}</span><div><b>${esc(d.nome)}</b><small>${esc(d.desc)}</small></div>${bt}</div>`;
         }).join('')}</div></div>`);
     $('#x', m).onclick = M.closeModal;
     m.querySelector('.w-gal').onclick = (e) => {
@@ -380,7 +414,7 @@
       if (tp === 'links') return `<div class="fld"><label for="aj-${k}">${rot}</label><textarea id="aj-${k}" rows="3" placeholder="Canva | https://canva.com">${esc(cf[k] || '')}</textarea></div>`;
       return '';
     };
-    const m = M.modal(`<div class="modal-h"><h2>⚙️ ${esc(d.em)} ${esc(d.nome)}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('cfg', '⚙️ ' + d.em)} ${esc(d.nome)}</h2><button class="icon-btn" id="x" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div>
       <div class="modal-b">
         ${w.tipo === 'saudacao' || w.tipo === 'captura' || w.tipo === 'mapa' ? '' : `<div class="fld"><label for="ajT">Nome no título <small style="color:var(--faint)">(opcional)</small></label><input type="text" id="ajT" maxlength="60" value="${esc(w.titulo || '')}" placeholder="${esc(d.nome)}"></div>`}
         ${(d.aj || []).map(campo).join('')}
@@ -447,9 +481,10 @@
         removeEventListener('pointermove', mexeu); removeEventListener('pointerup', solta); removeEventListener('pointercancel', solta);
         ph.replaceWith(el); el.removeAttribute('style'); el.classList.remove('arrasta');
         const ids = [...g.querySelectorAll(':scope > .wdg[data-w]')].map((x) => x.dataset.w);
-        const T = lista(), vistos = T.filter((w) => ids.includes(w.id)), fora = T.filter((w) => !ids.includes(w.id));
-        // os que estão na tela ficam na ordem nova; os escondidos (outro tamanho de tela) mantêm a posição relativa no fim
-        const nova = ids.map((id) => vistos.find((w) => w.id === id)).filter(Boolean).concat(fora);
+        const T = lista(), vistos = new Map(T.map((widget) => [widget.id, widget]));
+        const ordem = ids.map((id) => vistos.get(id)).filter(Boolean);
+        const visiveis = new Set(ordem);
+        const nova = T.map((widget) => visiveis.has(widget) ? ordem.shift() : widget);
         if (nova.some((w, i) => w !== T[i])) { reordena(nova); M.save(); SFX.play('drop'); }
         M.render();
       };
@@ -541,7 +576,7 @@
     const m = M.modal(`<div class="modal-h"><h2>${M.uiIc("foco", "⏱")} Modo foco</h2><button class="icon-btn" id="x" title="Fechar (Esc)" aria-label="Fechar">${M.uiIc("fechar", "✕")}</button></div><div class="modal-b">
       <div>Quanto tempo? ${M.hint('O relógio roda no servidor do MyLoot. Você pode fechar o navegador: quando acabar, aparece um aviso no computador. Só para se você desligar o MyLoot ou o computador.')}</div>
       <div class="foco-num"><button class="icon-btn" id="fMenos" title="5 minutos a menos" aria-label="5 minutos a menos">−</button><b id="fVal"></b><button class="icon-btn" id="fMais" title="5 minutos a mais" aria-label="5 minutos a mais">＋</button></div>
-      <small class="foco-dica">Role a bolinha do mouse (ou use − e ＋) para mudar de 5 em 5 minutos.</small>
+      <small class="foco-dica">Use − e ＋, as setas ou Alt + rolagem para ajustar de 5 em 5 minutos.</small>
       <div class="foco-grid">${[10, 15, 25, 45, 60, 90].map((n) => `<button class="btn ghost" data-m="${n}">${n} min</button>`).join('')}</div>
       <div class="row" style="justify-content:space-between;align-items:center;gap:8px"><button class="btn ghost sm" id="nt" style="flex:none">${M.uiIc("alerta", "🔔")} Testar o aviso</button><button class="btn" id="fGo" style="flex:none"></button></div></div>`, { small: true });
     const pinta = () => {
@@ -557,13 +592,18 @@
     $('#fMenos', m).onclick = () => muda(-1); $('#fMais', m).onclick = () => muda(1); $('#fGo', m).onclick = comeca;
     // clicar num tempo escolhe; clicar de novo no mesmo (ou em Começar) inicia
     m.querySelector('.foco-grid').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; const n = +b.dataset.m; if (n === v) return comeca(); v = n; pref = v; SFX.play('click'); pinta(); paint(); };
-    m.addEventListener('wheel', (e) => { e.preventDefault(); muda(e.deltaY < 0 ? 1 : -1); }, { passive: false });
+    m.addEventListener('wheel', (e) => { if (!e.altKey) return; e.preventDefault(); muda(e.deltaY < 0 ? 1 : -1); }, { passive: false });
     m.onkeydown = (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowRight') { e.preventDefault(); muda(1); } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') { e.preventDefault(); muda(-1); } };
     pinta(); $('#fGo', m).focus();
   };
   $('#focus').onclick = M.focusToggle;
+  $('#focus').onkeydown = (event) => {
+    if (!['Enter', ' '].includes(event.key) || event.repeat) return;
+    event.preventDefault();
+    M.focusToggle();
+  };
   // rodinha do mouse em cima do timer (parado) muda o tempo de 5 em 5 minutos
-  $('#focus').addEventListener('wheel', (e) => { if (end) return; e.preventDefault(); pref = passo(pref || min, e.deltaY < 0 ? 1 : -1); paint(); }, { passive: false });
+  $('#focus').addEventListener('wheel', (e) => { if (end || !e.altKey) return; e.preventDefault(); pref = passo(pref || min, e.deltaY < 0 ? 1 : -1); paint(); }, { passive: false });
   tick = setInterval(paint, 1000);
   setInterval(sync, 30000);
   addEventListener('focus', sync);

@@ -17,6 +17,14 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 - **Acompanhar pelo celular.** O recurso vem desligado. Para usar, pareie pelo QR Code via Tailscale e mantenha o computador ligado. Os pedidos que exigem confirmação ficam no PC. [Guia de acesso pelo celular](docs/acesso-celular.md).
 - **Conectar e personalizar.** Trabalhe com quadros do Trello e bases do Notion. Escolha o visual Voxel ou Moderno, com modo claro, escuro ou automático. Mascotes, XP e música são opcionais.
 
+## Novidades da 3.5
+
+- **Início no Moderno.** Veja o resumo do dia e registre uma tarefa, nota, prompt ou link. O guia fica no fim do painel padrão. Se você já organizou os quadros, sua disposição continua salva.
+- **Biblioteca e tarefas.** Os filtros se adaptam à largura da janela. As prévias dos PDFs são geradas quando necessárias.
+- **Financeiro.** Acompanhe cartões e faturas, registre baixas parciais e retome lançamentos em rascunho.
+
+Escolha **Configurações → Aparência → Estilo → Moderno** para experimentar. O Voxel continua disponível.
+
 ## Novidades da 3.4
 
 - **36 mascotes novos.** Claude, GPT, Gemini, Pinguim, Coruja e Slime ganham quatro opções cada. Gato, Cachorro e Coelho chegam com quatro cada. Os 12 de antes continuam, e a sua escolha também. Em **Configurações → Diversão**.

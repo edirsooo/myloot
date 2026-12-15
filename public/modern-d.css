@@ -215,9 +215,8 @@ html[data-visual="modern"] #view #cliF { max-width: none; }
 @media (min-width: 901px) {
   html[data-visual="modern"] .toolbar.barra:has(#fq) #fq { flex: 1 1 140px; max-width: 280px; }
   html[data-visual="modern"] .toolbar.barra:has(#fq) select { flex: 0 1 158px; min-width: 0; max-width: 158px; }
-  html[data-visual="modern"] .fin-h > .grow { flex: 1 0 100% !important; height: 0; }
-  html[data-visual="modern"] .fin-h > .grow ~ .btn { border-color: transparent; background: none; padding-inline: 8px; font-size: 13px; min-height: 32px !important; }
-  html[data-visual="modern"] .fin-h > .grow ~ .btn:hover { background: var(--hover); }
+  html[data-visual="modern"] #view .fin-acoes-util > :is(.btn, a.btn) { border-color: transparent; background: none; padding-inline: 8px; font-size: 13px; min-height: 32px !important; }
+  html[data-visual="modern"] #view .fin-acoes-util > :is(.btn, a.btn):hover { background: var(--hover); }
 }
 
 /* Celular */
@@ -229,7 +228,7 @@ html[data-visual="modern"] #view #cliF { max-width: none; }
   html[data-visual="modern"] .fin-resumo .fr-saldo b { font-size: 28px; line-height: 34px; }
 }
 @media (max-width: 900px), (pointer: coarse) {
-  html[data-visual="modern"] .fin-h > .grow ~ .btn { min-height: var(--modern-touch-target, 44px) !important; }
+  html[data-visual="modern"] #view .fin-acoes-util > :is(.btn, a.btn) { min-height: var(--modern-touch-target, 44px) !important; }
   html[data-visual="modern"] .nav-i, html[data-visual="modern"] .seg button { min-height: var(--modern-touch-target, 44px); }
 }
 @media (prefers-reduced-motion: reduce) { html[data-visual="modern"] .card { transition: none; } }

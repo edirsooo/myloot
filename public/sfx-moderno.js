@@ -67,54 +67,80 @@
     return c;
   }
 
-  function nota(c, f1, t0, d, type, vol, f2) {
-    const t = c.currentTime + t0;
-    const atk = Math.min(0.006, d * 0.2);
+  // Pulso tátil curto (estilo iOS Taptic / tecla mecânica macia): clique seco e abafado, sem sweep de joguinho.
+  function tap(c, freq, dur, vol, bw) {
+    const t = c.currentTime;
+    const len = Math.max(32, Math.floor(c.sampleRate * Math.min(0.012, dur)));
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(freq * 1.8, t);
+    bp.Q.setValueAtTime(bw || 2.2, t);
+    const ng = c.createGain();
+    ng.gain.setValueAtTime(vol * 0.45, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.012, dur));
+    src.connect(bp).connect(ng).connect(master || c.destination);
+    src.start(t);
+
     const o = c.createOscillator();
     const g = c.createGain();
-    o.type = type || 'sine';
-    o.frequency.setValueAtTime(f1, t);
-    if (f2 && f2 > 0) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.72), t + dur);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + atk);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-
-    o.connect(g);
-    g.connect(master || c.destination);
+    g.gain.linearRampToValueAtTime(vol, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master || c.destination);
     o.start(t);
-    o.stop(t + d + 0.015);
+    o.stop(t + dur + 0.01);
   }
 
-  const N = {
-    c4: 262, d4: 294, e4: 330, g4: 392, a4: 440,
-    c5: 523, d5: 587, e5: 659, f5: 698, fs5: 740, g5: 784, a5: 880, b5: 988, c6: 1047,
-  };
+  function vidro(c, f, t0, d, vol) {
+    const t = c.currentTime + t0;
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(master || c.destination);
+    o.start(t);
+    o.stop(t + d + 0.01);
+  }
 
-  // Especificação por evento: [cooldownMs, fn(ctx)]
+  const noop = () => {};
+
+  // Paleta acústica iOS / minimalista: [cooldownMs, fn(ctx)]
   const SOUNDS = {
-    // Micro-interações: 35–70 ms, seno/triângulo, ganho 0.018–0.030
-    click: [60, (c) => nota(c, 840, 0, 0.042, 'sine', 0.020, 660)],
-    pop: [65, (c) => nota(c, 460, 0, 0.055, 'triangle', 0.024, 690)],
-    open: [75, (c) => nota(c, 440, 0, 0.065, 'sine', 0.022, 587)],
+    // Micro-toques secos e silenciosos (12–28 ms)
+    click: [55, (c) => tap(c, 520, 0.014, 0.026, 2.4)],
+    pop: [60, (c) => tap(c, 640, 0.016, 0.024, 2.8)],
+    open: [75, (c) => { tap(c, 360, 0.020, 0.020, 1.6); vidro(c, 480, 0.004, 0.036, 0.012); }],
 
-    // Confirmações: 1–2 notas, 80–170 ms, ganho até 0.04
-    check: [85, (c) => nota(c, N.e5, 0, 0.095, 'triangle', 0.028, N.a5)],
-    copy: [90, (c) => { nota(c, N.f5, 0, 0.055, 'sine', 0.024); nota(c, 932, 0.055, 0.085, 'sine', 0.024); }],
-    star: [90, (c) => { nota(c, N.g5, 0, 0.065, 'triangle', 0.026); nota(c, N.c6, 0.065, 0.095, 'triangle', 0.028); }],
-    undo: [95, (c) => { nota(c, N.d5, 0, 0.060, 'sine', 0.024); nota(c, N.a4, 0.060, 0.095, 'sine', 0.024); }],
-    done: [110, (c) => { nota(c, N.c5, 0, 0.065, 'triangle', 0.030); nota(c, N.e5, 0.065, 0.100, 'triangle', 0.032); }],
+    // Confirmações táteis limpas (seno puro, zero arpejo arcade)
+    check: [85, (c) => { tap(c, 580, 0.014, 0.020, 2.5); vidro(c, 880, 0.012, 0.055, 0.022); }],
+    copy: [85, (c) => { tap(c, 780, 0.010, 0.020, 2.6); vidro(c, 1175, 0.038, 0.048, 0.018); }],
+    star: [90, (c) => vidro(c, 988, 0, 0.068, 0.022)],
+    undo: [95, (c) => { tap(c, 340, 0.018, 0.018, 1.8); vidro(c, 392, 0.006, 0.045, 0.016); }],
+    done: [110, (c) => { vidro(c, 587, 0, 0.055, 0.022); vidro(c, 880, 0.048, 0.115, 0.024); }],
 
-    // Alertas e descarte: 1–2 notas descendentes, 100–160 ms, ganho até 0.03, sem ruído áspero
-    error: [140, (c) => { nota(c, N.e4, 0, 0.070, 'triangle', 0.026); nota(c, N.c4, 0.070, 0.085, 'triangle', 0.024); }],
-    trash: [120, (c) => { nota(c, 311, 0, 0.060, 'sine', 0.024); nota(c, 220, 0.055, 0.095, 'sine', 0.022); }],
-    drop: [90, (c) => nota(c, 280, 0, 0.110, 'sine', 0.024, 196)],
+    // Alertas calmos e descarte abafado
+    error: [140, (c) => { vidro(c, 210, 0, 0.038, 0.022); vidro(c, 185, 0.070, 0.050, 0.022); }],
+    trash: [120, (c) => tap(c, 195, 0.036, 0.028, 1.2)],
+    drop: [90, (c) => tap(c, 260, 0.022, 0.022, 1.5)],
 
-    // Recompensas: até 3 notas suaves, total até 320 ms
-    coin: [100, (c) => { nota(c, N.e5, 0, 0.065, 'sine', 0.026); nota(c, N.a5, 0.060, 0.130, 'sine', 0.028); }],
-    goal: [180, (c) => { nota(c, N.c5, 0, 0.080, 'triangle', 0.028); nota(c, N.e5, 0.075, 0.080, 'triangle', 0.028); nota(c, N.g5, 0.150, 0.150, 'triangle', 0.030); }],
-    ach: [180, (c) => { nota(c, N.d5, 0, 0.080, 'triangle', 0.028); nota(c, N.fs5, 0.080, 0.080, 'triangle', 0.028); nota(c, N.a5, 0.160, 0.155, 'triangle', 0.032); }],
-    level: [220, (c) => { nota(c, N.c5, 0, 0.085, 'triangle', 0.028); nota(c, N.e5, 0.085, 0.085, 'triangle', 0.030); nota(c, N.c6, 0.170, 0.150, 'sine', 0.034); }],
+    // Pagamento / entrada confirmada (tom limpo estilo carteira iOS)
+    coin: [100, (c) => { vidro(c, 659, 0, 0.055, 0.022); vidro(c, 988, 0.048, 0.115, 0.024); }],
+
+    // Eventos de jogo (meta/conquista/nível) silenciados no modo Moderno
+    goal: [180, noop],
+    ach: [180, noop],
+    level: [220, noop],
   };
 
   const S = {

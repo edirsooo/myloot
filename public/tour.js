@@ -9,6 +9,7 @@
   const LW = () => innerWidth / Z(), LH = () => innerHeight / Z();
   const dica = document.createElement('div');
   dica.id = 'dica'; dica.hidden = true; document.body.appendChild(dica);
+  dica.setAttribute('role', 'tooltip');
   const mostraDica = (h) => {
     dica.textContent = h.dataset.tip || ''; dica.hidden = false;
     const r = caixa(h), w = dica.offsetWidth, al = dica.offsetHeight;
@@ -19,7 +20,25 @@
   };
   document.addEventListener('mouseover', (e) => { const h = e.target.closest && e.target.closest('.hint'); if (h) mostraDica(h); });
   document.addEventListener('mouseout', (e) => { if (e.target.closest && e.target.closest('.hint')) dica.hidden = true; });
-  document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('.hint'); if (h) { e.stopPropagation(); mostraDica(h); } else dica.hidden = true; }, true);
+  document.addEventListener('click', (e) => { const h = e.target.closest && e.target.closest('.hint'); if (h) { e.preventDefault(); e.stopPropagation(); mostraDica(h); } else dica.hidden = true; }, true);
+  document.addEventListener('focusin', (evento) => {
+    const ajuda = evento.target.closest?.('.hint[data-tip]');
+    if (!ajuda) return;
+    ajuda.setAttribute('aria-describedby', dica.id);
+    mostraDica(ajuda);
+  });
+  document.addEventListener('focusout', (evento) => {
+    const ajuda = evento.target.closest?.('.hint[data-tip]');
+    if (!ajuda) return;
+    ajuda.removeAttribute('aria-describedby');
+    dica.hidden = true;
+  });
+  document.addEventListener('keydown', (evento) => {
+    if (evento.key !== 'Escape' || dica.hidden || !evento.target.matches?.('.hint')) return;
+    evento.preventDefault();
+    evento.stopImmediatePropagation();
+    dica.hidden = true;
+  }, true);
   document.addEventListener('scroll', () => { dica.hidden = true; }, true);
 
   // ---------- tutorial ----------
@@ -206,7 +225,7 @@
     ['financeiro', '💰', 'Contas fixas e parcelas', 'Repita todo mês ou divida em parcelas.', '0:31'],
   ];
   M.tourSection = () => `<section class="stat" id="tourSec"><div class="cfg-h">💡 Tutorial</div>
-    <div class="cfg-row"><span class="l">Explicações de cada tela ${M.hint('Na primeira vez em cada tela, o MyLoot mostra os pontos principais passo a passo. Para rever só uma tela, clique em “? Tutorial” ao lado do nome dela.')}</span><button class="btn ghost sm" id="tourDeNovo" style="flex:none">▶️ Ver o tutorial de novo</button></div>
+    <div class="cfg-row"><span class="l">Explicações de cada tela ${M.hint('Na primeira vez em cada tela, o MyLoot mostra os pontos principais passo a passo. Para rever só uma tela, clique em “? Tutorial” ao lado do nome dela.')}</span><button class="btn ghost sm" id="tourDeNovo" style="flex:none">${M.uiIc('play', '▶️')} Ver o tutorial de novo</button></div>
     <div class="tut-t">${M.uiIc('video', '🎬')} Tutoriais em vídeo <small>curtinhos, de 30 a 40 segundos</small></div>
     <div class="tut-lista">${VIDEOS.map(([k, em, t, d, s]) => `<button type="button" class="tut-item" data-tut="${k}"><span class="tut-em">${M.uiIc('video', em)}</span><span class="tut-tx"><b>${t}</b><small>${d}</small></span><span class="tut-d">${M.uiIc('play', '▶')} ${s}</span></button>`).join('')}</div></section>`;
   M.verTutorial = (k) => {

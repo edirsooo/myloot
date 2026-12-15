@@ -120,12 +120,13 @@
   M.pages.trello = () => {
     const v = $('#view');
     if (!relogio) relogio = setInterval(sincroniza, 30000);
+    v.innerHTML = '<div class="empty" role="status">Abrindo o Trello…</div>';
     M.intStatus().then((st) => {
       if (M.ui.page !== 'trello') return;
       if (!st.trello.temChave) { v.innerHTML = conectarHTML(st.trello); conectarBind(); return; }
-      if (!quadros && !carregando && !erro) { v.innerHTML = '<div class="empty"><div class="big">📋</div><h3>Abrindo o seu Trello…</h3></div>'; carregar(); return; }
+      if (!quadros && !carregando && !erro) { v.innerHTML = `<div class="empty"><div class="big">${M.uiIc('trello', '📋', { size: 28 })}</div><h3>Abrindo o seu Trello…</h3></div>`; carregar(); return; }
       desenha(v);
-    }).catch((e) => { if (M.ui.page === 'trello') v.innerHTML = `<div class="empty"><div class="big">⚠️</div><h3>Não consegui abrir o Trello</h3><p>${esc(e.message)}</p></div>`; });
+    }).catch((e) => { if (M.ui.page === 'trello') v.innerHTML = `<div class="empty"><div class="big">${M.uiIc('alerta', '⚠️', { size: 28 })}</div><h3>Não consegui abrir o Trello</h3><p>${esc(e.message)}</p></div>`; });
   };
 
   // filtro sem redesenhar: só esconde os cartões que não batem e acerta os contadores
@@ -160,7 +161,7 @@
         <button class="btn ghost sm" id="trCfg" title="Trocar a conta ou desconectar" aria-label="Opções do Trello">${M.uiIc('cfg', '⚙️', { size: 16 })}</button>
       </div>
       ${erro ? `<div class="carrega-erro" role="alert">${M.uiIc('alerta', '⚠️', { size: 16 })} ${esc(erro)}</div>` : ''}
-      ${!d ? (carregando ? '<div class="empty"><div class="big">⏳</div><h3>Abrindo o quadro…</h3></div>' : '<div class="empty"><div class="big">📋</div><h3>Nenhum quadro aberto na sua conta</h3><p>Crie um quadro no Trello e clique em Atualizar.</p></div>') : `
+      ${!d ? (carregando ? `<div class="empty"><div class="big">${M.uiIc('relogio', '⏳', { size: 28 })}</div><h3>Abrindo o quadro…</h3></div>` : `<div class="empty"><div class="big">${M.uiIc('trello', '📋', { size: 28 })}</div><h3>Nenhum quadro aberto na sua conta</h3><p>Crie um quadro no Trello e clique em Atualizar.</p></div>`) : `
       <div class="tr-quadro" style="${fundo ? esc('--trbg:' + fundo) : ''}">
         <div class="tr-cols" id="trCols" data-q="${esc(d.quadro.id)}">${d.listas.map((l) => {
           const cs = daLista(l.id);

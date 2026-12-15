@@ -64,23 +64,27 @@
     opt = opt || {};
     const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
     const tip = document.createElement('div'); tip.className = 'g-tip'; tip.hidden = true;
+    if (!opt.full) cv.style.touchAction = 'pan-y pinch-zoom';
     // zoom por botão: no toque não existe rodinha do mouse
     const zb = document.createElement('div'); zb.className = 'g-zoom';
-    zb.innerHTML = `<button type="button" data-z="in" title="Aproximar" aria-label="Aproximar o mapa">${M.uiIc('novo', '＋')}</button><button type="button" data-z="out" title="Afastar" aria-label="Afastar o mapa">${M.uiIc('minimizar', '−')}</button><button type="button" data-z="fit" title="Mostrar o mapa inteiro" aria-label="Centralizar o mapa">Centralizar</button>`;
+    zb.innerHTML = `<button type="button" data-z="in" title="Aproximar" aria-label="Aproximar o mapa">${M.uiIc('novo', '＋')}</button><button type="button" data-z="out" title="Afastar" aria-label="Afastar o mapa">${M.uiIc('minimizar', '−')}</button><button type="button" data-z="fit" title="Mostrar o mapa inteiro" aria-label="Centralizar o mapa">${M.uiIc('centro', '')} Centralizar</button>`;
     host.classList.add('g-host'); host.append(cv, tip, zb);
+    mapas.forEach((mapa) => { if (!mapa.host.isConnected) mapa.solta(); });
     let { nodes, edges } = M.graphData();
     if (opt.only) { nodes = nodes.filter((n) => opt.only.has(n.id)); edges = edges.filter((e) => opt.only.has(e.a.id) && opt.only.has(e.b.id)); }
     const nb = new Map(nodes.map((n) => [n, new Set()]));
     edges.forEach((e) => { nb.get(e.a).add(e.b); nb.get(e.b).add(e.a); });
     const R = (n) => 5 + Math.sqrt(n.deg) * 2.4;
-    let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, k: 1 }, hover = null, drag = null, pan = null, alpha = 1, raf = 0, folga = 0, fitted = false, userCamera = false;
+    let W = 0, H = 0, dpr = 1, cam = { x: 0, y: 0, k: 1 }, hover = null, drag = null, pan = null, alpha = 1, raf = 0, fitted = false, userCamera = false;
     // posição inicial em espiral
     const mem = M._gpos || (M._gpos = {});
     let lembrados = 0;
     nodes.forEach((n, i) => { const o = mem[n.id]; if (o) { n.x = o.x; n.y = o.y; lembrados++; } else { const a = i * 2.4, r = 14 * Math.sqrt(i + 1); n.x = Math.cos(a) * r; n.y = Math.sin(a) * r; } n.vx = n.vy = 0; });
     if (nodes.length && lembrados >= nodes.length * 0.8) alpha = 0.12; // já estava arrumado: só um ajuste fino
     const guardar = () => { nodes.forEach((n) => { mem[n.id] = { x: n.x, y: n.y }; }); };
-    let sujo = true; // só redesenha quando algo mudou (economiza processador com o mapa parado)
+    function agendar() {
+      if (!raf) raf = requestAnimationFrame(loop);
+    }
 
     const visual = () => {
       const light = document.body.classList.contains('light');
@@ -97,7 +101,8 @@
         modern: true, light,
         ink: cor('--ink'),
         focus: cor('--focus'),
-        edge: cor('--graph-edge'),
+        edge: light ? 'rgba(102,94,84,.23)' : 'rgba(204,206,229,.20)',
+        fundo: light ? '#ffffff' : '#222329',
         dim: cor('--graph-dim'),
       };
     };
@@ -108,10 +113,11 @@
       palette = next;
       if (layoutChanged) resize();
       if (layoutChanged && palette.modern && !userCamera && W > 20) fit();
-      sujo = true;
+      agendar();
     };
     document.addEventListener('myloot:appearance', mudaVisual);
     const resize = () => {
+      if (!host.isConnected) return solta();
       const b = host.getBoundingClientRect(); dpr = devicePixelRatio || 1;
       const nextH = palette.modern ? Math.max(1, b.height - zb.getBoundingClientRect().height - 12) : b.height;
       if (fitted) cam.y += (nextH - H) / 2;
@@ -120,16 +126,34 @@
       cv.style.width = W / scale + 'px'; cv.style.height = H / scale + 'px';
       if (fitted && palette.modern && !userCamera && W > 20) fit();
       if (!fitted) { cam.x = W / 2; cam.y = H / 2; if (lembrados && W > 20) { fit(); fitted = 2; } }
-      kick(lembrados ? 0.05 : 0.3); sujo = true;
+      kick(lembrados ? 0.05 : 0.3); agendar();
     };
-    const ro = new ResizeObserver(resize); ro.observe(host);
+    let quadroTamanho = 0;
+    const ro = new ResizeObserver(() => {
+      if (quadroTamanho) return;
+      quadroTamanho = requestAnimationFrame(() => {
+        quadroTamanho = 0;
+        resize();
+      });
+    });
+    ro.observe(host);
     // voltou para o app (iPhone apaga o desenho dos canvas em segundo plano): refaz a área e redesenha
     const volta = () => { if (document.visibilityState === 'visible' && host.isConnected) resize(); };
     document.addEventListener('visibilitychange', volta); addEventListener('pageshow', volta);
     // a tela foi redesenhada e este mapa saiu: libera a memória do canvas na hora (o iPhone tem limite e, sem isso, o mapa novo ficava em branco)
-    const solta = () => { cancelAnimationFrame(raf); clearTimeout(folga); ro.disconnect(); guardar(); document.removeEventListener('myloot:appearance', mudaVisual); document.removeEventListener('visibilitychange', volta); removeEventListener('pageshow', volta); cv.width = cv.height = 0; };
-    mapas.forEach((m) => { if (!m.host.isConnected) { m.solta(); mapas.delete(m); } });
-    mapas.add({ host, solta });
+    const registro = { host, solta };
+    function solta() {
+      if (!mapas.delete(registro)) return;
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(quadroTamanho);
+      ro.disconnect();
+      guardar();
+      document.removeEventListener('myloot:appearance', mudaVisual);
+      document.removeEventListener('visibilitychange', volta);
+      removeEventListener('pageshow', volta);
+      cv.width = cv.height = 0;
+    }
+    mapas.add(registro);
 
     function step() {
       const k = alpha;
@@ -154,7 +178,8 @@
       if (!nodes.length) return;
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       nodes.forEach((n) => { x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x); y1 = Math.max(y1, n.y); });
-      const k = Math.min(2.2, Math.min(W / (x1 - x0 + 70), H / (y1 - y0 + 70)));
+      const margem = palette.modern ? 28 : 0;
+      const k = Math.min(2.2, Math.min(Math.max(1, W - margem) / (x1 - x0 + 70), Math.max(1, H - margem) / (y1 - y0 + 70)));
       cam.k = k; cam.x = W / 2 - ((x0 + x1) / 2) * k; cam.y = H / 2 - ((y0 + y1) / 2) * k;
     }
 
@@ -162,7 +187,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
       ctx.save(); ctx.translate(cam.x, cam.y); ctx.scale(cam.k, cam.k);
       const near = hover ? nb.get(hover) : null;
-      ctx.lineWidth = 1 / cam.k;
+      ctx.lineWidth = (palette.modern ? .85 : 1) / cam.k;
       edges.forEach((e) => {
         const on = hover && (e.a === hover || e.b === hover);
         ctx.strokeStyle = on ? (palette.focus || (palette.light ? palette.ink : M.type(hover.it.type).color)) : hover ? (palette.dim || 'rgba(160,170,200,.06)') : (palette.edge || 'rgba(160,170,200,.22)');
@@ -172,8 +197,19 @@
         const dim = hover && n !== hover && !near.has(n);
         ctx.globalAlpha = dim ? 0.18 : 1;
         ctx.fillStyle = M.type(n.it.type).color;
+        if (palette.modern && !dim) {
+          ctx.globalAlpha = n === hover ? .28 : .13;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, R(n) + 4 / cam.k, 0, 2 * Math.PI);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
         ctx.beginPath(); ctx.arc(n.x, n.y, R(n), 0, 7); ctx.fill();
-        if (palette.light) { ctx.strokeStyle = '#655d7f'; ctx.stroke(); }
+        if (palette.modern) {
+          ctx.strokeStyle = palette.fundo;
+          ctx.lineWidth = 1.5 / cam.k;
+          ctx.stroke();
+        } else if (palette.light) { ctx.strokeStyle = '#655d7f'; ctx.stroke(); }
         if (n === hover) { ctx.strokeStyle = palette.ink || '#fff'; ctx.lineWidth = 2 / cam.k; ctx.stroke(); ctx.lineWidth = 1 / cam.k; }
         if ((cam.k > 1.3 || n === hover || (near && near.has(n)) || (opt.full && n.deg > 3 && (!palette.modern || W >= 600))) && !dim) {
           ctx.fillStyle = palette.ink || 'rgba(230,235,255,.85)'; ctx.font = `${11 / cam.k}px system-ui, sans-serif`; ctx.textAlign = 'center';
@@ -184,10 +220,21 @@
     }
 
     function loop() {
-      if (!host.isConnected) { solta(); mapas.forEach((m) => { if (m.host === host) mapas.delete(m); }); return; }
-      if (alpha > 0.02 || drag) { for (let i = 0; i < 2; i++) step(); if (!fitted && alpha < 0.35) { fit(); fitted = 1; } if (fitted === 1 && alpha < 0.03) { fit(); fitted = 2; guardar(); } sujo = true; }
-      if (sujo) { draw(); sujo = false; }
-      if (alpha > 0.02 || drag) raf = requestAnimationFrame(loop); else folga = setTimeout(() => { raf = requestAnimationFrame(loop); }, document.hasFocus() ? 40 : 400);
+      raf = 0;
+      if (!host.isConnected) return solta();
+      if (alpha > 0.02 || drag) {
+        step();
+        step();
+        if (palette.modern) {
+          if (!userCamera && !drag && !pan && W > 28 && H > 28) fit();
+          if (alpha <= 0.02) { fitted = 2; guardar(); }
+        } else {
+          if (!fitted && alpha < 0.35) { fit(); fitted = 1; }
+          if (fitted === 1 && alpha < 0.03) { fit(); fitted = 2; guardar(); }
+        }
+      }
+      draw();
+      if (alpha > 0.02) agendar();
     }
     function kick(a) { alpha = Math.max(alpha, a); }
 
@@ -199,7 +246,7 @@
       const t = M.type(n.it.type), ls = [...nb.get(n)];
       const why = edges.filter((e) => e.a === n || e.b === n).flatMap((e) => [...e.why]);
       const motivos = [...new Set(why)].slice(0, 4).join(' · ');
-      tip.innerHTML = `<b style="color:${t.color}">${t.em} ${esc(n.it.title || 'Sem título')}</b><small>${t.name} · ${ls.length} conex${ls.length === 1 ? 'ão' : 'ões'}</small>${ls.length ? `<div>${ls.slice(0, 6).map((o) => `<span style="--c:${M.type(o.it.type).color}">${esc((o.it.title || 'Sem título').slice(0, 30))}</span>`).join('')}${ls.length > 6 ? `<span>+${ls.length - 6}</span>` : ''}</div>` : ''}${motivos ? `<em>${esc(motivos)}</em>` : ''}<i>clique para abrir</i>`;
+      tip.innerHTML = `<b style="color:${t.color}">${M.iconeTipo(t)} ${esc(n.it.title || 'Sem título')}</b><small>${esc(t.name)} · ${ls.length} conex${ls.length === 1 ? 'ão' : 'ões'}</small>${ls.length ? `<div>${ls.slice(0, 6).map((o) => `<span style="--c:${M.type(o.it.type).color}">${esc((o.it.title || 'Sem título').slice(0, 30))}</span>`).join('')}${ls.length > 6 ? `<span>+${ls.length - 6}</span>` : ''}</div>` : ''}${motivos ? `<em>${esc(motivos)}</em>` : ''}<i>clique para abrir</i>`;
       tip.hidden = false;
       const x = Math.min(p.sx + 14, W - tip.offsetWidth - 6), y = Math.min(p.sy + 14, H - tip.offsetHeight - 6);
       tip.style.left = Math.max(6, x) + 'px'; tip.style.top = Math.max(6, y) + 'px';
@@ -207,30 +254,37 @@
 
     let moved = false;
     cv.onpointerdown = (e) => {
+      if (!opt.full && e.pointerType === 'touch') return;
       cv.setPointerCapture(e.pointerId); moved = false;
       const p = toWorld(e), n = pick(p);
       if (n) { drag = n; kick(0.3); } else pan = { x: e.clientX - cam.x, y: e.clientY - cam.y };
     };
     cv.onpointermove = (e) => {
-      sujo = true;
+      agendar();
       const p = toWorld(e);
       if (drag) { drag.x = p.x; drag.y = p.y; drag.vx = drag.vy = 0; moved = true; kick(0.2); return; }
       if (pan) { userCamera = true; fitted = 2; cam.x = e.clientX - pan.x; cam.y = e.clientY - pan.y; moved = true; return; }
       const n = pick(p); hover = n; cv.style.cursor = n ? 'pointer' : 'grab'; showTip(n, p);
     };
     cv.onpointerup = (e) => {
-      const n = drag; drag = null; pan = null; sujo = true; guardar();
+      if (!opt.full && e.pointerType === 'touch') {
+        const item = pick(toWorld(e));
+        if (item) M.openItem(item.id);
+        return;
+      }
+      const n = drag; drag = null; pan = null; agendar(); guardar();
       if (n && !moved) { SFX.play('click'); if (opt.onOpen) opt.onOpen(); M.openItem(n.id); }
     };
-    cv.onpointercancel = () => { drag = null; pan = null; sujo = true; }; // o navegador tomou o gesto (toque): solta o que estava preso
-    cv.onpointerleave = () => { if (!drag) { hover = null; tip.hidden = true; sujo = true; } };
+    cv.onpointercancel = () => { drag = null; pan = null; agendar(); }; // o navegador tomou o gesto (toque): solta o que estava preso
+    cv.onpointerleave = () => { if (!drag) { hover = null; tip.hidden = true; agendar(); } };
     // aproxima ou afasta mantendo parado o ponto (sx, sy) da tela; fitted = 2 impede o ajuste automático de desfazer o zoom da pessoa
     const zoom = (f, sx, sy) => {
       userCamera = true;
       const k = Math.min(5, Math.max(0.2, cam.k * f));
-      cam.x = sx - ((sx - cam.x) / cam.k) * k; cam.y = sy - ((sy - cam.y) / cam.k) * k; cam.k = k; fitted = 2; sujo = true;
+      cam.x = sx - ((sx - cam.x) / cam.k) * k; cam.y = sy - ((sy - cam.y) / cam.k) * k; cam.k = k; fitted = 2; agendar();
     };
     cv.onwheel = (e) => {
+      if (!opt.full && !e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const b = cv.getBoundingClientRect();
       zoom(e.deltaY < 0 ? 1.12 : 0.89, e.clientX - b.left, e.clientY - b.top);
@@ -238,22 +292,22 @@
     zb.onclick = (e) => {
       const b = e.target.closest('[data-z]'); if (!b) return;
       SFX.play('click'); tip.hidden = true;
-      if (b.dataset.z === 'fit') { userCamera = false; fit(); fitted = 2; sujo = true; } else zoom(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, W / 2, H / 2);
+      if (b.dataset.z === 'fit') { userCamera = false; fit(); fitted = 2; agendar(); } else zoom(b.dataset.z === 'in' ? 1.3 : 1 / 1.3, W / 2, H / 2);
     };
-    cv.ondblclick = (e) => { if (!pick(toWorld(e))) { fit(); sujo = true; } };
+    cv.ondblclick = (e) => { if (!pick(toWorld(e))) { userCamera = false; fit(); agendar(); } };
 
-    resize(); loop();
-    const api = { nodes, edges, fit: () => { fit(); sujo = true; }, toScreen: (n) => ({ x: cam.x + n.x * cam.k, y: cam.y + n.y * cam.k }) };
+    resize();
+    const api = { nodes, edges, fit: () => { fit(); agendar(); }, toScreen: (n) => ({ x: cam.x + n.x * cam.k, y: cam.y + n.y * cam.k }) };
     host._g = api; // usado pelas capturas de tela do vídeo
     return api;
   };
 
-  const legend = () => `<div class="g-leg">${M.TYPES.map((t) => `<span><i style="background:${t.color}"></i>${t.name.replace(' / PDF', '')}</span>`).join('')}</div>`;
+  const legend = () => `<div class="g-leg">${M.TYPES.map((t) => `<span><i style="background:${t.color}"></i>${esc(t.name.replace(' / PDF', ''))}</span>`).join('')}</div>`;
 
   // painel lateral da tela inicial
   M.graphPanel = (el) => {
     const n = M.db.items.length;
-    el.innerHTML = `<h4>${M.uiIc('mapa', '🕸️')} Conexões ${M.hint('Cada bolinha é um item da sua Biblioteca. Itens com etiquetas iguais, da mesma categoria ou que citam o título de outro (ou usam [[Título]]) ficam ligados. Passe o mouse para ver as ligações, clique para abrir, arraste e use a rodinha do mouse ou os botões ＋ e − para dar zoom.')}<a id="gFull">tela cheia ${M.uiIc('expandir', '⛶')}</a></h4><p class="pg-dica">Cada bolinha é um item; as linhas mostram o que se relaciona. Clique para abrir.</p>
+    el.innerHTML = `<h4>${M.uiIc('mapa', '🕸️')} Conexões ${M.hint('Cada bolinha é um item da sua Biblioteca. Itens com etiquetas iguais, da mesma categoria ou que citam o título de outro (ou usam [[Título]]) ficam ligados. Passe o mouse para ver as ligações, clique para abrir, use os botões de zoom ou abra a tela cheia para explorar o mapa.')}<a id="gFull" aria-label="Abrir mapa em tela cheia" title="Abrir mapa em tela cheia"><span class="mc-voxel">tela cheia </span>${M.uiIc('expandir', '⛶')}</a></h4><p class="pg-dica">Selecione um ponto para abrir o item.</p>
       ${n ? '<div class="g-box" id="gBox"></div>' : '<div class="empty" style="padding:22px">Guarde alguns itens para ver as conexões.</div>'}${legend()}`;
     if (n) M.graph(el.querySelector('#gBox'));
     el.querySelector('#gFull').onclick = M.graphFull;

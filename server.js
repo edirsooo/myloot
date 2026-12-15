@@ -9,6 +9,7 @@ const crypto = require('crypto');
 const stream = require('stream');
 const zlib = require('zlib');
 const VS = require('./public/versoes');
+const FIN_CALC = require('./public/fin_calc');
 const WIN = process.platform === 'win32', MAC = process.platform === 'darwin';
 const UPD = require('./atualizar');
 const SMOKE_ATUALIZACAO = process.argv[2] === '--verificar-atualizacao';
@@ -76,7 +77,7 @@ function defaults() {
     version: DB_VERSION,
     settings: { theme: 'dark', themeAuto: true, fontScale: 1, compact: false, sounds: true, musica: false, musicaVol: 0.2, musicaLoop: false, confetti: true, gamify: true, dailyGoal: 50,
       view: 'grid', boardBy: 'status', janela: 'app', aiModel: 'claude-opus-5-5', drive: { on: false, path: '' } },
-    categories: [], items: [], tasks: [], trash: [], clients: [], opps: [], fin: [], habits: [], goals: [], tools: [], cliCols: [], pastas: [],
+    categories: [], items: [], tasks: [], trash: [], clients: [], opps: [], fin: [], cartoes: [], habits: [], goals: [], tools: [], cliCols: [], pastas: [],
     itemStatus: [], taskPrios: [], finCats: [], finFormas: [], toolGroups: [], homeWidgets: HOME_W.map((o) => Object.assign({}, o, { cfg: {} })),
     game: { xp: 0, log: {}, streak: { last: '', count: 0 }, achievements: {}, counters: {}, goalDays: 0 },
   };
@@ -168,7 +169,7 @@ function limparWidgets(out, raw) {
 }
 const OPCS = ['itemStatus', 'taskPrios', 'finCats', 'finFormas', 'toolGroups', 'itemTypes', 'taskLists', 'cliCampos'];
 function limparIds(out) {
-  for (const k of ['categories', 'items', 'tasks', 'clients', 'fin', 'habits', 'goals', 'tools', 'cliCols', 'pastas', ...OPCS]) for (const o of out[k]) { if (o.id != null) o.id = sid(o.id); }
+  for (const k of ['categories', 'items', 'tasks', 'clients', 'fin', 'cartoes', 'habits', 'goals', 'tools', 'cliCols', 'pastas', ...OPCS]) for (const o of out[k]) { if (o.id != null) o.id = sid(o.id); }
   for (const t of out.tasks) t.prio = sid(t.prio) || 'media';
   for (const it of out.items) it.status = sid(it.status) || 'ver';
   for (const t of out.tasks) {
@@ -185,7 +186,11 @@ function limparIds(out) {
   for (const t of out.trash) { if (t.data && typeof t.data === 'object' && t.data.id != null) t.data.id = sid(t.data.id); if (t.kind != null) t.kind = sid(t.kind); }
   for (const c of out.clients) c.status = sid(c.status) || 'ativo';
   for (const k of ['items', 'tasks', 'fin']) for (const o of out[k]) { if (o.client) o.client = sid(o.client); if (o.serie) o.serie = sid(o.serie); }
-  for (const k of ['items', 'tasks', 'clients', 'fin', 'habits', 'goals', 'tools', 'opps']) for (const o of out[k] || []) if (o && o.versaoDe) o.versaoDe = sid(o.versaoDe);
+  for (const f of out.fin) {
+    if (f.cartaoId) f.cartaoId = sid(f.cartaoId);
+    if (f.faturaCartaoId) f.faturaCartaoId = sid(f.faturaCartaoId);
+  }
+  for (const k of ['items', 'tasks', 'clients', 'fin', 'cartoes', 'habits', 'goals', 'tools', 'opps']) for (const o of out[k] || []) if (o && o.versaoDe) o.versaoDe = sid(o.versaoDe);
   for (const it of out.items) { if (it.cat) it.cat = sid(it.cat); }
 }
 
@@ -219,7 +224,7 @@ function migrate(raw) {
   out.game.streak = Object.assign({}, d.game.streak, out.game.streak || {});
   for (const k of ['log', 'achievements', 'counters']) if (out.game[k] == null) out.game[k] = {};
   if ('pontuadas' in out && (!out.pontuadas || typeof out.pontuadas !== 'object' || Array.isArray(out.pontuadas))) delete out.pontuadas; // o que já deu pontos em outro computador (juntar.js)
-  for (const k of ['categories', 'items', 'tasks', 'trash', 'clients', 'fin', 'habits', 'goals', 'tools', 'cliCols', 'pastas', 'homeWidgets', ...OPCS]) out[k] = Array.isArray(out[k]) ? out[k].filter((o) => o && typeof o === 'object' && !Array.isArray(o)) : [];
+  for (const k of ['categories', 'items', 'tasks', 'trash', 'clients', 'fin', 'cartoes', 'habits', 'goals', 'tools', 'cliCols', 'pastas', 'homeWidgets', ...OPCS]) out[k] = Array.isArray(out[k]) ? out[k].filter((o) => o && typeof o === 'object' && !Array.isArray(o)) : [];
   out.opps = Array.isArray(out.opps) ? out.opps.filter((o) => o && typeof o === 'object' && !Array.isArray(o)) : [];
   for (const o of out.opps) {
     o.id = sid(o.id || uid()) || uid();
@@ -243,8 +248,35 @@ function migrate(raw) {
   out.fin.forEach((f) => {
     if (f.oppId) f.oppId = sid(f.oppId);
     f.id = f.id || uid(); f.tipo = f.tipo === 'saida' ? 'saida' : 'entrada'; f.valor = Math.round((Number(f.valor) || 0) * 100) / 100;
-    f.data = diaDe(f.data) || today(); // data com hora junto: fica o dia dela f.pago = !!f.pago;
+    f.data = diaDe(f.data) || today(); // data com hora junto: fica o dia dela
+    f.pago = f.pago === true || f.pago === 1 || /^(true|1|sim|pago|recebido|quitado)$/i.test(String(f.pago ?? '').trim());
     for (const k of ['desc', 'pagoEm', 'cat', 'client', 'forma', 'serie', 'parc', 'obs']) f[k] = f[k] || '';
+    if (f.escopo != null && f.escopo !== '') f.escopo = f.escopo === 'pessoal' ? 'pessoal' : 'empresa';
+    if (f.destino != null && f.destino !== '') f.destino = f.destino === 'pessoal' ? 'pessoal' : '';
+    if (f.natureza != null && f.natureza !== '') f.natureza = umDe(f.natureza, ['pro-labore', 'distribuicao'], '');
+    if ('dispensado' in f) f.dispensado = !!f.dispensado;
+    if (f.cartaoId) f.cartaoId = sid(f.cartaoId);
+    if (f.faturaCartaoId) f.faturaCartaoId = sid(f.faturaCartaoId);
+    if (f.faturaMes != null) f.faturaMes = /^\d{4}-\d\d$/.test(String(f.faturaMes)) ? String(f.faturaMes) : '';
+    if (Array.isArray(f.baixas)) {
+      const vistos = new Set();
+      f.baixas = f.baixas.filter((b) => b && typeof b === 'object').map((b) => {
+        const id = sid(String(b.id || uid()));
+        const centavos = Math.max(0, Math.round(Number(b.centavos) || 0));
+        return { id, data: diaDe(b.data) || '', centavos };
+      }).filter((b) => b.id && b.centavos > 0 && !vistos.has(b.id) && vistos.add(b.id));
+    }
+    if (Array.isArray(f.baixasDel)) {
+      f.baixasDel = [...new Set(f.baixasDel.filter((x) => typeof x === 'string' && x).map((x) => sid(x)).filter(Boolean))].slice(-100);
+    }
+    if (Array.isArray(f.baixas) || f.dispensado) FIN_CALC.recalcularPago(f);
+  });
+  out.cartoes.forEach((c) => {
+    c.id = c.id || uid();
+    c.nome = String(c.nome || '').slice(0, 80);
+    c.fechamento = Math.min(31, Math.max(1, Math.trunc(Number(c.fechamento) || 1)));
+    c.vencimento = Math.min(31, Math.max(1, Math.trunc(Number(c.vencimento) || 10)));
+    c.escopo = c.escopo === 'empresa' ? 'empresa' : 'pessoal';
   });
   out.clients.forEach((c) => {
     c.id = c.id || uid(); c.nome = c.nome || ''; c.status = c.status || 'ativo';
@@ -417,8 +449,12 @@ const readBody = (req, max = LIM_BANCO) => new Promise((ok, no) => {
 });
 const safeName = (n) => String(n || 'arquivo').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^\.+/, '_').slice(0, 120) || 'arquivo';
 
-function serveFile(req, res, file, extraHeaders) {
+function serveFile(req, res, file, extraHeaders, opcional = false) {
   fs.stat(file, (err, st) => {
+    if (opcional && err?.code === 'ENOENT') {
+      res.writeHead(204, { ...extraHeaders, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
     if (err || !st.isFile()) return send(res, 404, { erro: 'não achei' });
     const ext = path.extname(file).toLowerCase();
     const type = MIME[ext] || 'application/octet-stream';
@@ -902,7 +938,7 @@ const fecharChat = async () => {
 // acesso pelo celular (pasta mobile/): segunda porta, desligada por padrão, só com as rotas da lista dela
 const MOBILE = require('./mobile')({ data: DATA, publico: PUB, chat: CHAT.interno, video: video.interno, portaLocal: PORT, logger: logErro });
 // as listas que a antiga sincronização levava (só para dizer o que ainda não chegou)
-const LISTAS_NUVEM = ['categories', 'items', 'tasks', 'clients', 'opps', 'fin', 'habits', 'goals', 'tools', 'cliCols', 'pastas', 'itemStatus', 'taskPrios', 'finCats', 'finFormas', 'toolGroups', 'homeWidgets', 'itemTypes', 'taskLists', 'cliCampos', 'trash'];
+const LISTAS_NUVEM = ['categories', 'items', 'tasks', 'clients', 'opps', 'fin', 'cartoes', 'habits', 'goals', 'tools', 'cliCols', 'pastas', 'itemStatus', 'taskPrios', 'finCats', 'finFormas', 'toolGroups', 'homeWidgets', 'itemTypes', 'taskLists', 'cliCampos', 'trash'];
 const SAIU = require('./saida-nuvem')(DATA, { readDB, ANX, citados: citadosTudo, naVersao: (n) => (citadosNasVersoes().has(n) ? { item: 'versão antiga de uma ficha' } : null), nomeReal: JN.nomeReal, nomeSeguro: EXP.nomeSeguro, gravar: gravarArquivo, drives: findDrive, livre: EXP.livre, marcaInternet: (f) => marcaInternet(f), listas: LISTAS_NUVEM });
 const SECRETS = path.join(DATA, 'segredos.json');
 const AI_MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'];
@@ -1355,11 +1391,11 @@ function lembretes() {
   }
   // contas a pagar e a receber que vencem hoje: um aviso só, a partir das 9h
   if (agora.getHours() >= 9) {
-    const valem = VS.valem(db.fin), hojeFin = (db.fin || []).filter((f) => !f.pago && valem.has(f.id) && f.data === hoje);
+    const valem = VS.valem(db.fin), hojeFin = (db.fin || []).filter((f) => valem.has(f.id) && f.data === hoje && FIN_CALC.emAberto(f));
     const k = 'fin|' + hoje;
     if (hojeFin.length && !avisados.includes(k)) {
       const pagar = hojeFin.filter((f) => f.tipo === 'saida'), receber = hojeFin.filter((f) => f.tipo === 'entrada');
-      const R = (L) => 'R$ ' + L.reduce((s, f) => s + f.valor, 0).toFixed(2).replace('.', ',');
+      const R = (L) => 'R$ ' + (L.reduce((s, f) => s + FIN_CALC.faltaCentavos(f), 0) / 100).toFixed(2).replace('.', ',');
       notify('💰 Contas de hoje', [pagar.length ? `${pagar.length} a pagar (${R(pagar)})` : '', receber.length ? `${receber.length} a receber (${R(receber)})` : ''].filter(Boolean).join(' · '));
       avisados.push(k); mudou = true;
     }
@@ -2048,7 +2084,7 @@ async function app(req, res) {
     if (p.startsWith('/miniaturas/')) {
       const full = path.join(MINI, path.basename(p));
       if (!/\.jpg$/i.test(full) || !inside(MINI, full)) return send(res, 404, { erro: 'não achado' });
-      return serveFile(req, res, full, { 'X-Content-Type-Options': 'nosniff' });
+      return serveFile(req, res, full, { 'X-Content-Type-Options': 'nosniff' }, u.searchParams.get('opcional') === '1');
     }
     if (p.startsWith('/anexos/')) {
       const full = path.join(ANX, path.basename(p));

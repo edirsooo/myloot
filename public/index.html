@@ -29,6 +29,8 @@
 <link rel="stylesheet" href="/temas.css">
 <link rel="stylesheet" href="/modern-d.css">
 <link rel="stylesheet" href="/direcao.css">
+<link rel="stylesheet" href="/lap-escuro.css">
+<link rel="stylesheet" href="/moderno.css">
 </head>
 <body>
 <canvas id="bg"></canvas>
@@ -41,14 +43,14 @@
       <div class="cube" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div><b>MYLOOT</b><small>seu inventário</small></div>
     </div>
-    <nav id="nav"></nav>
+    <nav id="nav" aria-label="Navegação principal"></nav>
     <div class="side-foot">
       <button class="btn big" id="btnNew"><span data-ui-ic="novo">＋</span> Novo item <kbd>N</kbd></button>
-      <button class="btn ghost" id="btnVoz"><span data-ui-ic="voz">🎙️</span> Criar por voz <kbd>V</kbd></button>
-      <button class="btn ghost" id="btnSearch"><span data-ui-ic="buscar">🔍</span> Buscar <kbd>Ctrl K</kbd></button>
+      <button class="btn ghost" id="btnVoz" aria-label="Criar por voz"><span data-ui-ic="voz">🎙️</span> Criar por voz <kbd>V</kbd></button>
+      <button class="btn ghost" id="btnSearch" aria-label="Buscar"><span data-ui-ic="buscar">🔍</span> Buscar <kbd>Ctrl K</kbd></button>
       <button class="side-upd" id="btnUpd" hidden></button>
-      <button class="side-bug side-hist" data-hist><span data-ui-ic="historico">🕘</span> Histórico de ações</button>
-      <button class="side-bug" id="btnBug"><span data-ui-ic="bug">🐞</span> Reportar um problema</button>
+      <button class="side-bug side-hist" aria-label="Histórico de ações" data-hist><span data-ui-ic="historico">🕘</span> Histórico de ações</button>
+      <button class="side-bug" id="btnBug" aria-label="Reportar um problema"><span data-ui-ic="bug">🐞</span> Reportar um problema</button>
       <a class="credit" href="https://prestesdesign.com.br" target="_blank" rel="noopener" title="Conheça a Prestes Design"><img src="/prestes.png" alt=""><span>feito por <b>prestes design</b></span></a>
     </div>
   </aside>
@@ -58,10 +60,10 @@
       <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
       <button class="icon-btn nav-h" id="navVolta" title="Voltar para a tela anterior (Alt + ←)" aria-label="Voltar para a tela anterior" disabled>←</button>
       <button class="icon-btn nav-h" id="navAvanca" title="Avançar (Alt + →)" aria-label="Avançar" disabled>→</button>
-      <div class="hud-title" id="pageTitle"></div>
+      <div class="hud-title" id="pageTitle" role="heading" aria-level="1"></div>
       <button class="tour-btn" id="tourBtn" title="Rever o tutorial desta tela" aria-label="Rever o tutorial desta tela" hidden><i data-ui-ic="tutorial">?</i><span>Tutorial</span></button>
       <div class="hud-grow"></div>
-      <div class="focus" id="focus" title="Timer de foco: clique para começar. Role a bolinha do mouse para mudar o tempo."><span class="dot"></span><span data-ui-ic="foco">⏱</span> <b id="focusT">25:00</b> <span class="lb">foco</span></div>
+      <div class="focus" id="focus" role="button" tabindex="0" title="Timer de foco. Clique para começar ou use Alt + rolagem para mudar o tempo."><span class="dot"></span><span data-ui-ic="foco">⏱</span> <b id="focusT">25:00</b> <span class="lb">foco</span></div>
       <button type="button" class="hud-chip hud-hist" id="histBtn" title="Histórico de ações: desfazer e refazer (Ctrl + Z desfaz a última)" aria-label="Histórico de ações">🕘</button>
       <div class="mus" id="mus">
         <button type="button" class="hud-chip hud-mus" id="musBtn" title="Música de fundo" aria-label="Música de fundo" aria-haspopup="dialog" aria-expanded="false" aria-pressed="false">🔈</button>
@@ -96,6 +98,7 @@
 <script src="/fx-moderno.js"></script>
 <script src="/fx.js"></script>
 <script src="/versoes.js"></script>
+<script src="/fin_calc.js"></script>
 <script src="/core.js"></script>
 <script src="/opcoes.js"></script>
 <script src="/ui.js"></script>
@@ -116,6 +119,9 @@
 <script src="/celular.js"></script>
 <script src="/clientes.js"></script>
 <script src="/extras.js"></script>
+<script src="/lap-base.js"></script>
+<script src="/lap-grafico.js"></script>
+<script src="/lap-dados.js"></script>
 <script src="/financeiro.js"></script>
 <script src="/guia.js"></script>
 <script src="/voz.js"></script>

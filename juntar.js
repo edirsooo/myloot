@@ -11,7 +11,7 @@ const VS = require('./public/versoes');
 const temas = require('./public/temas');
 
 // lista do banco -> [tipo na Lixeira, campo do nome]
-const REG = { clients: ['client', 'nome'], opps: ['opp', 'titulo'], tasks: ['task', 'text'], fin: ['fin', 'desc'], items: ['item', 'title'], habits: ['habit', 'nome'], goals: ['goal', 'nome'], tools: ['tool', 'n'] };
+const REG = { clients: ['client', 'nome'], opps: ['opp', 'titulo'], tasks: ['task', 'text'], cartoes: ['cartao', 'nome'], fin: ['fin', 'desc'], items: ['item', 'title'], habits: ['habit', 'nome'], goals: ['goal', 'nome'], tools: ['tool', 'n'] };
 const DE_LIXO = Object.fromEntries(Object.entries(REG).map(([k, [kind]]) => [kind, k]));
 const COR_TEMA = ['corEscuro', 'corClaro'];
 const OPCOES = ['categories', 'cliCols', 'itemStatus', 'taskPrios', 'finCats', 'finFormas', 'toolGroups', 'taskLists', 'cliCampos'];
@@ -23,7 +23,7 @@ const VOLATIL = new Set(['id', 'created', 'updated', '_xp', '_new', '_novo', '_s
 const CONTAM = ['fin', 'habits', 'goals'];
 // quem aponta para quem, pelo id
 const LIGA = { items: [['cat', 'categories'], ['pasta', 'pastas'], ['status', 'itemStatus'], ['client', 'clients']], tasks: [['lista', 'taskLists'], ['prio', 'taskPrios'], ['client', 'clients']],
-  clients: [['status', 'cliCols']], opps: [['client', 'clients']], fin: [['client', 'clients'], ['oppId', 'opps']], tools: [['g', 'toolGroups']], pastas: [['parent', 'pastas']] };
+  clients: [['status', 'cliCols']], opps: [['client', 'clients']], fin: [['client', 'clients'], ['oppId', 'opps'], ['cartaoId', 'cartoes'], ['faturaCartaoId', 'cartoes']], tools: [['g', 'toolGroups']], pastas: [['parent', 'pastas']] };
 // conta que se repete: qual é a ocorrência dentro da série. O número da parcela ou o mês da série (`oc`, posto quando o lançamento nasce ou muda de
 // data); o vencimento não conta. Lançamento de antes do `oc`: o mês em que ele vence
 const temOc = (x) => typeof x.oc === 'string' && /^\d{4}-\d\d$/.test(x.oc);
@@ -51,6 +51,19 @@ function conteudo(k, o) {
   const c = {};
   for (const f of Object.keys(o)) if (!VOLATIL.has(f) && !(k === 'tasks' && VOL_TAREFA.has(f))) {
     c[f] = f === 'checklist' || f === 'links' || (k === 'clients' && f === 'contatos') ? semId(o[f]) : o[f];
+  }
+  if (k === 'fin') {
+    if (c.escopo !== 'pessoal') delete c.escopo;
+    if (Array.isArray(c.baixas)) {
+      c.baixas = c.baixas
+        .filter((b) => obj(b) && b.id != null && b.id !== '')
+        .map((b) => ({ id: String(b.id), data: String(b.data || ''), centavos: Math.max(0, Math.round(Number(b.centavos) || 0)) }))
+        .filter((b) => b.centavos > 0)
+        .sort((a, b) => a.id.localeCompare(b.id));
+    }
+    if (Array.isArray(c.baixasDel)) {
+      c.baixasDel = [...new Set(c.baixasDel.filter((x) => typeof x === 'string' && x))].sort();
+    }
   }
   return estavel(c);
 }
@@ -231,7 +244,7 @@ function cortou(raw, V) {
 
 // depois de juntar: alguém ficou apontando para algo que existia lá (ou aqui) e não existe no banco que vai ser gravado? Devolve o nome, ou ''
 function vinculoPerdido(novo, local, V) {
-  const ids = (d, l) => new Set([...(Array.isArray(d[l]) ? d[l] : []), ...(['clients', 'opps', 'fin'].includes(l) ? (d.trash || []).filter((t) => t && DE_LIXO[t.kind] === l && obj(t.data)).map((t) => t.data) : [])].map((o) => o.id));
+  const ids = (d, l) => new Set([...(Array.isArray(d[l]) ? d[l] : []), ...(['clients', 'opps', 'fin', 'cartoes'].includes(l) ? (d.trash || []).filter((t) => t && DE_LIXO[t.kind] === l && obj(t.data)).map((t) => t.data) : [])].map((o) => o.id));
   const mem = new Map(), tem = (d, n, l) => mem.get(n + l) || mem.set(n + l, ids(d, l)).get(n + l);
   // cada um é comparado com o banco de onde veio: o que já apontava para o nada lá (ou aqui) não é perda
   const some = (eDaqui, l, id) => !tem(novo, 'n', l).has(id) && (eDaqui ? tem(local, 'l', l) : tem(V, 'v', l)).has(id);
@@ -254,7 +267,7 @@ function vinculoPerdido(novo, local, V) {
 function marcar(k, o, de, agora) {
   const campo = REG[k][1], mk = { de, em: agora };
   naFichaToda(o, (x) => {
-    const n = String(x[campo] || (k === 'fin' ? (x.tipo === 'saida' ? 'Saída' : 'Entrada') : k === 'opps' ? 'Oportunidade' : 'Sem título'));
+    const n = String(x[campo] || (k === 'fin' ? (x.tipo === 'saida' ? 'Saída' : 'Entrada') : k === 'opps' ? 'Oportunidade' : k === 'cartoes' ? 'Cartão' : 'Sem título'));
     x[campo] = n.endsWith(SUFIXO) ? n : n + SUFIXO;
     if (k === 'items' || k === 'clients') x.tags = [...new Set([...(Array.isArray(x.tags) ? x.tags : []), ETIQ])];
     x.trazido = mk; x.versaoDe = de; delete x.vale;
@@ -398,7 +411,7 @@ function juntar(local, vindo, ctx) {
   });
 
   // ----- registros -----
-  const por = {}, idsV = {}, lix = new Map(), aliasT = new Map(), aliasCli = new Map(), aliasOpp = new Map(), cliLix = new Map();
+  const por = {}, idsV = {}, lix = new Map(), aliasT = new Map(), aliasCli = new Map(), aliasOpp = new Map(), cliLix = new Map(), aliasCartao = new Map(), cartLix = new Map();
   for (const t of lista(db, 'trash')) if (t && obj(t.data)) { const c = (DE_LIXO[t.kind] || t.kind) + ':' + t.data.id; (lix.get(c) || lix.set(c, []).get(c)).push(t.data); }
   for (const k of Object.keys(REG)) {
     por[k] = new Map(); for (const o of lista(db, k)) if (!por[k].has(o.id)) por[k].set(o.id, o);
@@ -421,14 +434,16 @@ function juntar(local, vindo, ctx) {
   // com outro vencimento. Reconhecida uma vez, a ligação fica em db.trazidos ('fin>id de lá'). Na dúvida (mais de um candidato, ou dado antigo com
   // o vencimento no mês vizinho) as duas ficam, ligadas como versões: conta só a daqui até a pessoa escolher.
   const aliasFin = new Map(), duvida = new Map();
+  const escopoFin = (x) => (x && x.escopo === 'pessoal' ? 'pessoal' : 'empresa');
   {
     const lixoF = (d) => d.trash.filter((t) => t && t.kind === 'fin' && obj(t.data)).map((t) => t.data), deV = new Set([...idsV.fin, ...lixoF(V).map((x) => x.id)]), usada = new Set(), g = (M, c, x) => (M.get(c) || M.set(c, []).get(c)).push(x);
-    const cand = (L) => { const M = new Map(); for (const x of L) if (x.serie && !x.trazido && !VS.tem(x) && !deV.has(x.id)) g(M, x.serie, x); return M; }, viva = cand(db.fin), lixo = cand(lixoF(db)), W = new Map();
+    const chaveSerie = (x) => escopoFin(x) + '|' + x.serie;
+    const cand = (L) => { const M = new Map(); for (const x of L) if (x.serie && !x.trazido && !VS.tem(x) && !deV.has(x.id)) g(M, chaveSerie(x), x); return M; }, viva = cand(db.fin), lixo = cand(lixoF(db)), W = new Map();
     const liga = (o, x) => { aliasFin.set(o.id, x.id); usada.add(x.id); memNova['fin>' + o.id] = x.id; };
     for (const o of V.fin) {
       if (!o.serie || VS.tem(o) || por.fin.has(o.id) || lix.has('fin:' + o.id)) continue;
       const ja = mem['fin>' + o.id], x = typeof ja === 'string' && !deV.has(ja) && !usada.has(ja) && (por.fin.get(ja) || (lix.get('fin:' + ja) || [])[0]);
-      if (x) liga(o, x); else g(W, o.serie, o);
+      if (x && escopoFin(x) === escopoFin(o)) liga(o, x); else g(W, chaveSerie(o), o);
     }
     for (const [serie, L0] of W) {
       const K = new Map(), livres = (M) => { const q = new Map(); for (const x of M.get(serie) || []) if (!usada.has(x.id)) g(q, ocorrencia(x), x); return q; }, A = livres(viva), Z = livres(lixo);
@@ -475,11 +490,21 @@ function juntar(local, vindo, ctx) {
       if (aliasCli.has(x.client)) x.client = aliasCli.get(x.client);
     });
   };
+  const cartao = (o) => {
+    naFichaToda(o, (x) => {
+      for (const cf of ['cartaoId', 'faturaCartaoId']) {
+        if (!x[cf]) continue;
+        if (!aliasCartao.has(x[cf]) && cartLix.has(x[cf])) poeCopia('cartoes', cartLix.get(x[cf]), x[cf]);
+        if (aliasCartao.has(x[cf])) x[cf] = aliasCartao.get(x[cf]);
+      }
+    });
+  };
   const destinoFin = new Map(), oppsNovas = [];
   const religaOpp = (o) => naFichaToda(o, (x) => { if (aliasOpp.has(x.oppId)) x.oppId = aliasOpp.get(x.oppId); });
   const contaAnexos = (o) => naLeitura(o, (x) => anexosDe(x).forEach((a) => { const f = arqDe(a); if (f && !crcV(f) && !ctx.temAqui(f)) r.faltam++; }));
   const poe = (k, o) => {
     if (k !== 'clients') cliente(o);
+    if (k === 'fin') cartao(o);
     lista(db, k).push(o); por[k].set(o.id, o); if (k === 'opps') oppsNovas.push(o); if (k === 'items') { contaAnexos(o); poeAqui(o); }
   };
   const idxVer = {};
@@ -490,12 +515,13 @@ function juntar(local, vindo, ctx) {
   function poeCopia(k, o, de) {
     const { id, tem } = copia(k, o);
     if (k === 'clients' && !por.clients.has(de)) aliasCli.set(de, por.clients.has(id) || !lix.has(k + ':' + id) ? id : de);
+    if (k === 'cartoes') aliasCartao.set(de, por.cartoes.has(id) || !lix.has(k + ':' + id) ? id : de);
     if (k === 'opps') aliasOpp.set(o.id, id);
     if (k === 'fin') destinoFin.set(o.id, id);
     if (tem) { r.jaTrazidos++; return; }
     // a mesma versão já veio por outro caminho: não entra outra
     const ja = versoesDe(k, de).find((x) => igual(k, desmarcar(k, x), desmarcar(k, marcar(k, clone(o), de, ctx.agora))));
-    if (ja) { if (k === 'fin') destinoFin.set(o.id, ja.id); if (k === 'opps') aliasOpp.set(o.id, ja.id); if (aliasCli.get(de) === id && k === 'clients') aliasCli.set(de, por.clients.has(ja.id) ? ja.id : de); r.jaTrazidos++; return; }
+    if (ja) { if (k === 'fin') destinoFin.set(o.id, ja.id); if (k === 'opps') aliasOpp.set(o.id, ja.id); if (aliasCli.get(de) === id && k === 'clients') aliasCli.set(de, por.clients.has(ja.id) ? ja.id : de); if (k === 'cartoes') aliasCartao.set(de, por.cartoes.has(ja.id) || !lix.has(k + ':' + ja.id) ? ja.id : de); r.jaTrazidos++; return; }
     const nome = String(o[REG[k][1]] || 'Sem nome'), c = marcar(k, clone(o), de, ctx.agora); c.id = id;
     const pro = CONTAM.includes(k) && daqui[k].propria.get(daqui[k].minha(id)); if (pro) c.versaoDe = pro; // o id já é o elo de um grupo daqui: fica nesse grupo (não emenda dois que aqui contam separados)
     if (CONTAM.includes(k) && !por[k].has(de) && !daqui[k].viva.has(daqui[k].raiz(de))) c.vale = -1; // a daqui está na Lixeira: só conta se a pessoa escolher
@@ -512,22 +538,26 @@ function juntar(local, vindo, ctx) {
       let lid = (k === 'tasks' && aliasT.get(o.id)) || o.id, eu = por[k].get(lid);
       if (!eu && k === 'fin' && aliasFin.has(o.id)) { lid = aliasFin.get(o.id); eu = por.fin.get(lid); }
       if (!eu && k === 'tools' && !lix.has(chave)) eu = db.tools.find((x) => x.n === o.n && x.u === o.u && !idsV.tools.has(x.id) && igual(k, x, o));
-      const com = (x) => { const c = clone(x); naFichaToda(c, (y) => { if (aliasCli.has(y.client)) y.client = aliasCli.get(y.client); }); return c; };
-      const bate = (x) => igual(k, x, o) || (o.client && aliasCli.has(o.client) && igual(k, x, com(o)));
+      const com = (x) => { const c = clone(x); naFichaToda(c, (y) => { if (aliasCli.has(y.client)) y.client = aliasCli.get(y.client); if (k === 'fin') { if (aliasCartao.has(y.cartaoId)) y.cartaoId = aliasCartao.get(y.cartaoId); if (aliasCartao.has(y.faturaCartaoId)) y.faturaCartaoId = aliasCartao.get(y.faturaCartaoId); } }); return c; };
+      const bate = (x) => igual(k, x, o) || (o.client && aliasCli.has(o.client) && igual(k, x, com(o))) || (k === 'fin' && ((o.cartaoId && aliasCartao.has(o.cartaoId)) || (o.faturaCartaoId && aliasCartao.has(o.faturaCartaoId))) && igual(k, x, com(o)));
       const T = lix.get(k + ':' + lid) || [];
       // a versão marcada que o outro PC tinha trazido DAQUI volta para casa: é o registro daqui
       const casa = VS.tem(o) ? o.versaoDe : obj(o.trazido) ? o.trazido.de : null, orig = !eu && casa != null && por[k].get(casa);
-      if (orig && (bate(orig) || igual(k, orig, desmarcar(k, o)) || (o.client && aliasCli.has(o.client) && igual(k, orig, com(desmarcar(k, o)))))) { if (k === 'clients') aliasCli.set(o.id, orig.id); if (k === 'opps') aliasOpp.set(o.id, orig.id); if (k === 'fin') destinoFin.set(o.id, orig.id); /* quem aponta para ela aponta para o daqui */ r.iguais++; anota(chave, d.dig); continue; }
+      if (orig && (bate(orig) || igual(k, orig, desmarcar(k, o)) || (o.client && aliasCli.has(o.client) && igual(k, orig, com(desmarcar(k, o)))) || (k === 'fin' && ((o.cartaoId && aliasCartao.has(o.cartaoId)) || (o.faturaCartaoId && aliasCartao.has(o.faturaCartaoId))) && igual(k, orig, com(desmarcar(k, o)))))) { if (k === 'clients') aliasCli.set(o.id, orig.id); if (k === 'cartoes') aliasCartao.set(o.id, orig.id); if (k === 'opps') aliasOpp.set(o.id, orig.id); if (k === 'fin') destinoFin.set(o.id, orig.id); /* quem aponta para ela aponta para o daqui */ r.iguais++; anota(chave, d.dig); continue; }
       if (k === 'fin' && lid !== o.id) destinoFin.set(o.id, lid);
       if (k === 'opps' && visto && eu && !bate(eu)) {
         const id = idCopia(k, o);
         if (temCopia(k, id)) aliasOpp.set(o.id, id);
       }
+      if (k === 'cartoes' && visto && eu && !bate(eu)) {
+        const id = idCopia(k, o);
+        if (temCopia(k, id)) aliasCartao.set(o.id, id);
+      }
       if (eu && bate(eu)) r.iguais++;
       else if (eu) { if (visto) r.jaTrazidos++; else poeCopia(k, o, lid); }
       else if (T.length) {
-        if (T.some(bate)) { r.naLixeira++; if (k === 'clients') { const id = idCopia(k, o); if (por.clients.has(id)) aliasCli.set(o.id, id); else cliLix.set(o.id, o); } }
-        else if (visto) { r.jaTrazidos++; if (k === 'clients') { const id = idCopia(k, o); if (por.clients.has(id)) aliasCli.set(o.id, id); } }
+        if (T.some(bate)) { r.naLixeira++; if (k === 'clients') { const id = idCopia(k, o); if (por.clients.has(id)) aliasCli.set(o.id, id); else cliLix.set(o.id, o); } if (k === 'cartoes') { const id = idCopia(k, o); if (por.cartoes.has(id)) aliasCartao.set(o.id, id); else cartLix.set(o.id, o); } }
+        else if (visto) { r.jaTrazidos++; if (k === 'clients') { const id = idCopia(k, o); if (por.clients.has(id)) aliasCli.set(o.id, id); } if (k === 'cartoes') { const id = idCopia(k, o); if (por.cartoes.has(id)) aliasCartao.set(o.id, id); } }
         else poeCopia(k, o, lid);
       } else {
         const c = clone(o); if (k === 'tasks' && aliasT.has(c.repProx)) c.repProx = aliasT.get(c.repProx);
@@ -551,7 +581,7 @@ function juntar(local, vindo, ctx) {
     const k = DE_LIXO[t.kind];
     if (!k || !obj(t.data) || t.data.id == null) { if (!db.trash.some((x) => estavel(x) === estavel(t))) { db.trash.push(t); r.lixeira++; } return; }
     if (lixChave.has(t.kind + ':' + t.data.id + ':' + t.at)) { const e = db.trash.find((x) => x.kind === t.kind && x.at === t.at && x.data && x.data.id === t.data.id); if (e && igual(k, e.data, t.data)) return; }
-    const o = t.data; religa(k, o); if (k === 'fin') religaOpp(o); naFichaToda(o, (y) => { if (aliasCli.has(y.client)) y.client = aliasCli.get(y.client); });
+    const o = t.data; religa(k, o); if (k === 'fin') religaOpp(o); naFichaToda(o, (y) => { if (aliasCli.has(y.client)) y.client = aliasCli.get(y.client); if (k === 'fin') { if (aliasCartao.has(y.cartaoId)) y.cartaoId = aliasCartao.get(y.cartaoId); if (aliasCartao.has(y.faturaCartaoId)) y.faturaCartaoId = aliasCartao.get(y.faturaCartaoId); } });
     const eu = por[k].get(o.id), T = lix.get(k + ':' + o.id) || [];
     if ((eu && igual(k, eu, o)) || T.some((x) => igual(k, x, o))) return;
     if (eu || T.length) {
@@ -565,7 +595,7 @@ function juntar(local, vindo, ctx) {
     if (k === 'items') { contaAnexos(o); poeAqui(o); }
     if (k === 'opps') oppsNovas.push(o);
     // conta fixa: o mês que lá está na Lixeira e aqui está vivo com outro id. Se a pessoa restaurar, não soma duas vezes
-    if (k === 'fin' && o.serie && !VS.tem(o)) { const x = db.fin.find((y) => y.serie === o.serie && y.id !== o.id && !VS.tem(y) && ocorrencia(y) === ocorrencia(o)); if (x && !idsV.fin.has(x.id)) o.versaoDe = x.id; }
+    if (k === 'fin' && o.serie && !VS.tem(o)) { const x = db.fin.find((y) => y.serie === o.serie && escopoFin(y) === escopoFin(o) && y.id !== o.id && !VS.tem(y) && ocorrencia(y) === ocorrencia(o)); if (x && !idsV.fin.has(x.id)) o.versaoDe = x.id; }
   }
   for (const t of lixoVindo) if (t?.kind !== 'opp') juntarLixeira(t);
   for (const o of oppsNovas) if (destinoFin.has(o.finId)) o.finId = destinoFin.get(o.finId);
@@ -629,7 +659,14 @@ function juntar(local, vindo, ctx) {
       if (!obj(dado) || typeof dado.id !== 'string') continue;
       const filtro = clone(dado);
       if (aliasCli.has(filtro.client)) filtro.client = aliasCli.get(filtro.client);
-      if (filtro.tipo && filtro.cat) filtro.cat = nomeFin.get('finCats|' + filtro.tipo + '|' + filtro.cat) ?? filtro.cat;
+      if (filtro.cat) {
+        if (filtro.tipo) filtro.cat = nomeFin.get('finCats|' + filtro.tipo + '|' + filtro.cat) ?? filtro.cat;
+        else {
+          const s = nomeFin.get('finCats|saida|' + filtro.cat), e = nomeFin.get('finCats|entrada|' + filtro.cat);
+          if (s != null && (e == null || e === s)) filtro.cat = s;
+          else if (e != null && s == null) filtro.cat = e;
+        }
+      }
       if (filtro.forma) filtro.forma = nomeFin.get('finFormas||' + filtro.forma) ?? filtro.forma;
       const eu = porId.get(filtro.id);
       if (eu && estavel(eu) === estavel(filtro)) continue;

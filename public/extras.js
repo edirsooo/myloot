@@ -65,7 +65,7 @@
     </div>
     </div><div class="bk-col">
     <div class="bk-bloco so-pc">
-      <div class="bk-t">🕘 Cópias automáticas ${M.hint('Uma por dia (ficam as 20 mais novas) e mais uma sempre que você restaura ou junta algo. Voltar para uma cópia não mexe nos arquivos anexados.')}</div>
+      <div class="bk-t">${M.uiIc('historico', '🕘')} Cópias automáticas ${M.hint('Uma por dia (ficam as 20 mais novas) e mais uma sempre que você restaura ou junta algo. Voltar para uma cópia não mexe nos arquivos anexados.')}</div>
       <p class="bk-p">O MyLoot guarda sozinho, todo dia.</p>
       <div class="bk-lista" id="cCopias"><small style="color:var(--faint)">Procurando as cópias…</small></div>
     </div>
@@ -137,7 +137,7 @@
     });
   }
   // ----- Trazer do outro computador: um botão só, e a pessoa escolhe entre juntar (padrão) e substituir tudo -----
-  const ROT = { items: ['item', 'itens'], tasks: ['tarefa', 'tarefas'], clients: ['cliente', 'clientes'], opps: ['oportunidade', 'oportunidades'], fin: ['lançamento', 'lançamentos'], habits: ['hábito', 'hábitos'], goals: ['meta', 'metas'], tools: ['ferramenta', 'ferramentas'], homeWidgets: ['bloco do Início', 'blocos do Início'] };
+  const ROT = { items: ['item', 'itens'], tasks: ['tarefa', 'tarefas'], clients: ['cliente', 'clientes'], opps: ['oportunidade', 'oportunidades'], fin: ['lançamento', 'lançamentos'], cartoes: ['cartão', 'cartões'], habits: ['hábito', 'hábitos'], goals: ['meta', 'metas'], tools: ['ferramenta', 'ferramentas'], homeWidgets: ['bloco do Início', 'blocos do Início'] };
   const porTipo = (g) => Object.keys(ROT).filter((k) => g[k]).map((k) => plural(g[k], ...ROT[k])).join(', ');
   M.trazerArquivo = (f) => {
     const m = M.modal(`<div class="modal-h"><h2>📥 Como trazer?</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div><div class="modal-b">
@@ -218,7 +218,7 @@
   const duasHTML = (L) => (L && L.length ? `<details class="fld"><summary>Ver quais ficam em duas versões</summary><ul class="bk-troca">${L.slice(0, 200).map((x) => `<li>${esc((ROT[x.k] || [''])[0])}: ${esc(x.nome)}</li>`).join('')}${L.length > 200 ? `<li>e mais ${L.length - 200}</li>` : ''}</ul></details>` : '');
 
   // ----- registros em duas versões: a que veio do outro computador tem `trazido` até a pessoa conferir -----
-  const NOMEC = { items: 'title', tasks: 'text', clients: 'nome', opps: 'titulo', fin: 'desc', habits: 'nome', goals: 'nome', tools: 'n' }, SUF = ' (do outro computador)';
+  const NOMEC = { items: 'title', tasks: 'text', clients: 'nome', opps: 'titulo', fin: 'desc', cartoes: 'nome', habits: 'nome', goals: 'nome', tools: 'n' }, SUF = ' (do outro computador)';
   M.trazidos = () => Object.keys(NOMEC).flatMap((k) => (M.db[k] || []).filter((o) => o.trazido).map((o) => ({ k, o })));
   // nestes, uma versão só entra nas contas, e quem escolhe é a pessoa (public/versoes.js)
   const ESCOLHE = ['fin', 'habits', 'goals'];

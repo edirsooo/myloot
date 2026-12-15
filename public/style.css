@@ -95,12 +95,13 @@ textarea{resize:vertical;min-height:80px;font-family:var(--mono);font-size:13px}
 select{cursor:pointer}
 
 /* chave liga/desliga */
-.sw{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none}
-.sw input{display:none}
+.sw{display:inline-flex;align-items:center;gap:9px;cursor:pointer;user-select:none;position:relative}
+.sw input{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
 .sw .t{width:42px;height:24px;border-radius:8px;background:var(--panel2);border:2px solid var(--edge2);position:relative;transition:.15s;flex:none}
 .sw .t::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:5px;background:var(--faint);transition:.15s}
 .sw input:checked+.t{background:var(--accent);border-color:#0004}
 .sw input:checked+.t::after{left:20px;background:#fff}
+.sw input:focus-visible+.t{outline:2px solid var(--accent);outline-offset:2px}
 
 /* dica ? */
 .hint{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--panel2);border:1.5px solid var(--edge2);color:var(--dim);font:700 11px var(--mono);cursor:help;position:relative;flex:none;vertical-align:middle}
@@ -316,3 +317,12 @@ h2.sec{font:700 14px var(--mono);text-transform:uppercase;color:var(--dim);margi
 }
 @media (max-width:560px){.hud-title{font-size:15px}.hud-chip{display:none}.lvl-info{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Avisos do chat ficam fora do editor. Só ações explícitas recebem cliques. */
+body:has(.ia-compor) #toasts {
+  top: calc(12px + env(safe-area-inset-top));
+  bottom: auto;
+  width: min(420px, calc(100% - 32px));
+  pointer-events: none;
+}
+body:has(.ia-compor) #toasts :is(button, a) { pointer-events: auto; }

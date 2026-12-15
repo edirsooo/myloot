@@ -401,31 +401,9 @@ html:not([data-visual="modern"]) #ctx.ctx {
     gap: 6px;
   }
 
-  /* Financeiro no celular: mês inteiro na 1ª linha, Entrada/Saída na 2ª e utilitários abaixo */
-  html:not([data-visual="modern"]) .fin-h {
-    gap: 6px;
-  }
-  html:not([data-visual="modern"]) .fin-h h3 {
-    flex: 1 0 155px;
-    text-align: center;
-    min-width: 155px;
-    white-space: nowrap;
-    font-size: 15px;
-  }
-  html:not([data-visual="modern"]) .fin-h #fh {
-    flex: 0 0 auto;
-  }
-  html:not([data-visual="modern"]) .fin-h #fAddE,
-  html:not([data-visual="modern"]) .fin-h #fAddS {
-    flex: 1 0 calc(50% - 4px);
-  }
-  html:not([data-visual="modern"]) .fin-h .opc-btn,
-  html:not([data-visual="modern"]) .fin-h #fCalc,
-  html:not([data-visual="modern"]) .fin-h #fCsv {
-    flex: 1 1 auto;
+  /* Financeiro no celular: controles agrupados, navegação de mês centralizada e botões preenchidos */
+  html:not([data-visual="modern"]) .fin-visao-bar .seg button {
     font-size: 12px;
-    padding: 4px 8px;
-    min-height: 44px;
   }
   html:not([data-visual="modern"]) .fin-cab > span:last-child,
   html:not([data-visual="modern"]) .fin-row .fv {

@@ -28,6 +28,7 @@
     M.navRevisao++;
     // ficha aberta fica como estava (rascunho, se mudou) e sai da frente da tela nova
     if (M.modalOpen()) { M.cliAberto = null; M.closeModal(); }
+    if (p !== M.ui.page) $('#view').scrollTop = 0;
     M.ui.page = p; document.body.classList.remove('menu'); M.render(); pintaNav();
   };
   M.go = (p) => {
@@ -60,6 +61,8 @@
 
   M.render = () => {
     const p = M.ui.page, v = $('#view');
+    v.dataset.pagina = p;
+    $('#hud #hOrg')?.remove();
     if (!M.modalOpen()) M.rasc.arruma();
     ['onclick', 'onkeydown', 'oncontextmenu', 'ondragstart', 'ondragover', 'ondrop', 'ondragend'].forEach((k) => { v[k] = null; });
     // ordem e telas escondidas do menu são da pessoa (settings.navOrdem, settings.navOculto); com ordem própria, os títulos de grupo saem
@@ -67,11 +70,18 @@
     const GRUPO = proprio ? {} : { lib: 'Organização', clients: 'Gestão', tools: 'Extras', cfg: 'Sistema' }; // o título entra antes da primeira tela de cada grupo
     $('#nav').innerHTML = M.paginasMenu().filter(([id]) => !(s.navOculto || []).includes(id) || id === p).map(([id, em, n]) => {
       const c = id === 'tasks' ? M.db.tasks.filter(M.tarefaPendente).length : id === 'lib' ? M.db.items.length : id === 'trash' ? M.db.trash.length : id === 'clients' ? (M.db.clients || []).length : '';
-      return `${GRUPO[id] ? `<div class="nav-g">${GRUPO[id]}</div>` : ''}<button class="nav-i ${p === id ? 'on' : ''}" data-p="${id}"><span class="em">${em}</span>${n}<span class="cnt">${c || ''}</span></button>`;
+      return `${GRUPO[id] ? `<div class="nav-g">${GRUPO[id]}</div>` : ''}<button class="nav-i ${p === id ? 'on' : ''}" data-p="${id}" aria-label="${esc(n)}"><span class="em">${em}</span>${n}<span class="cnt">${c || ''}</span></button>`;
     }).join('');
     $('#pageTitle').textContent = (PAGES.find((x) => x[0] === p) || [])[2] || '';
     const top = v.scrollTop;
     M.pages[p]();
+    if (p === 'home' && document.documentElement.dataset.visual === 'modern') {
+      const organizar = v.querySelector('.home-acoes:not(.on) #hOrg');
+      if (organizar) {
+        organizar.setAttribute('aria-label', 'Organizar Início');
+        $('#hud .hud-grow').after(organizar);
+      }
+    }
     v.scrollTop = top;
     M.renderHud();
     if (M.onRender) M.onRender(p);
@@ -90,17 +100,17 @@
   M.menuEditar = () => {
     const s = M.db.settings;
     let ordem = M.paginasMenu().map((x) => x[0]), oc = (s.navOculto || []).slice(), bn = (Array.isArray(s.bnav) && s.bnav.length === 3 ? s.bnav : M.BN_PAD).slice();
-    const nome = (id) => { const x = PAGES.find((p) => p[0] === id); return x ? x[1] + ' ' + x[2] : id; };
-    const m = M.modal(`<div class="modal-h"><h2>🧭 Menu e barra do celular</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div>
+    const nome = (id) => { const x = PAGES.find((p) => p[0] === id); return x ? (document.documentElement.dataset.visual === 'modern' ? '' : x[1] + ' ') + x[2] : id; };
+    const m = M.modal(`<div class="modal-h"><h2>${M.uiIc('menu', '🧭')} Menu e barra do celular</h2><button class="icon-btn" id="x" aria-label="Fechar">✕</button></div>
       <div class="modal-b"><p class="opc-dica">Mude a ordem das telas no menu e esconda as que não usa. Início e Configurações ficam sempre. A tela escondida continua funcionando (pela busca, Ctrl+K).</p>
         <div class="opc-lista" id="mnL"></div>
-        <h4 class="opc-h">📱 Barra de baixo do celular</h4><p class="opc-dica">Os 3 atalhos ao lado do ＋ (o ☰ Mais continua no fim).</p>
+        <h4 class="opc-h">${M.uiIc('celular', '📱')} Barra de baixo do celular</h4><p class="opc-dica">Os 3 atalhos ao lado do ＋ (o ☰ Mais continua no fim).</p>
         <div class="row">${[0, 1, 2].map((i) => `<div class="fld"><label for="bn${i}">${['Primeiro', 'Segundo', 'Terceiro'][i]}</label><select id="bn${i}">${PAGES.filter((x) => x[0] !== 'cfg').map(([id]) => `<option value="${id}" ${bn[i] === id ? 'selected' : ''}>${esc(nome(id))}</option>`).join('')}</select></div>`).join('')}</div>
-        <div class="row" style="justify-content:space-between"><button class="btn ghost sm" id="mnPad" style="flex:none">↺ Voltar ao padrão</button><button class="btn" id="mnOk" style="flex:none">✔ Salvar</button></div></div>`, { small: true });
+        <div class="row" style="justify-content:space-between"><button class="btn ghost sm" id="mnPad" style="flex:none">↺ Voltar ao padrão</button><button class="btn" id="mnOk" style="flex:none">${M.uiIc("check","✔")} Salvar</button></div></div>`, { small: true });
     const pinta = () => {
       $('#mnL', m).innerHTML = ordem.map((id, i) => `<div class="opc-row" data-o="${id}"><span class="opc-nm" style="${oc.includes(id) ? 'opacity:.45;text-decoration:line-through' : ''}">${esc(nome(id))}</span>
         <button type="button" class="icon-btn sm" data-a="up" ${i ? '' : 'disabled'} aria-label="Subir ${esc(nome(id))}">↑</button><button type="button" class="icon-btn sm" data-a="down" ${i < ordem.length - 1 ? '' : 'disabled'} aria-label="Descer ${esc(nome(id))}">↓</button>
-        ${FIXAS.includes(id) ? '<span class="mn-fixa" title="Fica sempre no menu">📌</span>' : `<button type="button" class="icon-btn sm" data-a="ver" title="${oc.includes(id) ? 'Mostrar no menu' : 'Esconder do menu'}" aria-label="${oc.includes(id) ? 'Mostrar' : 'Esconder'} ${esc(nome(id))}">${oc.includes(id) ? '👁' : '🙈'}</button>`}</div>`).join('');
+        ${FIXAS.includes(id) ? '<span class="mn-fixa" title="Fica sempre no menu">' + M.uiIc('fixar', '📌') + '</span>' : `<button type="button" class="icon-btn sm" data-a="ver" title="${oc.includes(id) ? 'Mostrar no menu' : 'Esconder do menu'}" aria-label="${oc.includes(id) ? 'Mostrar' : 'Esconder'} ${esc(nome(id))}">${oc.includes(id) ? M.uiIc('ver', '👁') : M.uiIc('esconder', '🙈')}</button>`}</div>`).join('');
     };
     pinta();
     $('#mnL', m).onclick = (e) => {
