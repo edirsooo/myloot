@@ -1,13 +1,18 @@
 {
-  "versao": "3.5.0",
-  "data": "2026-12-15",
+  "versao": "3.5.1",
+  "data": "2026-12-21",
   "novidades": [
+    "⚡ No Windows, a resposta das IAs termina assim que o texto fica pronto e a próxima mensagem sai sem espera. Antes, o Chat ainda ficava alguns segundos trabalhando",
+    "🧹 O que a IA deixar rodando escondido fecha junto com a resposta, com o Parar ou ao fechar o MyLoot. Documentos e sites que ela abriu continuam na tela",
+    "🔎 O Ctrl+K acha com várias palavras de lugares diferentes: título, etiqueta, pasta, nome do anexo e texto. Para filtrar, comece com item:, tarefa:, cliente: ou comando:"
+  ],
+  "historico": {
+    "3.5.0": [
     "Moderno em claro e escuro com resumo panorâmico, captura rápida e tarefas em destaque.",
     "Biblioteca com filtros alinhados e prévias de PDF sob demanda.",
     "Financeiro com cartões, faturas, baixas parciais e recuperação de rascunhos.",
     "Correções na edição simultânea de clientes e no uso do teclado em fichas."
   ],
-  "historico": {
     "3.4.1": [
     "📐 Menu lateral rola em qualquer tela: em notebook, janela baixa ou com zoom, Configurações sempre aparece",
     "📱 Botão Menu na janela estreita abre de primeira e o Esc fecha; o painel de voz cabe na tela mesmo com zoom",

@@ -401,12 +401,14 @@ module.exports = function createClaude({ pathCompleto, candidatos, neutra, prazo
     p.fim.then((r) => { saiu = true; if (r.erro) falhar('cli_missing', 'Não consegui abrir o Claude Code.', true); else conclui(); });
 
     return {
-      fim, pid: p.pid, saida: p.fim,
+      fim, pid: p.pid, saida: p.livre,
       // a mensagem só sai depois do aperto de mão dar certo
       prompt(texto) {
-        p.rastrearDescendentes();
+        const guardado = p.rastrearDescendentes();
         if (bytes(texto) > 128 * 1024) { falhar('too_large', 'A mensagem é grande demais.', false); p.matar(); return; }
-        aoAbrir = () => {
+        aoAbrir = async () => {
+          await guardado;
+          if (estado === 'fim') return;
           if (cancelando) { encerrar(); return; }
           estado = 'turno';
           p.mandar({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: texto }] }, parent_tool_use_id: null, session_id: '' });

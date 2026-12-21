@@ -7,6 +7,9 @@ require(path.join(APP, 'chat', 'process.js')).candidatos = (nome) => [{ file: pr
   [path.join(__dirname, 'claude-falso.js'), '--falso=' + DIR] : [path.join(__dirname, 'rpc-falso.js'), nome, DIR] }];
 // a busca de contas não olha a pasta pessoal de quem roda o teste
 require(path.join(APP, 'chat', 'descoberta.js')).ambiente = () => ({ home: path.join(DIR, 'home'), env: {} });
+// nem a lista de skills da edição de vídeo: ler centenas delas segura o servidor por vários segundos e estoura o prazo do teste
+const os = require('os'), skills = require(path.join(APP, 'video', 'skills.js')), listar = skills.listar;
+skills.listar = (...x) => { const h = os.homedir; os.homedir = () => path.join(DIR, 'home'); try { return listar(...x); } finally { os.homedir = h; } };
 const conecta = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function (...a) {
   const x = Array.isArray(a[0]) ? a[0][0] : a[0], host = x && typeof x === 'object' ? x.host : a[1];

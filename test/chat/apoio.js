@@ -9,7 +9,7 @@ const uuid = () => crypto.randomUUID(), espera = (n) => new Promise((ok) => setT
 const abertos = new Set(), leitores = new Set(), desfazer = [];
 let n = 0;
 const PASTA = path.join(BASE, 'Minha pasta & ção 日本'); fs.mkdirSync(PASTA);
-async function ate(fn, prazo = 12000) { const f = Date.now() + prazo; for (;;) { const r = await fn(); if (r) return r; if (Date.now() > f) throw new Error('prazo: ' + fn); await espera(25); } }
+async function ate(fn, prazo = 30000) { const f = Date.now() + prazo; for (;;) { const r = await fn(); if (r) return r; if (Date.now() > f) throw new Error('prazo: ' + fn); await espera(25); } }
 function estado(a, o) { fs.writeFileSync(path.join(a.falso, 'estado.json'), JSON.stringify(o)); }
 const log = (a) => { try { return fs.readFileSync(path.join(a.falso, 'log.ndjson'), 'utf8').trim().split('\n').map(JSON.parse); } catch (_) { return []; } };
 async function subir(opts = {}) {
@@ -75,9 +75,26 @@ async function limpar(tudo) {
 }
 afterEach(() => limpar(false));
 after(() => limpar(true));
+// a mesma mensagem para as três IAs, cada uma na sua pasta, para rodarem ao mesmo tempo
+async function tres(a, texto) {
+  const L = [];
+  for (const ia of ['claude', 'codex', 'antigravity']) {
+    const cwd = path.join(BASE, 'p-' + ia + '-' + path.basename(a.raiz)); fs.mkdirSync(cwd, { recursive: true });
+    const pf = (await a.api('GET', '/providers')).j.providers.find((p) => p.id === ia).profiles[0], pj = (await a.api('POST', '/projects', { cwd, trusted: true })).j;
+    const s = (await a.api('POST', '/sessions', { projectId: pj.id, participants: [{ profileId: pf.id }] })).j, r = await enviar(a, s, texto);
+    assert.equal(r.s, 202, r.t);
+    L.push({ ia, s, run: r.j.runs[0].id });
+  }
+  return L;
+}
+const linhas = (f) => { try { return fs.readFileSync(f, 'utf8').trim().split('\n').map(JSON.parse); } catch (_) { return []; } };
+// tudo o que os programas falsos anotaram: quem abriu e o que ficou solto
+const registro = (a) => [...linhas(path.join(a.falso, 'log.ndjson')), ...linhas(path.join(a.falso, 'rpc-log.ndjson'))];
+const soltos = (a) => registro(a).filter((x) => (x.ev || x.event) === 'neto').map((x) => x.pid);
+const todos = (a) => [...new Set(registro(a).map((x) => x.pid).filter(Boolean))];
 // esvazia no fim o que ficar grande na pasta da rodada (AGENTS.md)
 const LEVE = [process.env.MYLOOT_TESTE_LEVE, path.join(__dirname, '../../_ferramentas/teste_leve.js')].find((f) => f && fs.existsSync(f));
 const leve = LEVE ? require(LEVE) : null;
 if (leve) leve.preparar(__dirname, BASE);
 
-module.exports = { BASE, PASTA, uuid, espera, ate, estado, log, subir, conversa, enviar, hist, fimDe, aprov, ouvir, vivo, aoFim, leve };
+module.exports = { BASE, PASTA, uuid, espera, ate, estado, log, subir, conversa, enviar, hist, fimDe, aprov, ouvir, vivo, aoFim, tres, soltos, todos, leve };

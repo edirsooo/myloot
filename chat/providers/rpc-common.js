@@ -122,10 +122,9 @@ function turn(rpc, ctx, { prompt, interrupt, closeSession, grace = 5000 }) {
       prompt(text) {
         if (started || done) return;
         started = true;
-        rpc.process.rastrearDescendentes?.();
-        Promise.resolve().then(() => prompt(text)).catch((e) => finish(aviso(e)));
+        Promise.resolve(rpc.process.rastrearDescendentes?.()).then(() => (cancelling ? finish({ status: 'cancelled' }) : prompt(text))).catch((e) => finish(aviso(e)));
       },
-      fim, saida: rpc.process.fim, cancel, decide: apr.decide, matarJa: rpc.process.matarJa,
+      fim, saida: rpc.process.livre, cancel, decide: apr.decide, matarJa: rpc.process.matarJa,
       async close() { if (started && !done) await cancel(); return close(); },
     },
   };

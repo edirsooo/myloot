@@ -25,6 +25,8 @@ Grátis, de código aberto e sem conta no MyLoot. Para Windows, macOS e Linux.
 
 Escolha **Configurações → Aparência → Estilo → Moderno** para experimentar. O Voxel continua disponível.
 
+**3.5.1 · Chat sem espera e busca com várias palavras.** No Windows, a resposta das IAs termina assim que o texto fica pronto e a próxima mensagem sai sem espera. O que elas deixarem rodando escondido fecha junto; documentos e sites que abriram continuam na tela. O Ctrl+K acha com várias palavras de lugares diferentes: título, etiqueta, pasta, nome do anexo e texto. Para filtrar, comece com `item:`, `tarefa:`, `cliente:` ou `comando:`.
+
 ## Novidades da 3.4
 
 - **36 mascotes novos.** Claude, GPT, Gemini, Pinguim, Coruja e Slime ganham quatro opções cada. Gato, Cachorro e Coelho chegam com quatro cada. Os 12 de antes continuam, e a sua escolha também. Em **Configurações → Diversão**.

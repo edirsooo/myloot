@@ -339,10 +339,12 @@ test('Windows encerra descendente de um filho observado depois que o pai dele sa
   assert.equal(vivo(alheio.pid), true);
 });
 
-test('falha de consulta de órfãos permite fechar e a verificação é refeita', { skip: process.platform !== 'win32' }, async () => {
+test('sem o vigia, a lista de processos é a reserva: falha de consulta permite fechar e a verificação é refeita', { skip: process.platform !== 'win32' }, async () => {
+  for (const f of ['process', 'vigia']) delete require.cache[require.resolve('../../chat/' + f)]; // sem o vigia que outro teste ligou
   const cp = require('node:child_process'), proc = require('../../chat/process');
-  const real = cp.execFile;
+  const real = cp.execFile, abre = cp.spawn;
   let chamadas = 0;
+  cp.spawn = (exe, ...resto) => { if (/powershell\.exe$/i.test(exe)) throw new Error('bloqueado'); return abre(exe, ...resto); };
   cp.execFile = (exe, args, opts, cb) => {
     if (!/powershell\.exe$/i.test(exe)) return real(exe, args, opts, cb);
     assert.equal(opts.timeout, 12000);
@@ -356,13 +358,13 @@ test('falha de consulta de órfãos permite fechar e a verificação é refeita'
     });
     p.rastrearDescendentes();
     p.fecharEntrada();
-    assert.equal((await p.fim).descendentesNaoConfirmados, true);
+    assert.equal((await p.livre).descendentesNaoConfirmados, true);
     assert.deepEqual(await dono.fechar(), { vivos: [], semVerificacao: [] });
     assert.equal(chamadas, 3);
     assert.deepEqual(await dono.fechar(), { vivos: [], semVerificacao: [] });
     assert.equal(chamadas, 3);
   } finally {
-    cp.execFile = real;
+    cp.execFile = real; cp.spawn = abre;
     await dono.fechar();
   }
 });

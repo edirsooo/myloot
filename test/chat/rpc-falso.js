@@ -51,13 +51,18 @@ setTimeout(() => {}, 3500);`;
     meio.once('exit', () => respond(text));
     return;
   }
+  if (text.startsWith('órfão')) { // igual ao do claude-falso
+    const solto = "const n = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore', detached: true, windowsHide: true }); n.unref(); console.log(n.pid)";
+    log({ event: 'neto', pid: Number(require('node:child_process').spawnSync(process.execPath, ['-e', solto], { windowsHide: true }).stdout) });
+    return text.includes('espera') ? undefined : respond(text);
+  }
   if (text === 'neto' || text === 'neto solto') {
     const stdio = text === 'neto' ? ['ignore', 'inherit', 'ignore'] : 'ignore';
     const g = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { stdio, windowsHide: true, detached: process.platform === 'win32' && text === 'neto' });
     g.unref(); log({ event: 'neto', pid: g.pid }); return respond(text);
   }
   if (text.startsWith('espera')) {
-    if (text === 'espera cronometrada') timer = setTimeout(() => respond(text), 500);
+    if (text === 'espera o sinal') timer = setInterval(() => fs.existsSync(path.join(dir, 'segue')) && respond(text), 50);
     return;
   }
   if (text === 'patch antes' || text === 'patch pendente') {

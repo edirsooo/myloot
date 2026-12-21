@@ -150,9 +150,11 @@ test('três Sol na mesma conversa rodam em paralelo em pastas separadas e cancel
     return projeto(a, dir);
   }));
   const s = await sessao(a, pastas[0], pastas.map((p, i) => ({ label: 'Sol ' + (i + 1), profileId: pf.id, workspaceProjectId: p.id, modelId: 'gpt-6.2-sol', effort: 'medium' })));
-  const r = await send(a, s, 'espera cronometrada', s.participants.map((p) => p.id));
+  const r = await send(a, s, 'espera o sinal', s.participants.map((p) => p.id));
   await ate(() => log(a).filter((l) => l.event === 'start').length === 3);
   await stop(a, s, r[1]);
+  assert.deepEqual(await ends(a, s, [r[1]]), ['cancelled']);
+  fs.writeFileSync(path.join(a.falso, 'segue'), ''); // só agora os outros dois podem responder
   const status = await ends(a, s, r);
   assert.deepEqual(status, ['completed', 'cancelled', 'completed']);
   const events = await hist(a, s);

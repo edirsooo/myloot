@@ -52,6 +52,9 @@ function fixtures(f, materiais, app, seletor) {
       if (bin !== 'powershell.exe' || args.some((a) => a.includes(opts.env.MYLOOT_PICK_TITLE)) || opts.timeout !== 600000 || !opts.signal) throw new Error('protocolo de seletor');
       return promisify(execFile)(process.execPath, [${JSON.stringify(seletor)}], opts);
     } });
+    // as skills da pessoa ficam fora: ler centenas delas segura o servidor por vários segundos e estoura o prazo do teste
+    const os = require('os'), skills = require(${JSON.stringify(path.join(app, 'video', 'skills.js'))}), listar = skills.listar;
+    skills.listar = (...x) => { const h = os.homedir; os.homedir = () => ${JSON.stringify(path.join(materiais, 'home'))}; try { return listar(...x); } finally { os.homedir = h; } };
     const moduloVideo = require.resolve(${JSON.stringify(path.join(app, 'video'))});
     const criarVideo = require(moduloVideo);
     require.cache[moduloVideo].exports = (deps) => criarVideo({ ...deps, abrir: (arquivo) => fs.writeFileSync(require('path').join(deps.data, 'mostrar-teste.txt'), arquivo) });

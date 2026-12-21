@@ -4,10 +4,12 @@ const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const { WIN, ChatError } = require('./util');
+const vigiar = require('./vigia');
 
 const MAX_LINHA = 4 * 1024 * 1024;
 const MAX_FILA = 8 * 1024 * 1024;
 const PRAZO_ORFAOS = 12000;
+const RESPIRO = 5000; // de quanto em quanto tempo a lista de processos é consultada quando não há vigia
 
 // separa as linhas pelos bytes: caractere UTF-8 cortado no meio de um pedaço nunca quebra
 function linhas(aoLer, aoErro) {
@@ -149,7 +151,8 @@ async function consultar(exe, args, { env, cwd, prazo = 15000, dono } = {}) {
   return { codigo: fim.codigo ?? -1, out: Buffer.concat(saida).toString('utf8'), err: Buffer.concat(erros).toString('utf8'), falhou: falhou || fim.codigo == null };
 }
 
-// subprocesso de conversa. aoLer recebe cada objeto; fim é uma promessa com { codigo, sinal }
+// subprocesso de conversa. aoLer recebe cada objeto; fim é uma promessa com { codigo, sinal }: o programa fechou e já lemos tudo.
+// livre vem depois: nada do que ele abriu continua rodando. A resposta termina no fim; a pasta só é solta no livre.
 function abrir(exe, args, { cwd, env, aoLer, aoErro, dono, stdout, stderr }) {
   if (dono) dono.conferir();
   let err = '', fechado = false, saiu = null, fechou = false, rastrear = false, timer, coleta;
@@ -161,11 +164,11 @@ function abrir(exe, args, { cwd, env, aoLer, aoErro, dono, stdout, stderr }) {
   ch.stdout.on('data', ler);
   ch.stderr.on('data', stderr || ((c) => { err = (err + c.toString('utf8')).slice(-4096); }));
   ch.stdin.on('error', () => {});
+  let soltar;
+  const livre = new Promise((ok) => { soltar = ok; });
   const fim = new Promise((ok) => {
-    ch.on('error', (e) => { saiu = { codigo: null, sinal: null, erro: e }; ok(saiu); });
+    ch.on('error', (e) => { saiu = { codigo: null, sinal: null, erro: e }; ok(saiu); soltar(saiu); });
     const concluir = () => {
-      clearTimeout(timer);
-      clearInterval(coleta);
       ch.stdin.destroy(); ch.stdout.destroy(); ch.stderr.destroy();
       ok(saiu);
     };
@@ -174,29 +177,41 @@ function abrir(exe, args, { cwd, env, aoLer, aoErro, dono, stdout, stderr }) {
       clearInterval(coleta);
       arvore?.saiu(Date.now());
       timer = setTimeout(async () => {
-        if (arvore && (rastrear || !fechou)) {
+        if (!WIN) matarJa(ch);
+        else if (rastrear || !fechou) {
+          // um ajudante pode estar segurando a saída do programa: a resposta espera no máximo 1 s, já com tudo o que chegou lido
+          timer = setTimeout(() => setImmediate(concluir), 850);
           const r = await arvore.limpar(PRAZO_ORFAOS);
+          clearTimeout(timer);
           saiu.descendentesNaoConfirmados = r.naoConfirmados;
           saiu.descendentesVivos = r.vivos;
-        } else if (!WIN) matarJa(ch);
+        } else arvore.largar();
         concluir();
+        soltar(saiu);
       }, 150);
     });
     ch.once('close', () => {
       fechou = true;
-      if (!rastrear && WIN) concluir();
+      if (WIN) concluir();
     });
   });
-  if (dono) dono.por(ch, fim, arvore?.limpar);
+  if (dono) dono.por(ch, livre, arvore?.limpar);
   const vivo = () => !saiu && ch.pid && ch.exitCode === null && ch.signalCode === null;
   return {
-    pid: ch.pid, fim, vivo, stderr: () => err,
-    rastrearDescendentes() {
+    pid: ch.pid, fim, livre, vivo, stderr: () => err,
+    // volta quando o programa já está guardado (no máximo 3 s): tudo o que a resposta abrir nasce dentro do grupo dele
+    async rastrearDescendentes() {
       if (!arvore || rastrear || saiu) return;
       rastrear = true;
-      coleta = setInterval(arvore.observar, 900);
-      coleta.unref();
-      arvore.observar();
+      let t;
+      const guardado = arvore.vigiado.then((sim) => {
+        if (sim || saiu) return;
+        coleta = setInterval(arvore.observar, RESPIRO);
+        coleta.unref();
+        arvore.observar();
+      });
+      await Promise.race([guardado, new Promise((ok) => { t = setTimeout(ok, 3000); })]);
+      clearTimeout(t);
     },
     mandar(o) {
       if (fechado || !vivo()) return false;
@@ -227,7 +242,8 @@ function matarArvore(ch) {
     t.on('error', () => { try { ch.kill(); } catch (_) {} ok(); }); t.on('close', () => ok());
   });
 }
-// Mantém a identidade (PID e criação) dos descendentes vistos enquanto a cadeia
+// Quem cuida é o vigia (vigia.js). Sem ele (PowerShell que não compila, por exemplo), a lista de processos do PC é a reserva:
+// mantém a identidade (PID e criação) dos descendentes vistos enquanto a cadeia
 // de pais ainda existia; depois só encerra os que continuam com essa identidade.
 const PS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 function powershell(script, timeout) {
@@ -265,7 +281,7 @@ function amostrarWindows() {
 }
 
 function rastrearWindows(pid, inicio) {
-  const conhecidos = new Map();
+  const guarda = vigiar(pid, inicio, Date.now()), conhecidos = new Map();
   let fim = Infinity, raiz, observando = false;
   function reconhecer(lista, consultadoEm) {
     const atual = new Map(lista.map((p) => [p.pid, p]));
@@ -292,6 +308,8 @@ function rastrearWindows(pid, inicio) {
     });
   }
   return {
+    vigiado: guarda.vigiado,
+    largar: guarda.largar,
     saiu(quando) { fim = quando; },
     async observar() {
       if (observando) return;
@@ -301,6 +319,8 @@ function rastrearWindows(pid, inicio) {
       observando = false;
     },
     async limpar(prazo) {
+      const r = await guarda.limpar(prazo);
+      if (r) return r;
       const ate = Date.now() + prazo;
       const lista = lerProcessos(await powershell(consultaWindows, prazo));
       if (!lista) return { naoConfirmados: true, vivos: [] };

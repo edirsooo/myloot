@@ -21,7 +21,7 @@ async function js(expr) {
   return r.result.value;
 }
 // espera a condição; a página pode estar no meio de um recarregamento
-async function quando(expr, prazo = 15000) {
+async function quando(expr, prazo = 30000) {
   const fim = Date.now() + prazo; let erro = '';
   while (Date.now() < fim) { try { if (await js('return !!(' + expr + ')')) return; erro = ''; } catch (e) { erro = e.message; } await espera(80); }
   throw new Error('não aconteceu: ' + expr + ' ' + erro + ' | tela: ' + String(await js('return document.body.innerText').catch(() => '')).slice(0, 1500));
@@ -68,7 +68,8 @@ before(async () => {
   }
   const pn = await porta(a.porta + 1);
   nav = cp.spawn(NAV, ['--headless=new', '--disable-gpu', '--remote-debugging-port=' + pn, '--user-data-dir=' + path.join(BASE, 'tela-nav'), '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--window-size=1280,860', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
-  nav.fim = new Promise((ok) => nav.on('close', ok));
+  // no Mac, o atualizador do Chrome herda a saída dele e continua aberto: 'close' nunca chegaria
+  nav.fim = new Promise((ok) => nav.on(process.platform === 'darwin' ? 'exit' : 'close', ok));
   let navErro = '';
   nav.stderr.on('data', (c) => { navErro = (navErro + c).slice(-4000); });
   let v; for (let i = 0; !v && i < 300 && nav.exitCode === null; i++) { v = await fetch('http://127.0.0.1:' + pn + '/json/version').then((r) => r.json(), () => null); if (!v) await espera(100); }
@@ -95,6 +96,7 @@ after(async () => {
     if (r === 'preso') { p.kill('SIGKILL'); await p.fim; }
   }
   if (ws) ws.close();
+  if (nav) nav.stderr.destroy();
 }, { timeout: 60000 });
 
 test('INT Biblioteca e Tarefas usam a conversa real e o contexto só sai no envio explícito', { skip, timeout: 90000 }, async () => {

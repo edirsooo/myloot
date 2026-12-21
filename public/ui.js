@@ -500,7 +500,9 @@
 
   // ----- busca global (Ctrl+K ou /) -----
   M.openSearch = () => {
-    const m = M.modal(`<div class="pal"><input id="gq" type="search" aria-label="Buscar ou dar um comando" placeholder="Buscar ou dar um comando…" autocomplete="off"><div class="res" id="gres"></div></div>`, { label: 'Busca e comandos' });
+    const m = M.modal(`<div class="pal"><input id="gq" type="search" aria-label="Buscar ou dar um comando" placeholder="Buscar ou dar um comando…" autocomplete="off" aria-describedby="gFiltros">
+      <div class="sub" id="gFiltros">Filtre por tipo com <strong>item:</strong> · <strong>tarefa:</strong> · <strong>cliente:</strong> · <strong>comando:</strong></div>
+      <div class="res" id="gres"></div></div>`, { label: 'Busca e comandos' });
     m.style.cssText = 'background:none;border:0;box-shadow:none;width:min(620px,100%)';
     const input = $('#gq', m), res = $('#gres', m);
     let list = [], sel = 0;
@@ -544,40 +546,75 @@
       ['⏱', 'Começar ou parar o foco', 'F', () => M.focusToggle()],
       ['🌗', 'Trocar tema claro / escuro', '', () => { const s = M.db.settings; const claro = document.body.classList.contains('light'); s.themeAuto = false; s.theme = claro ? 'dark' : 'light'; M.save(); M.applySettings(); }],
     ];
+    const filtros = new Map([
+      ['item', 'item'], ['itens', 'item'], ['tarefa', 'task'], ['tarefas', 'task'],
+      ['cliente', 'cli'], ['clientes', 'cli'], ['comando', 'cmd'], ['comandos', 'cmd'],
+    ]);
     function run() {
+      const entrada = M.norm(input.value).trimStart();
+      const prefixo = entrada.match(/^([a-z]+):/);
+      const tipo = prefixo && filtros.get(prefixo[1]);
       // busca por palavras, em qualquer ordem, ignorando acento e pontuação ("dra marina" acha "Dra. Marina")
-      const q = M.norm(input.value).replace(/[^a-z0-9@]+/g, ' ').trim();
+      const q = (tipo ? entrada.slice(prefixo[0].length) : entrada).replace(/[^a-z0-9@]+/g, ' ').trim();
       const W = q ? q.split(' ') : [];
-      const acha = (...partes) => { const h = ' ' + M.norm(partes.join(' ')).replace(/[^a-z0-9@]+/g, ' ') + ' '; return W.every((w) => h.includes(w)); };
-      list = CMDS.filter((c) => !q || acha(c[1])).map((c) => ({ kind: 'cmd', c, score: q ? 3 : 0 }));
-      if (q) {
-        M.db.items.forEach((it) => {
-          let where = '';
-          if (acha(it.title)) where = 'título';
-          else if (acha(it.title, it.tags.join(' '))) where = 'etiqueta';
-          else if (acha(it.title, it.attachments.map((a) => a.name).join(' '))) where = 'anexo';
-          else if (acha(it.title, M.caminhoPasta(M.pastaDoItem(it)))) where = 'pasta';
-          else if (acha(it.title, it.tags.join(' '), it.desc, it.content, it.checklist.map((c) => (c && c.t) || '').join(' '), it.links.map((l) => ((l && l.url) || '') + ' ' + ((l && l.label) || '')).join(' '))) where = 'texto';
+      const acha = (...partes) => {
+        if (!q) return true;
+        const texto = M.norm(partes.join(' '));
+        return W.every((w) => texto.includes(w));
+      };
+      // Cada palavra pode estar em um campo diferente, sempre no mesmo item.
+      function origem(it) {
+        if (!q) return 'item';
+        const titulo = M.norm(it.title);
+        const faltam = W.filter((w) => !titulo.includes(w));
+        if (!faltam.length) return 'título';
+        const cobre = (campo) => faltam.every((w) => campo.includes(w));
+        const tags = M.norm(it.tags.join(' '));
+        if (cobre(tags)) return 'etiqueta';
+        const anexos = M.norm(it.attachments.map((a) => a.name).join(' '));
+        if (cobre(anexos)) return 'anexo';
+        const pasta = M.norm(M.caminhoPasta(M.pastaDoItem(it)));
+        if (cobre(pasta)) return 'pasta';
+        const resto = faltam.filter((w) => !tags.includes(w) && !anexos.includes(w) && !pasta.includes(w));
+        if (!resto.length) return 'vários';
+        const texto = M.norm([it.desc, it.content, it.checklist.map((c) => c?.t).join(' '),
+          it.links.map((l) => [l?.url, l?.label].join(' ')).join(' ')].join(' '));
+        if (resto.every((w) => texto.includes(w))) return 'texto';
+      }
+      list = !tipo || tipo === 'cmd'
+        ? CMDS.filter((c) => acha(c[1])).map((c) => ({ kind: 'cmd', c, score: q ? 3 : 0 })) : [];
+      if (q || tipo) {
+        // Com só o prefixo, todos empatam. Basta ler a primeira página.
+        const candidatos = (lista) => q ? lista : lista.slice(0, 40);
+        if (!tipo || tipo === 'item') candidatos(M.db.items).forEach((it) => {
+          const where = origem(it);
           if (where) list.push({ kind: 'item', it, where, score: where === 'título' ? 0 : 1 });
         });
-        M.db.tasks.forEach((t) => { if (acha(t.text)) list.push({ kind: 'task', t, where: 'tarefa', score: 2 }); });
-        (M.db.clients || []).forEach((c) => { if (acha(c.nome, c.empresa, c.email, c.insta, c.whats, (c.tags || []).join(' '))) list.push({ kind: 'cli', c, score: 0.5 }); });
-        (M.db.opps || []).forEach((o) => {
-          const cliente = M.client(o.client)?.nome, estagio = M.oppEstagioNome(o.estagio);
-          if (acha(o.titulo, cliente, estagio)) list.push({ kind: 'opp', o, cliente, estagio, score: 0.7 });
+        if (!tipo || tipo === 'task') candidatos(M.db.tasks).forEach((t) => {
+          if (acha(t.text)) list.push({ kind: 'task', t, where: 'tarefa', score: 2 });
         });
-        (M.db.fin || []).forEach((f) => { const cli = f.client && M.client ? M.client(f.client) : null; if (acha(f.desc, f.cat, f.obs, cli ? cli.nome : '')) list.push({ kind: 'fin', f, score: 2.2 }); });
-        (M.db.habits || []).forEach((h) => { if (acha(h.nome)) list.push({ kind: 'hab', h, score: 2.4 }); });
-        (M.db.goals || []).forEach((g) => { if (acha(g.nome)) list.push({ kind: 'meta', g, score: 2.4 }); });
-        (M.db.tools || []).forEach((t) => { if (acha(t.n, t.p, t.u)) list.push({ kind: 'tool', t, score: 2.6 }); });
+        if (!tipo || tipo === 'cli') candidatos(M.db.clients || []).forEach((c) => {
+          if (acha(c.nome, c.empresa, c.email, c.insta, c.whats, (c.tags || []).join(' '))) list.push({ kind: 'cli', c, score: 0.5 });
+        });
+        if (!tipo) {
+          (M.db.opps || []).forEach((o) => {
+            const cliente = M.client(o.client)?.nome, estagio = M.oppEstagioNome(o.estagio);
+            if (acha(o.titulo, cliente, estagio)) list.push({ kind: 'opp', o, cliente, estagio, score: 0.7 });
+          });
+          (M.db.fin || []).forEach((f) => { const cli = f.client && M.client ? M.client(f.client) : null; if (acha(f.desc, f.cat, f.obs, cli ? cli.nome : '')) list.push({ kind: 'fin', f, score: 2.2 }); });
+          (M.db.habits || []).forEach((h) => { if (acha(h.nome)) list.push({ kind: 'hab', h, score: 2.4 }); });
+          (M.db.goals || []).forEach((g) => { if (acha(g.nome)) list.push({ kind: 'meta', g, score: 2.4 }); });
+          (M.db.tools || []).forEach((t) => { if (acha(t.n, t.p, t.u)) list.push({ kind: 'tool', t, score: 2.6 }); });
+        }
         list.sort((a, b) => a.score - b.score);
         list = list.slice(0, 40);
       }
-      sel = 0; draw(q);
+      sel = 0; draw(q, tipo);
+      res.scrollTop = 0;
     }
-    function draw(q) {
+    function draw(q, tipo) {
       if (!list.length) { res.innerHTML = '<div class="empty" style="padding:var(--busca-vazio-espaco,26px)">Nada encontrado<span class="mc-voxel" style="display:contents"> 🕳️</span></div>'; return; }
-      res.innerHTML = (q ? '' : '<div class="sub">Comandos · digite para buscar em tudo</div>') + list.map((r, i) => r.kind === 'cmd'
+      res.innerHTML = (q || tipo ? '' : '<div class="sub">Comandos · digite para buscar em tudo</div>') + list.map((r, i) => r.kind === 'cmd'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.uiIc(cmdIcons[r.c[0]], r.c[0])}</span><span>${hi(r.c[1], q)}</span>${r.c[2] ? `<kbd>${r.c[2]}</kbd>` : '<small>comando</small>'}</div>`
         : r.kind === 'item'
         ? `<div class="r ${i === sel ? 'on' : ''}" data-i="${i}"><span>${M.iconeTipo(M.type(r.it.type))}</span><span>${hi(r.it.title || 'Sem título', q)}</span><small>${r.where}</small></div>`
@@ -605,10 +642,15 @@
     }
     input.oninput = run;
     input.onkeydown = (e) => {
-      if (e.key === 'ArrowDown') { sel = Math.min(list.length - 1, sel + 1); draw(M.norm(input.value.trim())); e.preventDefault(); }
-      else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); draw(M.norm(input.value.trim())); e.preventDefault(); }
-      else if (e.key === 'Enter') go(sel);
-      const on = $('.r.on', res); if (on) on.scrollIntoView({ block: 'nearest' });
+      if (e.key === 'Enter') return go(sel);
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      if (!list.length) return;
+      res.querySelector('.r.on').classList.remove('on');
+      sel = Math.max(0, Math.min(list.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)));
+      const on = res.querySelector('[data-i="' + sel + '"]');
+      on.classList.add('on');
+      on.scrollIntoView({ block: 'nearest' });
     };
     res.onclick = (e) => { const r = e.target.closest('.r'); if (r) go(+r.dataset.i); };
     run(); input.focus();

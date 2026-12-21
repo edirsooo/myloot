@@ -18,6 +18,8 @@ const rodada = fs.mkdtempSync(path.join(os.tmpdir(), 'myloot-regressao-atualizad
 leve.preparar(__dirname, rodada);
 const modelo = leve.copiar(path.join(rodada, 'modelo'), origem);
 const pausa = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const PRAZO = 30000; // só limite: com o PC carregado, abrir o servidor já levou 15 s
+const noPrazo = (fim) => { let t; return Promise.race([fim, new Promise((ok) => { t = setTimeout(ok, PRAZO, 'ocupado'); })]).finally(() => clearTimeout(t)); };
 let num = 0;
 
 const execFile = cp.execFile;
@@ -89,14 +91,14 @@ function abrir(t, f, porta, args = [], dados) {
 
 async function ping(porta, rota = '/api/ping') {
   try {
-    const r = await fetch('http://127.0.0.1:' + porta + rota, { signal: AbortSignal.timeout(250) });
+    const r = await fetch('http://127.0.0.1:' + porta + rota, { signal: AbortSignal.timeout(rota === '/api/ping' ? 1000 : PRAZO) });
     if (r.ok) return await r.json();
   } catch (_) {}
   return null;
 }
 
 async function esperar(porta, app) {
-  for (let i = 0; i < 60; i++) {
+  for (const fim = Date.now() + PRAZO; Date.now() < fim;) {
     const r = await ping(porta);
     if (r?.app === 'myloot') return r;
     if (app.proc.exitCode !== null) break;
@@ -119,7 +121,7 @@ for (const etapa of ['readDB', 'applyPacks', 'ouvir']) {
     const f = fixture();
     falhar(f.raiz, etapa);
     const r = spawnSync(process.execPath, [path.join(f.raiz, 'server.js'), '--verificar-atualizacao', '6200'], {
-      env: ambiente(f, 6200), encoding: 'utf8', timeout: 5000, windowsHide: true,
+      env: ambiente(f, 6200), encoding: 'utf8', timeout: PRAZO, windowsHide: true,
     });
     assert.ok(!r.error && r.status !== 0, JSON.stringify(r));
     assert.match(r.stderr, new RegExp('falha de teste em ' + etapa));
@@ -131,7 +133,7 @@ test('verificação saudável abre e fecha usando dados isolados', () => {
   const f = fixture();
   const { db, bytes } = banco(f.dados, 99);
   const r = spawnSync(process.execPath, [path.join(f.raiz, 'server.js'), '--verificar-atualizacao', '6200'], {
-    env: ambiente(f, 6200), encoding: 'utf8', timeout: 5000, windowsHide: true,
+    env: ambiente(f, 6200), encoding: 'utf8', timeout: PRAZO, windowsHide: true,
   });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(JSON.parse(r.stdout).banco, 3);
@@ -182,7 +184,7 @@ test('retorno automático não regrava banco de versão mais nova', async (t) =>
   apontar(f, 'versao-ruim', '.');
   const { db, bytes } = banco(f.dados, 99);
   const a = abrir(t, f, 6204);
-  assert.equal(await Promise.race([a.fim, pausa(5000).then(() => 'ocupado')]), 1, a.log());
+  assert.equal(await noPrazo(a.fim), 1, a.log());
   assert.match(a.log(), /formato de dados mais novo/);
   assert.equal(await ping(6204), null);
   assert.equal(fs.readFileSync(db, 'utf8'), bytes);
@@ -325,7 +327,7 @@ test('a revisão anterior legada não recebe um banco mais novo para abrir', asy
   apontar(f, 'versao-ruim', 'versao-legada');
   const { db, bytes } = banco(f.dados, 99);
   const a = abrir(t, f, 6207);
-  assert.equal(await Promise.race([a.fim, pausa(5000).then(() => 'ocupado')]), 1, a.log());
+  assert.equal(await noPrazo(a.fim), 1, a.log());
   assert.match(a.log(), /formato de dados mais novo/);
   assert.equal(fs.readFileSync(db, 'utf8'), bytes);
 });

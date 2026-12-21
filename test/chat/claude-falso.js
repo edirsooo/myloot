@@ -86,6 +86,13 @@ async function turno(t) {
   if (/^plano/.test(t)) { const r = await pedir('ExitPlanMode', Object.assign({ plan: '# Plano\n1. Ler\n2. Mudar' }, /extra/.test(t) ? { allowedPrompts: [{ tool: 'Bash', prompt: 'apagar a pasta' }] } : {}), 'toolu_3'); await texto(r.behavior); return pronto(); }
   if (/^demora/.test(t)) { diz({ type: 'stream_event', event: { type: 'message_start', message: { id: 'm1' } } }); diz({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Começando…' } } }); await new Promise((ok) => { parar = ok; }); return pronto({ subtype: 'error_during_execution', is_error: true }); }
   if (/^trava/.test(t)) { const f = cp.spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' }); log({ ev: 'neto', pid: f.pid }); diz({ type: 'stream_event', event: { type: 'message_start', message: { id: 'm1' } } }); diz({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Travei' } } }); process.stdin.removeAllListeners('end'); setInterval(() => {}, 1000); return; }
+  // o comando deixa um programa solto e sai: ele fica sem pai, e nem por isso pode continuar rodando
+  if (/^órfão/.test(t)) {
+    const solto = "const n = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore', detached: true, windowsHide: true }); n.unref(); console.log(n.pid)";
+    log({ ev: 'neto', pid: Number(cp.spawnSync(process.execPath, ['-e', solto], { windowsHide: true }).stdout) });
+    if (/espera/.test(t)) { await new Promise((ok) => { parar = ok; }); return pronto({ subtype: 'error_during_execution', is_error: true }); }
+    await texto('Deixei um programa solto.'); return pronto();
+  }
   if (/^cai/.test(t)) { process.stdout.write('{"type":"assistant","mess', () => process.exit(1)); return; }
   if (/^utf8/.test(t)) { const b = Buffer.from(JSON.stringify({ type: 'assistant', message: { id: 'u1', content: [{ type: 'text', text: 'ação 🎒 coração' }] } }) + '\n'); for (const x of b) { process.stdout.write(Buffer.from([x])); await tecla(0); } return pronto(); }
   if (/^linhagrande/.test(t)) { process.stdout.write('x'.repeat(5 * 1024 * 1024)); return; }
