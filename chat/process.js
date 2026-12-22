@@ -9,7 +9,8 @@ const vigiar = require('./vigia');
 const MAX_LINHA = 4 * 1024 * 1024;
 const MAX_FILA = 8 * 1024 * 1024;
 const PRAZO_ORFAOS = 12000;
-const RESPIRO = 5000; // de quanto em quanto tempo a lista de processos é consultada quando não há vigia
+const RESPIRO = 900; // sem vigia, de quanto em quanto tempo a lista de processos é consultada: quem abre outro e sai entre duas consultas não é visto
+const PACIENCIA = 6000; // programa que pode ser da resposta, sem dar para provar: quanto a limpeza espera ele sair sozinho antes de dizer que não confirmou
 
 // separa as linhas pelos bytes: caractere UTF-8 cortado no meio de um pedaço nunca quebra
 function linhas(aoLer, aoErro) {
@@ -183,8 +184,7 @@ function abrir(exe, args, { cwd, env, aoLer, aoErro, dono, stdout, stderr }) {
           timer = setTimeout(() => setImmediate(concluir), 850);
           const r = await arvore.limpar(PRAZO_ORFAOS);
           clearTimeout(timer);
-          saiu.descendentesNaoConfirmados = r.naoConfirmados;
-          saiu.descendentesVivos = r.vivos;
+          Object.assign(saiu, { descendentesNaoConfirmados: r.naoConfirmados, descendentesVivos: r.vivos, programas: r.programas, conferir: arvore.limpar });
         } else arvore.largar();
         concluir();
         soltar(saiu);
@@ -199,18 +199,14 @@ function abrir(exe, args, { cwd, env, aoLer, aoErro, dono, stdout, stderr }) {
   const vivo = () => !saiu && ch.pid && ch.exitCode === null && ch.signalCode === null;
   return {
     pid: ch.pid, fim, livre, vivo, stderr: () => err,
-    // volta quando o programa já está guardado (no máximo 3 s): tudo o que a resposta abrir nasce dentro do grupo dele
+    // volta quando o programa já está guardado: tudo o que a resposta abrir nasce dentro do grupo dele. Sem vigia, ou se ele não responder
+    // em 3 s, a lista de processos acompanha a resposta desde o começo
     async rastrearDescendentes() {
       if (!arvore || rastrear || saiu) return;
       rastrear = true;
       let t;
-      const guardado = arvore.vigiado.then((sim) => {
-        if (sim || saiu) return;
-        coleta = setInterval(arvore.observar, RESPIRO);
-        coleta.unref();
-        arvore.observar();
-      });
-      await Promise.race([guardado, new Promise((ok) => { t = setTimeout(ok, 3000); })]);
+      const observar = () => { if (saiu || coleta) return; coleta = setInterval(arvore.observar, RESPIRO); coleta.unref(); arvore.observar(); };
+      await Promise.race([arvore.vigiado.then((sim) => { if (sim) clearInterval(coleta); else observar(); }), new Promise((ok) => { t = setTimeout(() => { observar(); ok(); }, 3000); })]);
       clearTimeout(t);
     },
     mandar(o) {
@@ -242,9 +238,9 @@ function matarArvore(ch) {
     t.on('error', () => { try { ch.kill(); } catch (_) {} ok(); }); t.on('close', () => ok());
   });
 }
-// Quem cuida é o vigia (vigia.js). Sem ele (PowerShell que não compila, por exemplo), a lista de processos do PC é a reserva:
-// mantém a identidade (PID e criação) dos descendentes vistos enquanto a cadeia
-// de pais ainda existia; depois só encerra os que continuam com essa identidade.
+// Quem cuida é o vigia (vigia.js). Sem ele (PowerShell que não compila, por exemplo), a lista de processos do PC é a reserva: guarda a identidade
+// (PID e criação) de quem foi visto e de quem o abriu, e só encerra o que dá para provar que é da resposta. Ela não vê tudo: quem nasceu depois do
+// programa e já está sem pai conhecido pode ser da resposta ou não. Esse nunca é encerrado, mas a limpeza responde "não confirmado".
 const PS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 function powershell(script, timeout) {
   return new Promise((ok) => {
@@ -254,17 +250,17 @@ function powershell(script, timeout) {
     } catch (_) { ok(null); }
   });
 }
-const consultaWindows = 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate | ' +
-  'Where-Object CreationDate | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId),$($_.CreationDate.ToString(\'o\'))" }';
+const consultaWindows = 'Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,CreationDate,SessionId,Name | ' +
+  'Where-Object CreationDate | ForEach-Object { "$($_.ProcessId),$($_.ParentProcessId),$($_.CreationDate.ToString(\'o\')),$($_.SessionId),$($_.Name)" }';
 function lerProcessos(out) {
   if (out === null) return null;
   const lista = [];
   for (const linha of out.trim().split(/\r?\n/)) {
-    const [pid, pai, data] = linha.split(',');
+    const [pid, pai, data, sessao, ...nome] = linha.split(',');
     const inicio = Date.parse(data);
     if (/^\d+$/.test(pid) && /^\d+$/.test(pai) && Number.isFinite(inicio) &&
         /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{7}(?:Z|[+-]\d{2}:\d{2})?$/.test(data)) {
-      lista.push({ pid: Number(pid), pai: Number(pai), inicio, data });
+      lista.push({ pid: Number(pid), pai: Number(pai), inicio, data, sessao, nome: nome.join(',') });
     }
   }
   return lista.length ? lista : null;
@@ -280,37 +276,51 @@ function amostrarWindows() {
   return amostra;
 }
 
-function rastrearWindows(pid, inicio) {
-  const guarda = vigiar(pid, inicio, Date.now()), conhecidos = new Map();
-  let fim = Infinity, raiz, observando = false;
+// encerra pela identidade completa: o mesmo PID, reaproveitado por outro programa no meio do caminho, não é tocado
+const encerrarWindows = (alvos) => (!alvos.length ? '' : [
+  'foreach ($alvo in @(' + alvos.map((p) => "@{ pid = " + p.pid + "; data = '" + p.data + "' }").join(', ') + ')) {',
+  '  $processo = Get-CimInstance Win32_Process -Filter "ProcessId=$($alvo.pid)"',
+  '  if (!$processo -or (Get-Date -Date $processo.CreationDate -Format o) -ne $alvo.data) { continue }',
+  '  $instancia = Get-Process -Id $alvo.pid -ErrorAction SilentlyContinue',
+  '  if (!$instancia) { continue }',
+  '  try {',
+  '    $null = $instancia.SafeHandle',
+  '    $formato = "yyyy-MM-ddTHH:mm:ss.ffffff"',
+  '    if ((Get-Date -Date $instancia.StartTime -Format $formato) -eq (Get-Date -Date $processo.CreationDate -Format $formato)) {',
+  '      Stop-Process -InputObject $instancia -Force -ErrorAction SilentlyContinue',
+  '    }',
+  '  } catch {}',
+  '}',
+].join('\n') + '\n');
+
+function rastrearWindows(pid, abriuEm) {
+  // o relógio do sistema marca o nascimento em passos de até 16 ms
+  const inicio = abriuEm - 20, abriu = Date.now() + 2, guarda = vigiar(pid, abriuEm, Date.now());
+  const raiz = { inicio, vistoAte: Infinity, de: 'nosso' }, vistos = new Map(); // pid -> última identidade vista com ele
+  let observando = false, limpo = false, vezes = 0;
+  // de quem é cada processo da lista: "nosso" e "alheio" quando a cadeia de pais prova; "dúvida" quando quem o abriu já saiu sem ser visto
   function reconhecer(lista, consultadoEm) {
-    const atual = new Map(lista.map((p) => [p.pid, p]));
-    const pai = atual.get(pid);
-    if (!raiz && pai && pai.inicio >= inicio && pai.inicio < fim) raiz = pai;
-    const outraRaiz = pai && raiz && pai.data !== raiz.data ? pai.inicio : Infinity;
-    const vivos = new Map([[pid, { inicio: raiz?.inicio ?? inicio, fim: Math.min(fim + 1, outraRaiz) }]]);
-    for (const [k, visto] of conhecidos) {
-      const p = atual.get(k);
-      vivos.set(k, { inicio: visto.inicio, fim: p?.data === visto.data ? Infinity : visto.vistoAte });
+    const agora = new Map(), nossos = [], duvidas = [], sessao = lista.find((p) => p.pid === process.pid)?.sessao;
+    const doPai = (p) => {
+      const pai = agora.get(p.pai);
+      if (pai && pai.inicio <= p.inicio) return pai.de;
+      const visto = p.pai === pid ? raiz : vistos.get(p.pai);
+      return visto && visto.inicio <= p.inicio && p.inicio <= visto.vistoAte ? visto.de : 'dúvida';
+    };
+    for (const p of [...lista].sort((a, b) => a.inicio - b.inicio || (a.data < b.data ? -1 : 1))) {
+      const antes = vistos.get(p.pid), mesmo = antes?.data === p.data, ehRaiz = p.pid === pid && p.inicio >= inicio && p.inicio <= abriu;
+      const de = ehRaiz ? 'nosso' : mesmo && antes.de !== 'dúvida' ? antes.de : p.inicio < inicio || (sessao && p.sessao !== sessao) ? 'alheio' : doPai(p);
+      const x = { data: p.data, inicio: p.inicio, vistoAte: Math.max(consultadoEm, p.inicio, mesmo ? antes.vistoAte : 0), de };
+      agora.set(p.pid, x);
+      if (!ehRaiz && !(antes?.inicio > p.inicio)) vistos.set(p.pid, x);
+      if (!ehRaiz && de !== 'alheio') (de === 'nosso' ? nossos : duvidas).push(p);
     }
-    // Por idade: o mesmo PID reaproveitado não vira elo para filhos do dono antigo.
-    for (const p of lista.sort((a, b) => a.inicio - b.inicio)) {
-      const dono = vivos.get(p.pai);
-      if (p.pid === pid || !dono || p.inicio < dono.inicio || p.inicio >= dono.fim) continue;
-      vivos.set(p.pid, { inicio: p.inicio, fim: Infinity });
-      conhecidos.set(p.pid, { ...p, vistoAte: Math.max(consultadoEm, conhecidos.get(p.pid)?.vistoAte || 0) });
-    }
-    return lista.filter((p) => {
-      const visto = conhecidos.get(p.pid);
-      if (p.pid === pid || visto?.data !== p.data) return false;
-      visto.vistoAte = Math.max(visto.vistoAte, consultadoEm);
-      return true;
-    });
+    return { nossos, duvidas };
   }
   return {
     vigiado: guarda.vigiado,
     largar: guarda.largar,
-    saiu(quando) { fim = quando; },
+    saiu(quando) { raiz.vistoAte = quando; },
     async observar() {
       if (observando) return;
       observando = true;
@@ -318,35 +328,24 @@ function rastrearWindows(pid, inicio) {
       if (lista) reconhecer(lista, consultadoEm);
       observando = false;
     },
-    async limpar(prazo) {
-      const r = await guarda.limpar(prazo);
-      if (r) return r;
-      const ate = Date.now() + prazo;
-      const lista = lerProcessos(await powershell(consultaWindows, prazo));
-      if (!lista) return { naoConfirmados: true, vivos: [] };
-      const filhos = reconhecer(lista, ate - prazo);
-      if (!filhos.length) return { naoConfirmados: false, vivos: [] };
-      const restante = ate - Date.now();
-      if (restante <= 0) return { naoConfirmados: true, vivos: [] };
-      const alvos = filhos.map((p) => "@{ pid = " + p.pid + "; data = '" + p.data + "' }").join(', ');
-      const out = await powershell([
-        'foreach ($alvo in @(' + alvos + ')) {',
-        '  $processo = Get-CimInstance Win32_Process -Filter "ProcessId=$($alvo.pid)"',
-        '  if (!$processo -or (Get-Date -Date $processo.CreationDate -Format o) -ne $alvo.data) { continue }',
-        '  $instancia = Get-Process -Id $alvo.pid -ErrorAction SilentlyContinue',
-        '  if (!$instancia) { continue }',
-        '  try {',
-        '    $null = $instancia.SafeHandle',
-        '    $formato = "yyyy-MM-ddTHH:mm:ss.ffffff"',
-        '    if ((Get-Date -Date $instancia.StartTime -Format $formato) -eq (Get-Date -Date $processo.CreationDate -Format $formato)) {',
-        '      Stop-Process -InputObject $instancia -Force -ErrorAction SilentlyContinue',
-        '    }',
-        '  } catch {}',
-        '  $processo = Get-CimInstance Win32_Process -Filter "ProcessId=$($alvo.pid)"',
-        '  if ($processo -and (Get-Date -Date $processo.CreationDate -Format o) -eq $alvo.data) { $alvo.pid }',
-        '}',
-      ].join('\n'), restante);
-      return { naoConfirmados: out === null, vivos: out === null ? [] : out.split(/\r?\n/).filter((s) => /^\d+$/.test(s)).map(Number) };
+    // encerra o que é da resposta e diz a verdade sobre o resto: { naoConfirmados, vivos, programas }. Pode ser chamada de novo para reconferir
+    async limpar(prazo = PRAZO_ORFAOS) {
+      if (limpo) return { naoConfirmados: false, vivos: [], programas: [] };
+      const comeco = Date.now(), paciencia = vezes++ ? 0 : PACIENCIA, r = await guarda.limpar(prazo);
+      if (r && (!guarda.escapou() || r.naoConfirmados || r.vivos.length)) return { ...r, programas: r.vivos.map((n) => ({ pid: n })) };
+      let alvos = [], duvidas = [], tentou = 0;
+      const resposta = (naoConfirmados, vivos) => ({ naoConfirmados, vivos: vivos.map((p) => p.pid), programas: [...alvos, ...duvidas].map((p) => ({ pid: p.pid, nome: p.nome })) });
+      for (;;) {
+        const quando = Date.now(), resta = prazo - (quando - comeco);
+        const lista = resta > 0 ? lerProcessos(await powershell(encerrarWindows(alvos) + consultaWindows, resta)) : null;
+        if (!lista) return resposta(true, []);
+        const achados = reconhecer(lista, quando);
+        alvos = r ? [] : achados.nossos; // com o vigia, quem é da resposta e continua aberto tem janela na tela: é o que a pessoa pediu para abrir
+        duvidas = achados.duvidas;
+        limpo = !alvos.length && !duvidas.length;
+        if (limpo || (alvos.length ? tentou++ >= 2 : Date.now() - comeco >= paciencia)) return resposta(duvidas.length > 0, alvos);
+        if (!alvos.length) await new Promise((ok) => setTimeout(ok, 700));
+      }
     },
   };
 }
@@ -361,4 +360,4 @@ function matarJa(ch, sincrono) {
   } catch (_) { try { if (ch.exitCode === null && ch.signalCode === null) ch.kill('SIGKILL'); } catch (__) {} }
 }
 
-module.exports = { linhas, ambiente, candidatos, consultar, abrir, grupo, pastasDoPath, MAX_LINHA };
+module.exports = { linhas, ambiente, candidatos, consultar, abrir, grupo, pastasDoPath, preparar: async () => { if (WIN) await vigiar.preparar(); }, MAX_LINHA };

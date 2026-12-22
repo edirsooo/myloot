@@ -42,6 +42,50 @@ test('a resposta termina quando o programa fecha; a limpeza segue atrás e segur
   await ate(() => { for (const cb of presas.splice(0)) cb(null, '4,0,2026-01-01T00:00:00.0000000Z\n'); return livre; });
 });
 
+test('vigia que só fica pronto depois de um programa já ter escapado: a limpeza não diz que está tudo fechado', soWindows, async () => {
+  trocar((real, exe, args, ...r) => real(exe, [...args.slice(0, -1), 'Start-Sleep -Seconds 3\n' + args.at(-1)], ...r), (real, ...r) => real(...r));
+  const solto = "const n = require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore', detached: true, windowsHide: true }); n.unref(); console.log(n.pid)";
+  let escapou = 0; aoFim(() => { if (escapou && vivo(escapou)) process.kill(escapou); });
+  const proc = carregar(), p = abrir(proc, `console.log(JSON.stringify({ pid: Number(require('child_process').spawnSync(process.execPath, ['-e', ${JSON.stringify(solto)}], { windowsHide: true }).stdout) })); process.stdin.resume()`,
+    { aoLer: (o) => { escapou = o.pid; } });
+  await p.rastrearDescendentes(); await proc.preparar(); await ate(() => escapou); await espera(300);
+  p.fecharEntrada();
+  const r = await p.livre;
+  assert.equal(vivo(escapou), true);
+  assert.equal(r.descendentesNaoConfirmados, true);
+  assert.ok(r.programas.some((x) => x.pid === escapou && /^node/.test(x.nome)));
+});
+
+test('sem o vigia, a lista separa o que é da resposta, o que é de outro programa e o que não dá para saber', soWindows, async () => {
+  let lista = () => [], encerrados = [];
+  const data = (ms) => new Date(ms).toISOString().replace('Z', '0000Z'), linha = (pid, pai, ms, sessao = 1) => [pid, pai, data(ms), sessao, 'p' + pid + '.exe'].join(',');
+  trocar(() => { throw new Error('bloqueado'); }, (real, exe, args, opts, cb) => {
+    for (const m of args.at(-1).matchAll(/pid = (\d+)/g)) encerrados.push(Number(m[1]));
+    setImmediate(cb, null, [linha(process.pid, 1, Date.now() - 1e7), ...lista()].join('\n'));
+  });
+  const proc = carregar(), roda = async (durante, depois) => {
+    encerrados = [];
+    const p = abrir(proc, 'process.stdin.resume()'), t = Date.now() + 5; let vistas = 0;
+    const eu = linha(p.pid, process.pid, t - 5);
+    lista = () => { vistas++; return [eu, ...durante(p.pid, t)]; };
+    await p.rastrearDescendentes(); await ate(() => vistas);
+    lista = () => depois(p.pid, t).filter((l) => !encerrados.includes(Number(l.split(',')[0])));
+    p.fecharEntrada();
+    const r = await p.livre;
+    return { sobra: r.descendentesNaoConfirmados, vivos: r.descendentesVivos, programas: r.programas.map((x) => x.nome), encerrados };
+  };
+  const nada = { sobra: false, vivos: [], programas: [], encerrados: [] }, [meio, neto, alheio, filho] = [900001, 900002, 900003, 900004];
+  // o intermediário foi visto: o neto é da resposta, mesmo órfão. Quem outro programa abriu nunca é tocado, mesmo órfão
+  assert.deepEqual(await roda((eu, t) => [linha(meio, eu, t), linha(neto, meio, t + 1), linha(alheio, process.pid, t), linha(filho, alheio, t + 1)],
+    (eu, t) => [linha(neto, meio, t + 1), linha(filho, alheio, t + 1)]), { ...nada, encerrados: [neto] });
+  // o intermediário nunca foi visto: pode ser da resposta ou não. Não encerra e não confirma
+  assert.deepEqual(await roda(() => [], (eu, t) => [linha(neto, meio, t + 1)]), { ...nada, sobra: true, programas: ['p900002.exe'] });
+  // órfão mais velho que a resposta, ou de outra sessão do Windows, não é dela
+  assert.deepEqual(await roda(() => [], (eu, t) => [linha(neto, meio, t - 60000), linha(filho, alheio, t + 1, 0)]), nada);
+  // o número do intermediário foi reaproveitado por um programa mais novo: o neto não vira filho dele
+  assert.deepEqual(await roda((eu, t) => [linha(meio, process.pid, t + 50)], (eu, t) => [linha(meio, process.pid, t + 50), linha(neto, meio, t + 1)]), { ...nada, sobra: true, programas: ['p900002.exe'] });
+});
+
 test('nas três IAs, o programa solto pela resposta fecha junto com ela', soWindows, async () => {
   const a = await subir({ rpc: true }); limpaSobra(a);
   const L = await tres(a, 'órfão');
@@ -101,7 +145,8 @@ const n = cp.spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { st
 console.log(JSON.stringify({ pid: n.pid })); process.stdin.resume();`;
   let escondido = 0, janela = 0;
   aoFim(() => { for (const p of [escondido, janela]) if (p && vivo(p)) process.kill(p); });
-  const proc = require('../../chat/process'), p = proc.abrir({ file: process.execPath, pre: ['-e', codigo, ps1, saida] }, [], { cwd: PASTA, env: process.env, aoLer: (o) => { escondido = o.pid; }, aoErro() {} });
+  const proc = carregar(); await proc.preparar(); // como no chat: o vigia já está ligado quando o programa abre
+  const p = proc.abrir({ file: process.execPath, pre: ['-e', codigo, ps1, saida] }, [], { cwd: PASTA, env: process.env, aoLer: (o) => { escondido = o.pid; }, aoErro() {} });
   await p.rastrearDescendentes();
   janela = Number(await ate(() => { try { return fs.readFileSync(saida, 'utf8'); } catch (_) { return ''; } }));
   assert.deepEqual([escondido, janela].map(vivo), [true, true]);

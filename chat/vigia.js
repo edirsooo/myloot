@@ -8,6 +8,8 @@ const PS = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'Windo
 const OCIOSO = 5 * 60000; // sem programa aberto por esse tempo, o PowerShell sai e devolve a memória
 const CALMA = 350; // quanto os ajudantes têm para sair sozinhos depois do programa
 const INSISTE = 5000;
+const LIGAR = 8000; // quanto a mensagem espera o vigia ligar antes de seguir sem ele
+const DESCANSO = 10 * 60000; // não ligou neste PC (PowerShell que não deixa compilar, por exemplo): não tenta de novo a cada mensagem
 
 // C# 5: é o que o PowerShell que vem com o Windows compila
 const CODIGO = String.raw`
@@ -166,17 +168,22 @@ public static class VigiaMyLoot {
   }
 
   static readonly Dictionary<string, Grupo> grupos = new Dictionary<string, Grupo>();
-  // só o programa que o MyLoot acabou de abrir: número certo e nascido entre o antes e o depois da abertura
-  static bool Guardar(string id, uint pid, long antes, long depois) {
+  // só o programa que o MyLoot acabou de abrir: número certo e nascido entre o antes e o depois da abertura. "1": guardado com tudo o que abriu.
+  // "2": guardado, mas alguém nasceu depois dele e já está sem pai; pode ter saído dele antes de o grupo existir, e daqui não dá para saber
+  static string Guardar(string id, uint pid, long antes, long depois) {
     IntPtr p = OpenProcess(CONTROLE, false, pid);
-    if (p == IntPtr.Zero) return false;
+    if (p == IntPtr.Zero) return "x";
     long nasceu = Nascimento(p); Grupo g = new Grupo();
-    if (nasceu < antes || nasceu > depois) { CloseHandle(p); return false; }
-    if (!g.Entrar(pid, p, nasceu)) return false;
+    if (nasceu < antes || nasceu > depois) { CloseHandle(p); return "x"; }
+    if (!g.Entrar(pid, p, nasceu)) return "x";
     lock (grupos) grupos[id] = g;
-    Dictionary<uint, uint> pais; HashSet<uint> fora;
-    g.Juntar(out pais, out fora);
-    return true;
+    Dictionary<uint, uint> pais; HashSet<uint> fora, dentro = g.Juntar(out pais, out fora);
+    foreach (KeyValuePair<uint, uint> x in pais) {
+      if (x.Key == pid || dentro.Contains(x.Key)) continue;
+      long n = NascimentoDe(x.Key);
+      if (n >= nasceu && (!pais.ContainsKey(x.Value) || NascimentoDe(x.Value) > n)) return "2";
+    }
+    return "1";
   }
   static string Encerrar(string id, int calma, int prazo) {
     Grupo g;
@@ -194,24 +201,28 @@ public static class VigiaMyLoot {
   }
   // "+ id pid antes depois" guarda; "- id calma prazo" encerra. Sem mais entrada (o MyLoot saiu), termina
   public static void Rodar() {
+    Console.Out.WriteLine("pronto");
     for (string linha; (linha = Console.In.ReadLine()) != null; ) {
       string[] p = linha.Split(' ');
-      if (p[0] == "+") Responder("+ " + p[1], delegate { return Guardar(p[1], uint.Parse(p[2]), long.Parse(p[3]), long.Parse(p[4])) ? "1" : "x"; });
+      if (p[0] == "+") Responder("+ " + p[1], delegate { return Guardar(p[1], uint.Parse(p[2]), long.Parse(p[3]), long.Parse(p[4])); });
       else ThreadPool.QueueUserWorkItem(delegate { Responder("- " + p[1], delegate { return Encerrar(p[1], int.Parse(p[2]), int.Parse(p[3])); }); });
     }
   }
 }`;
 const SCRIPT = "$ErrorActionPreference = 'Stop'\nAdd-Type -IgnoreWarnings -TypeDefinition @'" + CODIGO + "\n'@\n[VigiaMyLoot]::Rodar()";
 
-let atual = null, proximo = 0;
+let atual = null, proximo = 0, semVigiaAte = 0;
 function ligar() {
-  if (atual) return atual;
+  if (atual) { atual.descansar(); return atual; }
+  if (Date.now() < semVigiaAte) return null;
+  const naoLigou = () => { semVigiaAte = Date.now() + DESCANSO; return null; };
   let ch;
-  try { ch = cp.spawn(PS, ['-NoProfile', '-NonInteractive', '-InputFormat', 'None', '-Command', SCRIPT], { cwd: path.dirname(PS), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); } catch (_) { return null; }
-  if (!ch.pid) { ch.on('error', () => {}); return null; }
-  const v = { ch, vivo: true, esperas: new Map(), dentro: new Set(), ocioso: null };
+  try { ch = cp.spawn(PS, ['-NoProfile', '-NonInteractive', '-InputFormat', 'None', '-Command', SCRIPT], { cwd: path.dirname(PS), windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); } catch (_) { return naoLigou(); }
+  if (!ch.pid) { ch.on('error', () => {}); return naoLigou(); }
+  const v = { ch, vivo: true, pronto: false, esperas: new Map(), dentro: new Set(), ocioso: null };
+  v.ligado = new Promise((ok) => { v.ligou = ok; });
   // parou por qualquer motivo: quem esperava fica sem resposta e o próximo programa liga outro
-  const parou = () => { v.vivo = false; if (atual === v) atual = null; clearTimeout(v.ocioso); for (const ok of v.esperas.values()) ok('x'); v.esperas.clear(); };
+  const parou = () => { if (v.vivo && !v.pronto) naoLigou(); v.vivo = false; v.ligou(); if (atual === v) atual = null; clearTimeout(v.ocioso); for (const ok of v.esperas.values()) ok('x'); v.esperas.clear(); };
   ch.on('error', parou); ch.on('close', parou);
   ch.stdin.on('error', () => {});
   let resto = '';
@@ -219,16 +230,20 @@ function ligar() {
     const L = (resto + c).split(/\r?\n/);
     resto = L.pop();
     for (const l of L) {
+      if (l === 'pronto') { v.pronto = true; v.ligou(); }
       const [, pedido, r] = /^([+-] \d+) (.*)$/.exec(l) || [], ok = v.esperas.get(pedido);
       if (ok) { v.esperas.delete(pedido); ok(r); }
     }
   });
   v.pedir = (pedido, resto) => new Promise((ok) => { if (!v.vivo) return ok('x'); v.esperas.set(pedido, ok); ch.stdin.write(pedido + ' ' + resto + '\n'); });
-  v.largar = (id) => {
-    if (!v.dentro.delete(id) || v.dentro.size) return;
+  v.descansar = () => {
+    clearTimeout(v.ocioso);
+    if (v.dentro.size || !v.vivo) return;
     v.ocioso = setTimeout(() => { if (atual === v) atual = null; ch.stdin.end(); }, OCIOSO);
     v.ocioso.unref();
   };
+  v.largar = (id) => { if (v.dentro.delete(id)) v.descansar(); };
+  v.descansar();
   // o vigia nunca segura o MyLoot aberto; quando o MyLoot sai, ele sai junto
   ch.unref(); ch.stdin.unref(); ch.stdout.unref();
   return (atual = v);
@@ -236,26 +251,40 @@ function ligar() {
 
 const filetime = (ms) => String((BigInt(ms) + 11644473600000n) * 10000n);
 // Guarda o programa que acabou de abrir, entre "antes" e "depois" (em ms). vigiado: promessa que diz se o grupo valeu.
-// limpar: encerra o que sobrou; devolve null quando não há vigia (quem chamou confere de outro jeito).
-module.exports = function vigiar(pid, antes, depois) {
+// escapou(): alguém pode ter saído de perto do programa antes de o grupo valer (ou não há grupo); quem chamou confere na lista de processos.
+// limpar: encerra o que sobrou no grupo; devolve null quando não há vigia.
+function vigiar(pid, antes, depois) {
   const v = ligar();
-  if (!v) return { vigiado: Promise.resolve(false), largar() {}, limpar: async () => null };
+  if (!v) return { vigiado: Promise.resolve(false), escapou: () => true, largar() {}, limpar: async () => null };
+  let escapou = true, fechado = false;
   const id = ++proximo;
-  clearTimeout(v.ocioso);
-  v.dentro.add(id);
+  v.dentro.add(id); v.descansar();
   // o relógio do sistema marca o nascimento em passos de até 16 ms
-  const vigiado = v.pedir('+ ' + id, [pid, filetime(antes - 20), filetime(depois + 2)].join(' ')).then((r) => { if (r !== '1') v.largar(id); return r === '1'; });
+  const vigiado = v.pedir('+ ' + id, [pid, filetime(antes - 20), filetime(depois + 2)].join(' ')).then((r) => {
+    if (r === '1' || r === '2') { escapou = r === '2'; return true; }
+    v.largar(id); return false;
+  });
+  const encerrar = (prazo) => v.pedir('- ' + id, CALMA + ' ' + prazo).then((r) => { if (r !== 'x' && !r) fechado = true; if (r === 'x' || !r) v.largar(id); return r; });
   return {
-    vigiado,
-    largar() { v.pedir('- ' + id, CALMA + ' ' + INSISTE).then(() => v.largar(id)); }, // sem esperar: ninguém depende da resposta
+    vigiado, escapou: () => escapou,
+    largar() { encerrar(INSISTE); }, // sem esperar: ninguém depende da resposta
     async limpar(prazo) {
+      if (fechado) return { naoConfirmados: false, vivos: [] };
       let t;
-      const r = await Promise.race([v.pedir('- ' + id, CALMA + ' ' + Math.min(INSISTE, prazo)), new Promise((ok) => { t = setTimeout(ok, prazo, null); })]);
+      const r = await Promise.race([encerrar(Math.min(INSISTE, prazo)), new Promise((ok) => { t = setTimeout(ok, prazo, null); })]);
       clearTimeout(t);
       if (r === null) return { naoConfirmados: true, vivos: [] };
-      const vivos = r === 'x' ? [] : r.split(',').filter(Boolean).map(Number);
-      if (!vivos.length) v.largar(id);
-      return r === 'x' ? null : { naoConfirmados: false, vivos };
+      if (r === 'x') { if (v.vivo) escapou = true; return null; }
+      return { naoConfirmados: false, vivos: r.split(',').filter(Boolean).map(Number) };
     },
   };
+}
+// Liga o vigia antes de a IA abrir: assim o programa entra no grupo logo que nasce, sem tempo de soltar nada fora dele.
+vigiar.preparar = async () => {
+  const v = ligar();
+  if (!v) return;
+  let t;
+  await Promise.race([v.ligado, new Promise((ok) => { t = setTimeout(ok, LIGAR); })]);
+  clearTimeout(t);
 };
+module.exports = vigiar;

@@ -1071,7 +1071,8 @@
         if (S.id === id && envio?.id === clientMessageId) { envio = null; guardaRascunho(); }
         else if (r?.e?.id === clientMessageId) gravaRascunhoEm(chave, { ...r, e: null });
       }
-      avisa(e);
+      // este aviso fica na conversa: é longo demais para um recado que some, e o texto continua no campo
+      if (e.code === 'folder_in_use' && S.id === e.rascunhoEnvio?.id) { linhaEstado('⚠️ ' + e.message, 'ruim'); desce(); } else avisa(e);
       if (S.id && (e.status === 422 || e.status === 409)) { try { aplicaSessao(await atual(S.id)); } catch (_) {} }
       return false;
     } finally { S.enviando = false; seloCx = ''; pintaTopo(); pintaCompor(); }

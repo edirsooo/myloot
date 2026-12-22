@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { WIN, ChatError, falha, ehUuid, novoId, linha, bytes, pastaReal, caminhoProibido, chaveCaminho, topo, contem } = require('./util');
+const { preparar } = require('./process');
 const createStore = require('./store');
 const createAttachments = require('./attachments');
 const levarConversa = require('./carry');
@@ -44,9 +45,10 @@ module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, 
   const semFim = new Map(); // turnos que acabaram mas o disco não deixou gravar o final: id -> { status, reason, error }
   const execs = new Set();  // turnos em andamento, desde antes de abrir o programa até a saída dele
   const soltos = new Set(); // chaves de pasta ocupadas
+  const duvidas = new Set(); // respostas que terminaram sem a certeza de que tudo o que abriram já fechou: { chaves, conferir, programas, avisado }
   const inspecoes = new Set();
   const envios = new Set(); // anexos que ainda estão chegando
-  let fechando = null, atualizando = false, previa = null, plano = null, despachando = false;
+  let fechando = null, atualizando = false, previa = null, plano = null, despachando = false, semConsulta = false;
 
   // ---------- guardas ----------
   const PROXY = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto', 'x-real-ip', 'via', 'cf-connecting-ip', 'true-client-ip'];
@@ -358,8 +360,9 @@ module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, 
     try {
       const pr = prov.get(p.provider);
       const pf = perfil(p.profileId);
+      await exigePastaLivre(r);
       // a conta é lida de novo a cada turno: a resposta guardada pode ser de antes de a pessoa trocar de conta
-      const { i, conta } = await confereConta(pr, pf, p);
+      const [{ i, conta }] = await Promise.all([confereConta(pr, pf, p), preparar()]);
       if (r.estado === 'fim' || r.cancelado) return finalizar(r, { status: 'cancelled' });
       exigeDisponivel(pr, i);
       exigeConfianca(p);
@@ -421,7 +424,28 @@ module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, 
     }
   }
   // Até três processos de turno; pastas iguais, ancestrais ou do mesmo worktree ficam em série.
-  const conflito = (chave) => [...soltos].some((o) => (o.chaves || [o.chave]).some((x) => contem(x, chave) || contem(chave, x)));
+  const cruza = (a, b) => a.some((x) => b.some((y) => contem(x, y) || contem(y, x)));
+  const conflito = (chave) => [...soltos].some((o) => cruza(o.chaves || [o.chave], [chave]));
+  // Sobrou programa da resposta anterior, ou não deu para confirmar que não sobrou: a mensagem não começa como se a pasta estivesse livre.
+  // A pessoa fica sabendo o que pode estar aberto; se enviar de novo, continua assim mesmo.
+  function avisaPasta(d, programas) {
+    d.avisado ??= ordem;
+    const nomes = [...new Set(programas.map((x) => x.nome || 'programa nº ' + x.pid))], mais = nomes.length - 3;
+    if (!nomes.length) { semConsulta = true; falha(409, 'folder_in_use', 'Não consegui conferir se tudo o que a resposta anterior abriu já fechou. Para continuar assim mesmo, envie de novo.'); }
+    falha(409, 'folder_in_use', 'Um programa que a resposta anterior pode ter aberto ainda está rodando: ' + nomes.slice(0, 3).join(', ') + (mais > 0 ? ' e mais ' + mais : '') +
+      '. Se ele estiver mexendo nesta pasta, os dois se atrapalham. Espere ele terminar ou envie de novo para continuar assim mesmo.');
+  }
+  async function exigePastaLivre(r) {
+    for (const d of duvidas) {
+      if (!cruza(d.chaves, r.chaves)) continue;
+      if (d.avisado === undefined || r.ordem <= d.avisado) {
+        const s = await d.conferir();
+        // num PC em que a consulta nunca funciona, o aviso vale uma vez: repetir a cada mensagem não diria nada de novo
+        if ((s.naoConfirmados || s.vivos.length) && (s.programas.length || !semConsulta)) avisaPasta(d, s.programas);
+      }
+      duvidas.delete(d);
+    }
+  }
   function despachar() {
     if (despachando || fechando) return;
     despachando = true;
@@ -432,10 +456,13 @@ module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, 
         const chaves = [r.cwd, ...(r.extraDirs || [])].map(topo);
         if (chaves.some(conflito)) continue;
         const ocupa = { chaves };
-        soltos.add(ocupa);
+        soltos.add(ocupa); r.chaves = chaves;
         r.estado = 'running';
         seguro(r, () => estadoRun(r, 'running'));
-        const ex = (r.estado === 'fim' ? Promise.resolve() : executar(r)).catch(() => {});
+        const ex = (r.estado === 'fim' ? Promise.resolve() : executar(r)).catch(() => {}).then(async () => {
+          const s = await r.handle?.saida;
+          if (s?.descendentesNaoConfirmados || s?.descendentesVivos?.length) duvidas.add({ chaves, conferir: s.conferir, programas: s.programas });
+        });
         execs.add(ex);
         ex.then(() => { execs.delete(ex); soltos.delete(ocupa); setImmediate(despachar); });
       }
@@ -534,6 +561,11 @@ module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, 
       if (!prov.has(p.provider)) falha(503, 'cli_missing', 'Essa IA ainda não está disponível nesta versão.');
       exigeConfianca(p);
     }
+    // dúvida que já se conhece: recusa antes de guardar, e o texto continua no campo de quem escreveu
+    if (!origem) for (const d of duvidas) {
+      const abertos = d.avisado === undefined ? d.programas.filter((x) => aberto(x.pid)) : [];
+      if (abertos.length && alvo.some((p, i) => cruza(d.chaves, [p.cwd, ...extras[i]].map(topo)))) avisaPasta(d, abertos);
+    }
     const messageId = novoId(), novos = alvo.map((p) => ({ id: novoId(), participantId: p.id, cwd: p.cwd }));
     m.pendingRuns = (m.pendingRuns || []).concat(novos.map((x) => x.id)); m.updatedAt = agora();
     const primeiro = !c.events.some((e) => e.type === 'message.user');
@@ -555,6 +587,7 @@ module.exports = function createChat({ videoEdicao, storeDir, codexProfilesDir, 
     if (novos.every((x) => !runs.has(x.id))) falha(503, 'disk_error', 'A mensagem foi guardada, mas o MyLoot não conseguiu iniciar uma resposta.', true);
     return { messageId, runs: novos.map((x) => ({ id: x.id, participantId: x.participantId, status: 'queued' })) };
   }
+  const aberto = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
   const disco = (fn) => { try { return fn(); } catch (e) { if (e instanceof ChatError) throw e; logger('chat: disco: ' + e.message); return falha(503, 'disk_error', 'Não consegui gravar no disco. Confira o espaço livre e tente de novo.', true); } };
   function semInicio(c, evento) {
     const turnos = evento.data.runs;

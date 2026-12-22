@@ -347,7 +347,7 @@ test('sem o vigia, a lista de processos é a reserva: falha de consulta permite 
   cp.spawn = (exe, ...resto) => { if (/powershell\.exe$/i.test(exe)) throw new Error('bloqueado'); return abre(exe, ...resto); };
   cp.execFile = (exe, args, opts, cb) => {
     if (!/powershell\.exe$/i.test(exe)) return real(exe, args, opts, cb);
-    assert.equal(opts.timeout, 12000);
+    assert.ok(opts.timeout > 11000 && opts.timeout <= 12000, String(opts.timeout));
     const n = ++chamadas;
     queueMicrotask(() => cb(n === 2 ? new Error('ETIMEDOUT') : null, '4,0,2026-01-01T00:00:00.0000000Z\n'));
   };
