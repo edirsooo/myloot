@@ -12,7 +12,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(AQUI)
 SAIDA = os.path.join(RAIZ, 'exemplos', 'kit'); os.makedirs(SAIDA, exist_ok=True)
 MARCA = os.path.join(AQUI, 'marca')
 SITE = 'https://prestesdesign.com.br'
-FONTES = r'E:\.EDIÇÃO COM IA\4 - Fontes\Poppins'
+FONTES = os.environ.get('MYLOOT_FONTES', os.path.join(AQUI, 'fontes'))  # pasta com os Poppins-*.ttf
 LARANJA, CIANO = '#ff7e00', '#19c2f0'
 
 def b64(caminho): return base64.b64encode(open(caminho, 'rb').read()).decode()
